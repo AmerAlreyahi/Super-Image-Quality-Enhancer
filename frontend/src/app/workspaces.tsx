@@ -19,6 +19,8 @@ export interface Workspace {
   phase: number;
   /** Runs AI models; drawn with the gold accent. */
   ai: boolean;
+  /** Hidden when SIQE_LEGACY_WORKSPACES=off (Studio editor & Library move to Lucidra). */
+  legacy: boolean;
   summary: string;
   capabilities: string[];
 }
@@ -28,6 +30,10 @@ export const CURRENT_PHASE = 6;
 
 export function isAvailable(workspace: Workspace): boolean {
   return workspace.phase <= CURRENT_PHASE;
+}
+
+export function visibleWorkspaces(legacyEnabled: boolean): Workspace[] {
+  return legacyEnabled ? WORKSPACES : WORKSPACES.filter((w) => !w.legacy);
 }
 
 export const OVERVIEW = { path: "/", label: "Overview", icon: LayoutDashboard } as const;
@@ -40,6 +46,7 @@ export const WORKSPACES: Workspace[] = [
     icon: SlidersHorizontal,
     phase: 1,
     ai: false,
+    legacy: true,
     summary: "A non-destructive editor with a live GPU preview.",
     capabilities: [
       "Edit stack you can switch off, tweak or remove at any time",
@@ -56,6 +63,7 @@ export const WORKSPACES: Workspace[] = [
     icon: Sparkles,
     phase: 2,
     ai: true,
+    legacy: false,
     summary: "Run and compare AI models on your images.",
     capabilities: [
       "Upscale ×2, ×3 and ×4 with tiled inference: any image size in fixed memory",
@@ -73,6 +81,7 @@ export const WORKSPACES: Workspace[] = [
     icon: Images,
     phase: 3,
     ai: false,
+    legacy: true,
     summary: "Organise thousands of photos automatically.",
     capabilities: [
       "Duplicate groups that keep the best copy, with quarantine and undo",
@@ -89,6 +98,7 @@ export const WORKSPACES: Workspace[] = [
     icon: Workflow,
     phase: 4,
     ai: false,
+    legacy: false,
     summary: "Chain operations into pipelines you can reuse.",
     capabilities: [
       "Visual editor: chain edits, AI models and exports, and branch with If",
@@ -105,6 +115,7 @@ export const WORKSPACES: Workspace[] = [
     icon: ForgeIcon,
     phase: 5,
     ai: true,
+    legacy: false,
     summary: "Design and train your own models without writing code.",
     capabilities: [
       "Drag-and-drop architecture with live shape and parameter checks",

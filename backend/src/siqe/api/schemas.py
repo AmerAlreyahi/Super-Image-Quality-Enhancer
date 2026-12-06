@@ -51,6 +51,7 @@ class ServicesOut(BaseModel):
 class SystemOut(BaseModel):
     version: str
     environment: str
+    legacy_workspaces: bool = True
     services: ServicesOut
     api: dict[str, Any]
     workers: list[WorkerOut]

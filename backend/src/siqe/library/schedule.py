@@ -40,9 +40,9 @@ def _schedule(seconds: int) -> Schedule:
 
 
 async def ensure_import_schedule(client: Client, settings: Settings) -> None:
-    """Create or update the schedule to match settings; delete it when imports are off."""
+    """Create or update the import schedule; delete it when imports or legacy workspaces are off."""
     handle = client.get_schedule_handle(SCHEDULE_ID)
-    if settings.import_scan_seconds <= 0:
+    if settings.legacy_workspaces == "off" or settings.import_scan_seconds <= 0:
         try:
             await handle.delete()
             log.info("library.import_schedule_removed")

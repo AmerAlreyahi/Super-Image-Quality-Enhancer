@@ -6,12 +6,14 @@ signals it to take another pass after its current batch, so nothing added meanwh
 
 from temporalio.client import Client
 
-from siqe.core.config import CPU_TASK_QUEUE
+from siqe.core.config import CPU_TASK_QUEUE, get_settings
 
 INDEX_WORKFLOW_ID = "library-index"
 
 
 async def request_index(client: Client) -> None:
+    if get_settings().legacy_workspaces == "off":
+        return
     from siqe.workflows.library import LibraryIndexWorkflow
 
     await client.start_workflow(

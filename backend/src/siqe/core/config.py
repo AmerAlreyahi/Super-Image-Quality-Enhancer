@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     output_host_path: str = Field(default="./output", description="The same folder on your computer.")
     flow_concurrency: int = Field(default=4, description="Images a flow run works on at the same time.")
 
+    # Workspaces (S2 transition flag)
+    legacy_workspaces: Literal["on", "off"] = Field(
+        default="on",
+        description="'on': show Studio and Library; 'off': AI server workspaces only (AI Lab, Flows, Forge).",
+    )
+
     # Access
     bind: str = Field(default="127.0.0.1", description="Host interface SIQE binds to.")
     api_auth: Literal["off", "keys"] = Field(

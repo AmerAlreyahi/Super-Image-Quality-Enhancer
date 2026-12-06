@@ -326,3 +326,39 @@ async def test_ensure_import_schedule_deletes_when_disabled() -> None:
     await ensure_import_schedule(FakeClient(), Settings(_env_file=None, import_scan_seconds=0))  # type: ignore[arg-type]
     assert deleted is True
     assert created is False
+
+
+async def test_legacy_workspaces_off_disables_schedule_and_indexer(monkeypatch: pytest.MonkeyPatch) -> None:
+    from siqe.library import trigger
+
+    deleted = False
+    created = False
+    started = False
+
+    class FakeHandle:
+        async def delete(self) -> None:
+            nonlocal deleted
+            deleted = True
+
+    class FakeClient:
+        def get_schedule_handle(self, schedule_id: str) -> FakeHandle:
+            return FakeHandle()
+
+        async def create_schedule(self, *args: object, **kwargs: object) -> None:
+            nonlocal created
+            created = True
+
+        async def start_workflow(self, *args: object, **kwargs: object) -> None:
+            nonlocal started
+            started = True
+
+    await ensure_import_schedule(
+        FakeClient(),  # type: ignore[arg-type]
+        Settings(_env_file=None, import_scan_seconds=60, legacy_workspaces="off"),
+    )
+    assert deleted is True
+    assert created is False
+
+    monkeypatch.setattr(trigger, "get_settings", lambda: Settings(_env_file=None, legacy_workspaces="off"))
+    await trigger.request_index(FakeClient())  # type: ignore[arg-type]
+    assert started is False

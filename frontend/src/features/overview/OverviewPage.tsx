@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui/Panel";
 import { useJobs, useSystem } from "@/lib/api/queries";
 import { useEventsStore } from "@/lib/events";
 import { relativeTime } from "@/lib/format";
-import { isAvailable, WORKSPACES } from "../../app/workspaces";
+import { isAvailable, visibleWorkspaces } from "../../app/workspaces";
 import { SelfTestPanel } from "./SelfTestPanel";
 import { AttentionIcon, attentionCount, GpuPanel, ResourcesPanel, ServicesPanel } from "./SystemPanels";
 
@@ -48,14 +48,20 @@ function RecentJobs() {
   );
 }
 
-function WorkspaceCards() {
+function WorkspaceCards({ legacy }: { legacy: boolean }) {
+  const workspaces = visibleWorkspaces(legacy);
   return (
     <section aria-labelledby="ws-heading" className="grid gap-3">
       <h2 id="ws-heading" className="eyebrow">
         Workspaces
       </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {WORKSPACES.map((w) => (
+      <div
+        className={clsx(
+          "grid grid-cols-1 gap-3 sm:grid-cols-2",
+          workspaces.length > 3 ? "xl:grid-cols-5" : "xl:grid-cols-3",
+        )}
+      >
+        {workspaces.map((w) => (
           <Link
             key={w.id}
             to={w.path}
@@ -91,6 +97,7 @@ export function OverviewPage() {
   const { data: system } = useSystem();
   const live = useEventsStore((s) => s.status === "open");
   const issues = attentionCount(system, live);
+  const legacy = system?.legacy_workspaces ?? true;
   return (
     <div className="mx-auto grid max-w-[1400px] gap-5 p-4 md:p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -122,7 +129,7 @@ export function OverviewPage() {
         <RecentJobs />
       </div>
 
-      <WorkspaceCards />
+      <WorkspaceCards legacy={legacy} />
     </div>
   );
 }

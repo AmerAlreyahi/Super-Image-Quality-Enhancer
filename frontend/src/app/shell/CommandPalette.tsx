@@ -2,9 +2,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { ArrowUpCircle, BookOpen, ListChecks, Monitor, Moon, Play, Settings, Sun } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
-import { useStartSelfTest } from "@/lib/api/queries";
+import { useStartSelfTest, useSystem } from "@/lib/api/queries";
 import { useUi } from "@/lib/ui-store";
-import { isAvailable, OVERVIEW, WORKSPACES } from "../workspaces";
+import { isAvailable, OVERVIEW, visibleWorkspaces } from "../workspaces";
 
 function Item({
   onSelect,
@@ -39,6 +39,8 @@ export function CommandPalette() {
   const setUpdatesOpen = useUi((s) => s.setUpdatesOpen);
   const navigate = useNavigate();
   const selfTest = useStartSelfTest();
+  const { data: system } = useSystem();
+  const workspaces = visibleWorkspaces(system?.legacy_workspaces ?? true);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -76,7 +78,7 @@ export function CommandPalette() {
           <Item icon={<OVERVIEW.icon />} onSelect={() => run(() => navigate({ to: "/" }))}>
             {OVERVIEW.label}
           </Item>
-          {WORKSPACES.map((w) => (
+          {workspaces.map((w) => (
             <Item
               key={w.id}
               icon={<w.icon />}

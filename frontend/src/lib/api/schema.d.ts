@@ -3475,6 +3475,11 @@ export interface components {
             version: string;
             /** Environment */
             environment: string;
+            /**
+             * Legacy Workspaces
+             * @default true
+             */
+            legacy_workspaces: boolean;
             services: components["schemas"]["ServicesOut"];
             /** Api */
             api: {

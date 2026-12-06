@@ -24,6 +24,7 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | `SIQE_INPUT_RETENTION_HOURS` | 24 | Uploaded `/api/v1` inputs filling disk **(S1)** |
 | `SIQE_OUTPUT_RETENTION_DAYS` | 7 | `/api/v1` job outputs filling disk **(S1)** |
 | `SIQE_BIND` + `SIQE_API_AUTH` | Refuses `SIQE_API_AUTH=off` on non-loopback bind | Exposing an unauthenticated server to the LAN/internet **(S1)** |
+| `SIQE_LEGACY_WORKSPACES` | `on` (`on` \| `off`) | Hides legacy Studio editor and Library UI and disables Library indexing/import schedule when `off` **(S2)** |
 | `SIQE_IMPORT_SCAN_SECONDS` | 0 (off by default; minimum 10 when enabled) | Checking the import folder too often **(P3)**; turned off by default in **(S0)** |
 | `SIQE_IMPORT_SETTLE_SECONDS` | 15 | Importing a file that is still being copied: it must be unchanged this long **(P3)** |
 | Import folder | Mounted read-only; files are copied in, never moved or deleted; one scan at a time (database advisory lock); at most 100 imports per scan page | Damaging the user's originals, or two scans importing the same file **(P3)** |

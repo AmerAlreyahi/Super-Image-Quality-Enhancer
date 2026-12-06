@@ -175,12 +175,14 @@ def build_worker(client: Client, kind: WorkerKind) -> Worker:
 
 async def _catch_up(client: Client) -> None:
     """Index anything added while the worker was down, and keep the import schedule current."""
+    settings = get_settings()
+    if settings.legacy_workspaces == "on":
+        try:
+            await request_index(client)
+        except Exception as exc:
+            log.warning("library.index_not_started", error=str(exc))
     try:
-        await request_index(client)
-    except Exception as exc:
-        log.warning("library.index_not_started", error=str(exc))
-    try:
-        await ensure_import_schedule(client, get_settings())
+        await ensure_import_schedule(client, settings)
     except Exception as exc:
         log.warning("library.import_schedule_failed", error=str(exc))
 

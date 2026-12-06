@@ -9538,6 +9538,11 @@
             "type": "string",
             "title": "Environment"
           },
+          "legacy_workspaces": {
+            "type": "boolean",
+            "title": "Legacy Workspaces",
+            "default": true
+          },
           "services": {
             "$ref": "#/components/schemas/ServicesOut"
           },

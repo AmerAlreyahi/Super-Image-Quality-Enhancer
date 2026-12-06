@@ -3,7 +3,8 @@ import { clsx } from "clsx";
 import { ListChecks, Settings } from "lucide-react";
 import type { ComponentType } from "react";
 import { Logo } from "@/components/ui/Logo";
-import { OVERVIEW, WORKSPACES } from "../workspaces";
+import { useSystem } from "@/lib/api/queries";
+import { OVERVIEW, visibleWorkspaces } from "../workspaces";
 
 function RailLink({
   to,
@@ -43,6 +44,8 @@ function RailLink({
 }
 
 export function Rail() {
+  const { data: system } = useSystem();
+  const workspaces = visibleWorkspaces(system?.legacy_workspaces ?? true);
   return (
     <nav
       aria-label="Workspaces"
@@ -56,7 +59,7 @@ export function Rail() {
         <Logo className="size-8" />
       </Link>
       <RailLink to={OVERVIEW.path} label={OVERVIEW.label} icon={OVERVIEW.icon} />
-      {WORKSPACES.map((w) => (
+      {workspaces.map((w) => (
         <RailLink key={w.id} to={w.path} label={w.label} icon={w.icon} ai={w.ai} />
       ))}
       <span className="flex-1 max-md:hidden" />

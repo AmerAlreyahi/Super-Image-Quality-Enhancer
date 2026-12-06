@@ -38,6 +38,7 @@ async def system_status(
     return SystemOut(
         version=settings.version,
         environment=settings.environment,
+        legacy_workspaces=settings.legacy_workspaces == "on",
         services=ServicesOut(database=True, temporal=await temporal.healthy(), events=events.connected),
         api=await asyncio.to_thread(snapshot, settings.data_dir),
         workers=workers,
