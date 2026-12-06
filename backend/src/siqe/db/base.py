@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from siqe.db.types import UTCDateTime
 
 # Stable constraint names so Alembic autogenerate produces clean migrations.
 NAMING_CONVENTION = {
@@ -22,9 +24,7 @@ class Base(DeclarativeBase):
 
 
 class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow, onupdate=utcnow
+        UTCDateTime(), server_default=func.now(), default=utcnow, onupdate=utcnow
     )

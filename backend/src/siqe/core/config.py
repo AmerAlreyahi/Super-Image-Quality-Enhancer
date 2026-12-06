@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # Workers
     cpu_concurrency: int = Field(default=0, description="Concurrent CPU activities; 0 means one per core.")
     worker_heartbeat_seconds: float = 60.0
+    gpu_idle_exit_minutes: float = Field(
+        default=10.0,
+        description="Minutes of inactivity before the lazy GPU worker subprocess exits.",
+    )
 
     # Resource limits (see docs/robustness.md)
     max_input_megapixels: int = 250

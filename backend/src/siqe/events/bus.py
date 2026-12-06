@@ -1,9 +1,8 @@
-"""Live events over PostgreSQL LISTEN/NOTIFY.
+"""Live events over PostgreSQL LISTEN/NOTIFY or an in-process bus for SQLite/single-process mode.
 
 Workers publish inside the same transaction as the row change, so an event is only ever
-delivered for data that was actually committed. The API holds one listening connection and
-fans events out to WebSocket clients through bounded queues: a slow browser drops old
-events instead of growing memory without limit.
+delivered for data that was actually committed. Events fan out to subscribers through
+bounded queues: a slow client drops old events instead of growing memory without limit.
 """
 
 import asyncio
@@ -26,6 +25,19 @@ CHANNEL = "siqe_events"
 MAX_PAYLOAD_BYTES = 7900
 SUBSCRIBER_QUEUE_SIZE = 500
 
+_local_hub: "EventHub | None" = None
+
+
+def set_local_hub(hub: "EventHub | None") -> None:
+    """Register or clear the active in-process EventHub used by transactional commits."""
+    global _local_hub
+    _local_hub = hub
+
+
+def get_local_hub() -> "EventHub | None":
+    """Return the active in-process EventHub, if one is started."""
+    return _local_hub
+
 
 def encode_event(event_type: str, data: dict[str, Any]) -> str:
     payload = json.dumps({"type": event_type, "data": data}, default=str, separators=(",", ":"))
@@ -37,18 +49,32 @@ def encode_event(event_type: str, data: dict[str, Any]) -> str:
 
 
 async def publish(session: AsyncSession, event_type: str, data: dict[str, Any]) -> None:
-    """Queue an event; PostgreSQL delivers it when the session's transaction commits."""
-    await session.execute(
-        text("SELECT pg_notify(:channel, :payload)"),
-        {"channel": CHANNEL, "payload": encode_event(event_type, data)},
-    )
+    """Queue an event; deliver on PostgreSQL NOTIFY or SQLite commit."""
+    bind = session.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else ""
+    if dialect_name == "postgresql":
+        await session.execute(
+            text("SELECT pg_notify(:channel, :payload)"),
+            {"channel": CHANNEL, "payload": encode_event(event_type, data)},
+        )
+        return
+    pending = session.info.setdefault("_pending_events", [])
+    if isinstance(pending, list):
+        pending.append({"type": event_type, "data": data})
 
 
 class EventHub:
-    """One LISTEN connection per API process, fanned out to any number of subscribers."""
+    """Fanned-out event stream backed by PostgreSQL LISTEN or in-process dispatch."""
 
-    def __init__(self, dsn: str, *, connect: Callable[[str], Any] = asyncpg.connect) -> None:
+    def __init__(
+        self,
+        dsn: str = "",
+        *,
+        in_process: bool | None = None,
+        connect: Callable[[str], Any] = asyncpg.connect,
+    ) -> None:
         self._dsn = dsn
+        self._in_process = in_process if in_process is not None else (not dsn or dsn.startswith("sqlite"))
         self._connect = connect
         self._subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
         self._history: deque[tuple[int, dict[str, Any]]] = deque(maxlen=SUBSCRIBER_QUEUE_SIZE)
@@ -89,10 +115,19 @@ class EventHub:
 
     async def start(self) -> None:
         self._stopping.clear()
+        if self._in_process:
+            self.connected = True
+            set_local_hub(self)
+            return
         self._task = asyncio.create_task(self._run(), name="event-hub")
 
     async def stop(self) -> None:
         self._stopping.set()
+        if self._in_process:
+            self.connected = False
+            if get_local_hub() is self:
+                set_local_hub(None)
+            return
         if self._task:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

@@ -5,11 +5,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy import BigInteger, Boolean, Enum, Float, ForeignKey, Integer, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from siqe.db.base import Base, TimestampMixin, utcnow
+from siqe.db.types import GUID, AutoBigInt, JSONValue, StringList, UTCDateTime
 
 
 class JobState(enum.StrEnum):
@@ -25,11 +25,11 @@ class JobState(enum.StrEnum):
 
 
 class Job(TimestampMixin, Base):
-    """A unit of user-visible work. Temporal runs it; this row is what the UI shows."""
+    """A unit of user-visible work, persisted for both Temporal and the built-in scheduler."""
 
     __tablename__ = "jobs"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     kind: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(200))
     state: Mapped[JobState] = mapped_column(
@@ -39,19 +39,38 @@ class Job(TimestampMixin, Base):
     )
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     message: Mapped[str] = mapped_column(Text, default="")
-    params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
     workflow_id: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     priority: Mapped[str] = mapped_column(
         String(16), default="interactive", server_default="interactive", index=True
     )
+    queue: Mapped[str] = mapped_column(String(16), default="cpu", server_default="cpu", index=True)
+    attempt: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    run_after: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     client_ref: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     key_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True, index=True
+        GUID(), ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class JobEvent(Base):
+    """Durable lifecycle trail for scheduled jobs (queued, started, checkpoint, retry, final)."""
+
+    __tablename__ = "job_events"
+
+    id: Mapped[int] = mapped_column(AutoBigInt, primary_key=True, autoincrement=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(64))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
 
 
 class WorkerHeartbeat(Base):
@@ -63,11 +82,9 @@ class WorkerHeartbeat(Base):
     kind: Mapped[str] = mapped_column(String(16))
     hostname: Mapped[str] = mapped_column(String(255))
     version: Mapped[str] = mapped_column(String(64))
-    info: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    last_seen: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
+    info: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
 
 
 class AppSetting(Base):
@@ -76,9 +93,9 @@ class AppSetting(Base):
     __tablename__ = "app_settings"
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
-    value: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONValue)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow, onupdate=utcnow
+        UTCDateTime(), server_default=func.now(), default=utcnow, onupdate=utcnow
     )
 
 
@@ -97,7 +114,7 @@ class Asset(TimestampMixin, Base):
 
     __tablename__ = "assets"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     sha256: Mapped[str] = mapped_column(String(64), unique=True)
     original_name: Mapped[str] = mapped_column(String(255))
     extension: Mapped[str] = mapped_column(String(16))
@@ -110,20 +127,20 @@ class Asset(TimestampMixin, Base):
     status: Mapped[AssetStatus] = mapped_column(
         _enum(AssetStatus, "asset_status"), default=AssetStatus.processing
     )
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    exif: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    exif: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     has_gps: Mapped[bool] = mapped_column(Boolean, default=False)
     preview_width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     preview_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Set when this image was made from another one by an AI run.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+        GUID(), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    derivation: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    derivation: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
     gps_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     gps_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Where the file came from, e.g. {"kind": "folder", "path": "Trips/2024/a.jpg"}.
-    source: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    source: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
 
 
 class ModelStatus(enum.StrEnum):
@@ -142,19 +159,19 @@ class AiModel(TimestampMixin, Base):
     bytes_done: Mapped[int] = mapped_column(BigInteger, default=0)
     bytes_total: Mapped[int] = mapped_column(BigInteger, default=0)
     job_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
     )
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    installed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    installed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # Per device ("cuda:<name>" or "cpu"): memory line from siqe.ai.governor.Calibration.
-    calibration: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    calibration: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     # Per device: the tile and batch that last worked, after any fallback.
-    last_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    last_settings: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     runs: Mapped[int] = mapped_column(Integer, default=0)
     # "catalog" for siqe.ai.manifest models; "forge" for models you trained and published.
     source: Mapped[str] = mapped_column(String(16), default="catalog")
     # For Forge models: the ModelSpec fields, the graph's plan and the benchmark.
-    spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    spec: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
 
 
 class Flow(TimestampMixin, Base):
@@ -162,10 +179,10 @@ class Flow(TimestampMixin, Base):
 
     __tablename__ = "flows"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
-    document: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     # Run on images imported into this subfolder of the import folder ("" means all of it).
     watch_folder: Mapped[str | None] = mapped_column(String(300), nullable=True)
     watch_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -183,18 +200,18 @@ class FlowRun(TimestampMixin, Base):
 
     __tablename__ = "flow_runs"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     flow_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("flows.id", ondelete="SET NULL"), nullable=True, index=True
+        GUID(), ForeignKey("flows.id", ondelete="SET NULL"), nullable=True, index=True
     )
     flow_name: Mapped[str] = mapped_column(String(120))
     job_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
     )
     kind: Mapped[RunKind] = mapped_column(_enum(RunKind, "run_kind"))
     dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
-    document: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    source: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    source: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     state: Mapped[JobState] = mapped_column(
         Enum(JobState, name="job_state", values_callable=lambda e: [m.value for m in e], create_type=False),
         default=JobState.queued,
@@ -204,8 +221,8 @@ class FlowRun(TimestampMixin, Base):
     failed: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[int] = mapped_column(Integer, default=0)
     output_dir: Mapped[str] = mapped_column(Text, default="")
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class ItemState(enum.StrEnum):
@@ -221,21 +238,21 @@ class FlowRunItem(Base):
 
     __tablename__ = "flow_run_items"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("flow_runs.id", ondelete="CASCADE"), index=True
+        GUID(), ForeignKey("flow_runs.id", ondelete="CASCADE"), index=True
     )
     position: Mapped[int] = mapped_column(Integer)
     asset_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
     )
     name: Mapped[str] = mapped_column(String(255), default="")
     state: Mapped[ItemState] = mapped_column(_enum(ItemState, "item_state"), default=ItemState.pending)
-    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
-    outputs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONValue, default=list)
+    outputs: Mapped[list[dict[str, Any]]] = mapped_column(JSONValue, default=list)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class ApiKey(Base):
@@ -243,16 +260,14 @@ class ApiKey(Base):
 
     __tablename__ = "api_keys"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(80))
     prefix: Mapped[str] = mapped_column(String(16), index=True)
     hash: Mapped[str] = mapped_column(String(64), unique=True)
-    scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), default=lambda: ["run", "embed", "admin"])
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scopes: Mapped[list[str]] = mapped_column(StringList(), default=lambda: ["run", "embed", "admin"])
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 _JOB_STATE = Enum(
@@ -265,10 +280,10 @@ class ForgeProject(TimestampMixin, Base):
 
     __tablename__ = "forge_projects"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
-    graph: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    graph: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     template: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
@@ -277,21 +292,21 @@ class ForgeDataset(TimestampMixin, Base):
 
     __tablename__ = "forge_datasets"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
-    source: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    degradation: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    source: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    degradation: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     state: Mapped[JobState] = mapped_column(_JOB_STATE, default=JobState.queued)
     job_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
     )
     images: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[int] = mapped_column(Integer, default=0)
     train_crops: Mapped[int] = mapped_column(Integer, default=0)
     val_crops: Mapped[int] = mapped_column(Integer, default=0)
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
 
 
 class ForgeRun(TimestampMixin, Base):
@@ -299,22 +314,22 @@ class ForgeRun(TimestampMixin, Base):
 
     __tablename__ = "forge_runs"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     project_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("forge_projects.id", ondelete="SET NULL"), nullable=True, index=True
+        GUID(), ForeignKey("forge_projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
     project_name: Mapped[str] = mapped_column(String(120))
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("forge_datasets.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("forge_datasets.id", ondelete="SET NULL"), nullable=True
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
     )
-    graph: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    plan: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    graph: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
+    plan: Mapped[list[dict[str, Any]]] = mapped_column(JSONValue, default=list)
     scale: Mapped[int] = mapped_column(Integer, default=1)
     color: Mapped[str] = mapped_column(String(8), default="rgb")
-    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONValue, default=dict)
     state: Mapped[JobState] = mapped_column(_JOB_STATE, default=JobState.queued)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
     step: Mapped[int] = mapped_column(Integer, default=0)
@@ -327,13 +342,13 @@ class ForgeRun(TimestampMixin, Base):
     best_ssim: Mapped[float | None] = mapped_column(Float, nullable=True)
     best_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bicubic_psnr: Mapped[float | None] = mapped_column(Float, nullable=True)
-    notes: Mapped[list[str]] = mapped_column(JSONB, default=list)
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    notes: Mapped[list[str]] = mapped_column(JSONValue, default=list)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
     model_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # The last ONNX export of the best checkpoint (siqe.forge.onnx_export): step, size, checks.
-    onnx_export: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    onnx_export: Mapped[dict[str, Any] | None] = mapped_column(JSONValue, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class ForgeMetric(Base):
@@ -341,9 +356,9 @@ class ForgeMetric(Base):
 
     __tablename__ = "forge_metrics"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(AutoBigInt, primary_key=True, autoincrement=True)
     run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("forge_runs.id", ondelete="CASCADE")
+        GUID(), ForeignKey("forge_runs.id", ondelete="CASCADE")
     )  # indexed with step: ix_forge_metrics_run_id
     step: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(8))  # "train" or "val"
@@ -351,9 +366,7 @@ class ForgeMetric(Base):
     psnr: Mapped[float | None] = mapped_column(Float, nullable=True)
     ssim: Mapped[float | None] = mapped_column(Float, nullable=True)
     lr: Mapped[float | None] = mapped_column(Float, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
 
 
 class V1Input(Base):
@@ -370,10 +383,8 @@ class V1Input(Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     extension: Mapped[str] = mapped_column(String(16))
     storage_path: Mapped[str] = mapped_column(Text)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
 
 
 class V1Idempotency(Base):
@@ -383,11 +394,9 @@ class V1Idempotency(Base):
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     key_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("api_keys.id", ondelete="CASCADE"), nullable=True
+        GUID(), ForeignKey("api_keys.id", ondelete="CASCADE"), nullable=True
     )
     request_hash: Mapped[str] = mapped_column(String(64))
-    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
+    job_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("jobs.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), default=utcnow)
