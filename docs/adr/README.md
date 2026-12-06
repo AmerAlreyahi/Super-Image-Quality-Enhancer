@@ -17,3 +17,4 @@ One short file per decision that shapes the codebase. Add a new record (next num
 | [0011](0011-restore-models.md) | Erase, colorize and deblur: ONNX on the CPU worker, whole-image models outside the tiler | Accepted |
 | [0012](0012-your-own-onnx-models.md) | Your own ONNX models: checked by running them, installed as files, run on the CPU | Accepted |
 | [0013](0013-forge-onnx-export.md) | Forge ONNX export: torch.export first, checked against PyTorch before it's offered | Accepted |
+| [0014](0014-ai-focus-and-lucidra-integration.md) | SIQE becomes an AI server for Lucidra: Studio and Library move out, API v1, lighter infrastructure | Accepted |
