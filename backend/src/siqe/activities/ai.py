@@ -8,6 +8,7 @@ the bookkeeping activities run on the CPU worker.
 import asyncio
 import hashlib
 import re
+import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,8 +30,11 @@ from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
 from siqe.db.models import Asset, AssetStatus
 from siqe.db.session import session_scope
+from siqe.imaging.export import _save_kwargs
+from siqe.imaging.formats import OUTPUT_FORMATS, OutputFormat
 from siqe.jobs.progress import ProgressReporter
 from siqe.storage.store import StagedUpload, get_store
+from siqe.storage.v1 import v1_output_dir
 
 log = get_logger(__name__)
 
@@ -49,6 +53,23 @@ class AiRunRequest:
     # Set by the API from the model's format: models outside the built-in catalog (your own ONNX
     # files) can't be looked up inside the workflow, which must stay deterministic.
     on_cpu: bool = False
+
+
+@dataclass
+class V1AiRunRequest:
+    input_path: str
+    model_id: str
+    device: str = "auto"
+    restore_faces: bool = False
+    mask: dict[str, Any] | None = None
+    output_format: str = "png"
+    strip_metadata: bool = False
+    on_cpu: bool = False
+    width: int = 0
+    height: int = 0
+    bit_depth: int = 8
+    has_alpha: bool = False
+    client_ref: str | None = None
 
 
 def _paths(job_id: str) -> tuple[Path, Path]:
@@ -604,3 +625,123 @@ async def register_result(job_id: str, request: AiRunRequest, result: dict[str, 
 async def discard_run_files(job_id: str) -> None:
     for path in _paths(job_id):
         await asyncio.to_thread(path.unlink, missing_ok=True)
+
+
+# --------------------------------------------------------------------- /api/v1 decoupled runs
+
+
+async def _v1_source(request: V1AiRunRequest) -> tuple[ModelSpec, Path, int | None, int, int, dict[str, Any]]:
+    spec = get_spec(request.model_id)
+    src = Path(request.input_path)
+    async with session_scope() as session:
+        row = await require_installed(session, spec)
+        calibrations = dict(row.calibration or {})
+    if request.bit_depth > 8 or request.has_alpha or spec.task == "background":
+        limit: int | None = None
+    else:
+        limit = get_settings().max_output_megapixels
+    return spec, src, limit, request.width, request.height, calibrations
+
+
+def _encode_v1_output(tmp_png: Path, out_dir: Path, fmt_name: str, strip_metadata: bool) -> dict[str, Any]:
+    import pyvips
+
+    fmt: OutputFormat = "png"
+    for candidate in OUTPUT_FORMATS:
+        if candidate == fmt_name:
+            fmt = candidate
+            break
+    fspec = OUTPUT_FORMATS[fmt]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = f"result{fspec.extension}"
+    target = out_dir / name
+    partial = out_dir / f".partial-{uuid.uuid4().hex}{fspec.extension}"
+    try:
+        if fmt == "png" and not strip_metadata:
+            shutil.move(str(tmp_png), str(target))
+        else:
+            img = pyvips.Image.new_from_file(str(tmp_png), access="sequential")
+            if not fspec.alpha and img.bands == 4:
+                img = img.flatten(background=[255, 255, 255])
+            mp = img.width * img.height / 1e6
+            img.write_to_file(str(partial), **_save_kwargs(fmt, 92, strip_metadata, mp))
+            partial.replace(target)
+            tmp_png.unlink(missing_ok=True)
+    finally:
+        partial.unlink(missing_ok=True)
+    sha, size = _hash(target)
+    return {
+        "name": name,
+        "media_type": fspec.media_type,
+        "bytes": size,
+        "sha256": f"sha256:{sha}",
+    }
+
+
+async def _finalize_v1(
+    job_id: str,
+    spec: ModelSpec,
+    request: V1AiRunRequest,
+    raw_result: dict[str, Any],
+) -> dict[str, Any]:
+    settings = get_settings()
+    tmp_png = Path(raw_result["path"])
+    out_dir = v1_output_dir(settings.data_dir, job_id)
+    out_meta = await asyncio.to_thread(
+        _encode_v1_output, tmp_png, out_dir, request.output_format, request.strip_metadata
+    )
+    out_meta["width"] = int(raw_result["width"])
+    out_meta["height"] = int(raw_result["height"])
+    version_sha = spec.weights.sha256[:12] if spec.files else "unknown"
+    return {
+        "outputs": [out_meta],
+        "provenance": {
+            "task": spec.task,
+            "model": spec.id,
+            "model_version": f"sha256:{version_sha}",
+            "params": {"restore_faces": request.restore_faces},
+            "device": raw_result["device_name"],
+            "seconds": raw_result["seconds"],
+            "fallbacks": raw_result.get("fallbacks", []),
+            "siqe_version": settings.version,
+        },
+    }
+
+
+@activity.defn
+async def run_v1_model(job_id: str, request: V1AiRunRequest) -> dict[str, Any]:
+    spec, src, limit, width, height, calibrations = await _v1_source(request)
+    reporter = ProgressReporter(job_id, start=0.0, span=0.98)
+    canvas, out_png = _paths(job_id)
+    try:
+        raw = await run_model_file(
+            spec,
+            src,
+            out_png,
+            canvas,
+            device_request=request.device,
+            restore_faces=request.restore_faces,
+            reporter=reporter,
+            limit=limit,
+            size=(width, height),
+            calibrations=calibrations,
+        )
+        return await _finalize_v1(job_id, spec, request, raw)
+    finally:
+        await asyncio.to_thread(canvas.unlink, missing_ok=True)
+
+
+@activity.defn
+async def run_v1_background(job_id: str, request: V1AiRunRequest) -> dict[str, Any]:
+    spec, src, limit, _, _, _ = await _v1_source(request)
+    _, out_png = _paths(job_id)
+    reporter = ProgressReporter(job_id, start=0.0, span=0.98)
+    raw = await run_cpu_file(spec, src, out_png, reporter=reporter, limit=limit, mask=request.mask)
+    return await _finalize_v1(job_id, spec, request, raw)
+
+
+@activity.defn
+async def discard_v1_outputs(job_id: str) -> None:
+    for path in _paths(job_id):
+        await asyncio.to_thread(path.unlink, missing_ok=True)
+    await asyncio.to_thread(shutil.rmtree, v1_output_dir(get_settings().data_dir, job_id), True)

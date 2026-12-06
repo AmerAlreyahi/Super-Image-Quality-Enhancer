@@ -16,7 +16,15 @@ from typing import Any
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from siqe.activities.ai import discard_run_files, register_result, run_background, run_model
+from siqe.activities.ai import (
+    discard_run_files,
+    discard_v1_outputs,
+    register_result,
+    run_background,
+    run_model,
+    run_v1_background,
+    run_v1_model,
+)
 from siqe.activities.assets import export_rendition, mark_asset_failed, mark_rendition_failed, prepare_asset
 from siqe.activities.faces import count_faces_batch
 from siqe.activities.flows import (
@@ -72,6 +80,7 @@ from siqe.workflows.forge import (
 from siqe.workflows.library import ImportFolderWorkflow, LibraryIndexWorkflow, RemoveLocationWorkflow
 from siqe.workflows.models import ModelImportWorkflow, ModelInstallWorkflow
 from siqe.workflows.selftest import SelfTestWorkflow
+from siqe.workflows.v1 import V1AiRunWorkflow
 
 log = get_logger(__name__)
 
@@ -82,6 +91,7 @@ WORKFLOWS = [
     ModelInstallWorkflow,
     ModelImportWorkflow,
     AiRunWorkflow,
+    V1AiRunWorkflow,
     LibraryIndexWorkflow,
     RemoveLocationWorkflow,
     ImportFolderWorkflow,
@@ -104,8 +114,10 @@ CPU_ACTIVITIES: list[Callable[..., Any]] = [
     import_onnx,
     discard_onnx_upload,
     run_background,
+    run_v1_background,
     register_result,
     discard_run_files,
+    discard_v1_outputs,
     index_batch,
     group_duplicates,
     start_indexing,
@@ -129,6 +141,7 @@ CPU_ACTIVITIES: list[Callable[..., Any]] = [
 GPU_ACTIVITIES: list[Callable[..., Any]] = [
     gpu_probe,
     run_model,
+    run_v1_model,
     flow_ai_gpu,
     count_faces_batch,
     forge_train_chunk,
