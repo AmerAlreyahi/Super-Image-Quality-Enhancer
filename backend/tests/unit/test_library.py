@@ -11,11 +11,13 @@ import pyvips
 from PIL import Image
 from sqlalchemy.dialects import postgresql
 
+from siqe.core.config import Settings
 from siqe.imaging.io import inspect
 from siqe.imaging.metadata import gps_from_fields, remove_location
 from siqe.library import analysis, duplicates, imports
 from siqe.library.embedder import choose_tags
 from siqe.library.rules import DEFAULT_ALBUMS, Rule, RuleSet, compile_rules, parse
+from siqe.library.schedule import ensure_import_schedule
 
 SAMPLES = Path(__file__).parents[3] / "samples"
 
@@ -297,3 +299,30 @@ def test_stage_hashes_and_refuses_escapes(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         imports.stage(root, "../in/../../etc/passwd", tmp_path / "tmp", 1024)
     assert len(os.listdir(tmp_path / "tmp")) == 1  # the failed copy was cleaned up
+
+
+def test_default_import_scan_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SIQE_IMPORT_SCAN_SECONDS", raising=False)
+    assert Settings(_env_file=None).import_scan_seconds == 0
+
+
+async def test_ensure_import_schedule_deletes_when_disabled() -> None:
+    deleted = False
+    created = False
+
+    class FakeHandle:
+        async def delete(self) -> None:
+            nonlocal deleted
+            deleted = True
+
+    class FakeClient:
+        def get_schedule_handle(self, schedule_id: str) -> FakeHandle:
+            return FakeHandle()
+
+        async def create_schedule(self, *args: object, **kwargs: object) -> None:
+            nonlocal created
+            created = True
+
+    await ensure_import_schedule(FakeClient(), Settings(_env_file=None, import_scan_seconds=0))  # type: ignore[arg-type]
+    assert deleted is True
+    assert created is False

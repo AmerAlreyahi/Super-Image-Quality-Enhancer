@@ -55,7 +55,7 @@ class Settings(BaseSettings):
         default="./import", description="The same folder on your computer, shown in the Library."
     )
     import_scan_seconds: int = Field(
-        default=60, description="How often the import folder is checked for new images; 0 turns it off."
+        default=0, description="How often the import folder is checked for new images; 0 turns it off."
     )
     import_settle_seconds: int = Field(
         default=15, description="A file must be unchanged this long before it is imported."
