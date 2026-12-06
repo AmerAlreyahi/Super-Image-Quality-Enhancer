@@ -7,7 +7,7 @@
 **Enhance, edit, organise and automate your images, and design and train the AI models that do it.**
 Self-hosted. One command to run. Your GPU, your files, your models.
 
-[![CI](https://github.com/AmerZuher/Super-Image-Quality-Enhancer/actions/workflows/ci.yml/badge.svg)](https://github.com/AmerZuher/Super-Image-Quality-Enhancer/actions/workflows/ci.yml)
+[![CI](https://github.com/AmerAlreyahi/super-image-quality-enhancer/actions/workflows/ci.yml/badge.svg)](https://github.com/AmerAlreyahi/super-image-quality-enhancer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f5bd45.svg)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-4dcbf3.svg)
 ![React 19](https://img.shields.io/badge/react-19-4dcbf3.svg)
@@ -84,8 +84,8 @@ All screenshots are regenerated with `make gallery`.
 **You need:** Docker with Compose v2 (Docker Desktop on Windows or macOS, Docker Engine on Linux), about 12 GB of free disk for the images, and optionally an NVIDIA GPU.
 
 ```bash
-git clone https://github.com/AmerZuher/Super-Image-Quality-Enhancer.git
-cd Super-Image-Quality-Enhancer
+git clone https://github.com/AmerAlreyahi/super-image-quality-enhancer.git
+cd super-image-quality-enhancer
 make up          # CPU
 make up-gpu      # or: with your NVIDIA GPU
 ```
@@ -227,7 +227,7 @@ Read [AGENTS.md](AGENTS.md) before contributing; it has the golden rules (determ
 
 1. Add the user-facing changes to [CHANGELOG.md](CHANGELOG.md).
 2. Create a GitHub release with a tag like `v0.2.0`, and paste the changelog section as its notes.
-3. The **Release images** workflow publishes `ghcr.io/amerzuher/siqe-studio-{api,ai,web}` tagged `0.2.0`, `0.2` and `latest`.
+3. The **Release images** workflow publishes `ghcr.io/ameralreyahi/siqe-studio-{api,ai,web}` tagged `0.2.0`, `0.2` and `latest`.
 4. Running installs show the update and your notes in the Update Center within 6 hours, or straight away with **Check now**.
 
 The first time images are published, make the three packages public in GitHub (Profile → Packages → package settings → Change visibility) so installs can pull them without logging in.

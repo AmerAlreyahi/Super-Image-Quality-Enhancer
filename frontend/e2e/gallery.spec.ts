@@ -52,7 +52,7 @@ const EXAMPLE_UPDATE = {
       name: "Studio",
       notes:
         "## New\n- **Studio**: non-destructive editing with a live GPU preview\n- Crop, rotate and flip with aspect presets\n- Compare with split, side-by-side and difference views\n- Export to JPEG, PNG, WebP, AVIF or TIFF with a target file size\n\n## Fixed\n- Self-test no longer waits forever when the GPU worker restarts mid-run",
-      url: "https://github.com/AmerZuher/Super-Image-Quality-Enhancer/releases/tag/v0.2.0",
+      url: "https://github.com/AmerAlreyahi/super-image-quality-enhancer/releases/tag/v0.2.0",
       published_at: "2026-10-20T09:00:00Z",
       prerelease: false,
     },
@@ -60,8 +60,8 @@ const EXAMPLE_UPDATE = {
   current: null,
   checked_at: new Date().toISOString(),
   error: null,
-  repo_url: "https://github.com/AmerZuher/Super-Image-Quality-Enhancer",
-  releases_url: "https://github.com/AmerZuher/Super-Image-Quality-Enhancer/releases",
+  repo_url: "https://github.com/AmerAlreyahi/super-image-quality-enhancer",
+  releases_url: "https://github.com/AmerAlreyahi/super-image-quality-enhancer/releases",
 };
 
 test("update center @gallery", async ({ page }) => {

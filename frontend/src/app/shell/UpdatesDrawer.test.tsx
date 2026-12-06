@@ -8,7 +8,7 @@ const release = (version: string, notes: string): Release => ({
   version,
   name: `Release ${version}`,
   notes,
-  url: `https://github.com/AmerZuher/Super-Image-Quality-Enhancer/releases/tag/v${version}`,
+  url: `https://github.com/AmerAlreyahi/super-image-quality-enhancer/releases/tag/v${version}`,
   published_at: "2026-10-01T10:00:00Z",
   prerelease: false,
 });
@@ -21,8 +21,8 @@ const base: UpdateStatus = {
   current: null,
   checked_at: "2026-10-01T10:00:00Z",
   error: null,
-  repo_url: "https://github.com/AmerZuher/Super-Image-Quality-Enhancer",
-  releases_url: "https://github.com/AmerZuher/Super-Image-Quality-Enhancer/releases",
+  repo_url: "https://github.com/AmerAlreyahi/super-image-quality-enhancer",
+  releases_url: "https://github.com/AmerAlreyahi/super-image-quality-enhancer/releases",
 };
 
 describe("UpdatesContent", () => {

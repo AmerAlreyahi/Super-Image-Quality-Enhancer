@@ -519,7 +519,7 @@ flowchart LR
 
 You publish releases on GitHub; the app tells users and shows what changed.
 
-1. **Publish:** create a GitHub release tagged `vX.Y.Z` with user-facing notes. The `Release images` workflow builds the `api`, `ai` and `web` images and pushes them to `ghcr.io/amerzuher/siqe-studio-*` as `X.Y.Z`, `X.Y` and `latest`. Pre-releases don't move `latest`.
+1. **Publish:** create a GitHub release tagged `vX.Y.Z` with user-facing notes. The `Release images` workflow builds the `api`, `ai` and `web` images and pushes them to `ghcr.io/ameralreyahi/siqe-studio-*` as `X.Y.Z`, `X.Y` and `latest`. Pre-releases don't move `latest`.
 2. **Detect:** the API reads the repository's releases from the GitHub API at most every 6 hours, using ETags, and caches them in `app_settings`. Offline, it shows the last known list and says so.
 3. **Show:** the version button in the top bar turns into "vX.Y.Z available". It opens a drawer with every newer release's notes, rendered from Markdown with raw HTML disabled, and the exact update commands.
 4. **Update:** `docker compose pull && docker compose up -d` (or `git pull && docker compose up -d --build` from source). The `init` job applies database migrations on start.

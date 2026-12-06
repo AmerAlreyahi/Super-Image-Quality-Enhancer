@@ -17,10 +17,10 @@ Speed = Literal["fast", "balanced", "slow"]
 
 COMMERCIAL_SAFE = frozenset({"MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0"})
 
-_SIQE_REPO = "https://github.com/AmerZuher/Super-Image-Quality-Enhancer"
+_SIQE_REPO = "https://github.com/AmerAlreyahi/super-image-quality-enhancer"
 # The original Keras weights, kept in this repository's history before the rebuild.
 _SIQE_V10 = (
-    "https://raw.githubusercontent.com/AmerZuher/Super-Image-Quality-Enhancer/"
+    "https://raw.githubusercontent.com/AmerAlreyahi/super-image-quality-enhancer/"
     "588eb1019e5f49e6e6964b9f8b99c21a03c24eb3/backend/app/utils/models/v10.h5"
 )
 _ESRGAN = "https://github.com/xinntao/Real-ESRGAN"

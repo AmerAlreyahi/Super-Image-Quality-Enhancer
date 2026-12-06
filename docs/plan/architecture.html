@@ -909,7 +909,7 @@ article blockquote{margin:16px 0; padding:12px 16px; border-left:3px solid var(-
 <h2 id="8-update-center">8. Update Center</h2>
 <p>You publish releases on GitHub; the app tells users and shows what changed.</p>
 <ol>
-<li><strong>Publish:</strong> create a GitHub release tagged <code>vX.Y.Z</code> with user-facing notes. The <code>Release images</code> workflow builds the <code>api</code>, <code>ai</code> and <code>web</code> images and pushes them to <code>ghcr.io/amerzuher/siqe-studio-*</code> as <code>X.Y.Z</code>, <code>X.Y</code> and <code>latest</code>. Pre-releases don't move <code>latest</code>.</li>
+<li><strong>Publish:</strong> create a GitHub release tagged <code>vX.Y.Z</code> with user-facing notes. The <code>Release images</code> workflow builds the <code>api</code>, <code>ai</code> and <code>web</code> images and pushes them to <code>ghcr.io/ameralreyahi/siqe-studio-*</code> as <code>X.Y.Z</code>, <code>X.Y</code> and <code>latest</code>. Pre-releases don't move <code>latest</code>.</li>
 <li><strong>Detect:</strong> the API reads the repository's releases from the GitHub API at most every 6 hours, using ETags, and caches them in <code>app_settings</code>. Offline, it shows the last known list and says so.</li>
 <li><strong>Show:</strong> the version button in the top bar turns into "vX.Y.Z available". It opens a drawer with every newer release's notes, rendered from Markdown with raw HTML disabled, and the exact update commands.</li>
 <li><strong>Update:</strong> <code>docker compose pull &amp;&amp; docker compose up -d</code> (or <code>git pull &amp;&amp; docker compose up -d --build</code> from source). The <code>init</code> job applies database migrations on start.</li>

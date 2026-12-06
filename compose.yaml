@@ -12,7 +12,7 @@ x-backend-env: &backend-env
   SIQE_MAX_UPLOAD_MB: ${SIQE_MAX_UPLOAD_MB:-2048}
   SIQE_MAX_OUTPUT_MEGAPIXELS: ${SIQE_MAX_OUTPUT_MEGAPIXELS:-1000}
   SIQE_GPU_VRAM_RESERVE_MB: ${SIQE_GPU_VRAM_RESERVE_MB:-1536}
-  SIQE_UPDATE_REPO: ${SIQE_UPDATE_REPO:-AmerZuher/Super-Image-Quality-Enhancer}
+  SIQE_UPDATE_REPO: ${SIQE_UPDATE_REPO:-AmerAlreyahi/super-image-quality-enhancer}
   SIQE_UPDATE_INCLUDE_PRERELEASES: ${SIQE_UPDATE_INCLUDE_PRERELEASES:-false}
   SIQE_GITHUB_TOKEN: ${SIQE_GITHUB_TOKEN:-}
   SIQE_IMPORT_HOST_PATH: ${SIQE_IMPORT_PATH:-./import}
@@ -22,8 +22,8 @@ x-backend-env: &backend-env
   SIQE_FLOW_CONCURRENCY: ${SIQE_FLOW_CONCURRENCY:-4}
   SIQE_API_AUTH: ${SIQE_API_AUTH:-off}
 
-x-api-image: &api-image ${SIQE_REGISTRY:-ghcr.io/amerzuher}/siqe-studio-api:${SIQE_VERSION:-latest}
-x-ai-image: &ai-image ${SIQE_REGISTRY:-ghcr.io/amerzuher}/siqe-studio-ai:${SIQE_VERSION:-latest}
+x-api-image: &api-image ${SIQE_REGISTRY:-ghcr.io/ameralreyahi}/siqe-studio-api:${SIQE_VERSION:-latest}
+x-ai-image: &ai-image ${SIQE_REGISTRY:-ghcr.io/ameralreyahi}/siqe-studio-ai:${SIQE_VERSION:-latest}
 
 x-api-build: &api-build
   context: ./backend
@@ -164,7 +164,7 @@ services:
     mem_limit: ${SIQE_GPU_WORKER_MEMORY:-12g}
 
   web:
-    image: ${SIQE_REGISTRY:-ghcr.io/amerzuher}/siqe-studio-web:${SIQE_VERSION:-latest}
+    image: ${SIQE_REGISTRY:-ghcr.io/ameralreyahi}/siqe-studio-web:${SIQE_VERSION:-latest}
     build:
       context: .
       dockerfile: frontend/Dockerfile
