@@ -5,7 +5,7 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 import typer
 
@@ -96,6 +96,39 @@ def worker(kind: Annotated[str, typer.Argument(help="cpu or gpu")]) -> None:
         raise typer.BadParameter("kind must be 'cpu' or 'gpu'")
     selected: Literal["cpu", "gpu"] = "cpu" if kind == "cpu" else "gpu"
     asyncio.run(run_worker(selected))
+
+
+def openapi_v1_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Extract only /api/v1/ paths and referenced component schemas."""
+    raw_paths = schema.get("paths") or {}
+    paths: dict[str, Any] = {
+        path: item for path, item in sorted(raw_paths.items()) if path.startswith("/api/v1/")
+    }
+    components = schema.get("components") or {}
+    all_schemas: dict[str, Any] = dict(components.get("schemas") or {})
+    referenced: set[str] = set()
+    pending = [json.dumps(paths)]
+    while pending:
+        blob = pending.pop()
+        for name in list(all_schemas):
+            if f"#/components/schemas/{name}" in blob and name not in referenced:
+                referenced.add(name)
+                pending.append(json.dumps(all_schemas[name]))
+    filtered_schemas = {k: all_schemas[k] for k in sorted(referenced)}
+    return {
+        "openapi": schema.get("openapi", "3.1.0"),
+        "info": {"title": "SIQE AI Server API v1", "version": "1.0"},
+        "paths": paths,
+        "components": {"schemas": filtered_schemas},
+    }
+
+
+@app.command("openapi-v1")
+def openapi_v1() -> None:
+    """Print the /api/v1 OpenAPI schema as JSON."""
+    from siqe.api.app import create_app
+
+    typer.echo(json.dumps(openapi_v1_schema(create_app().openapi()), indent=2, sort_keys=True))
 
 
 @app.command()
@@ -331,6 +364,53 @@ def run(
             typer.echo(f"Saved {len(saved)} file(s) to {download}.")
         if r["state"] != "succeeded" or r["failed"]:
             raise typer.Exit(2)
+
+
+@app.command()
+def enhance(
+    paths: Annotated[list[Path], typer.Argument(help="Images or folders of images to enhance.")],
+    task: Annotated[
+        str, typer.Option(help="v1 task: upscale, denoise, deblur, colorize, background, face_restore.")
+    ] = "upscale",
+    model: Annotated[str, typer.Option(help="Model id or 'auto'.")] = "auto",
+    output_format: Annotated[
+        str, typer.Option("--format", help="Output format: png, jpeg, webp, avif, tiff.")
+    ] = "png",
+    download: Annotated[Path, typer.Option(help="Directory to write enhanced images into.")] = Path("./out"),
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Show the execution plan without running.")
+    ] = False,
+    url: UrlOption = "http://localhost:8080",
+    key: KeyOption = None,
+) -> None:
+    """Enhance images using the /api/v1 API and save outputs locally."""
+    from siqe.cli.client import image_files
+
+    files = image_files(paths)
+    if not files:
+        _fail("No images found there.")
+    with _client(url, key) as client:
+        for path in files:
+            input_id = client.v1_upload_input(path)
+            job = client.v1_create_job(
+                task=task, model=model, input_id=input_id, output_format=output_format, dry_run=dry_run
+            )
+            if dry_run:
+                plan = job.get("plan") or {}
+                typer.echo(
+                    f"{path.name}: {plan.get('output_width')}x{plan.get('output_height')} "
+                    f"on {plan.get('device')} ({plan.get('tiles')} tiles)"
+                )
+                continue
+            finished = client.v1_wait_job(str(job["id"]))
+            if finished["state"] != "succeeded":
+                err = finished.get("error") or {}
+                _fail(f"{path.name} failed: {err.get('message', finished['state'])}")
+            for out in finished.get("outputs", []):
+                ext = Path(str(out["name"])).suffix or f".{output_format}"
+                target = download / f"{path.stem}_{task}{ext}"
+                client.v1_download_output(str(job["id"]), str(out["name"]), target)
+                typer.echo(f"Saved {target}")
 
 
 if __name__ == "__main__":

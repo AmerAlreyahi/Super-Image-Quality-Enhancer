@@ -130,8 +130,8 @@ def _job_to_v1(job: Job, settings: Settings) -> V1JobOut:
         state=job.state.value,
         task=str(params.get("task", job.kind)),
         model=str(params.get("model", "")),
-        progress=round(job.progress, 4),
-        message=job.message,
+        progress=round(job.progress or 0.0, 4),
+        message=job.message or "",
         plan=plan_out,
         queue_position=0 if job.state == JobState.queued else None,
         links=V1JobLinksOut(self=f"/api/v1/jobs/{jid}", events=f"/api/v1/jobs/{jid}/events"),
@@ -490,13 +490,17 @@ async def v1_create_job(
             f"limit is {settings.max_output_megapixels:,}.",
             status=422,
         )
+    est_s = round(
+        max(1.0, (w * h / 1e6) * (spec.seconds_per_mp or (2.0 if plan["device"] == "cuda" else 20.0))),
+        1,
+    )
     v1_plan = V1PlanOut(
         output_width=int(plan["output_width"]),
         output_height=int(plan["output_height"]),
         output_megapixels=float(plan["output_megapixels"]),
         device="cuda:0" if plan["device"] == "cuda" else "cpu",
         tiles=int(plan["tiles"]),
-        estimated_seconds=float(plan["estimated_seconds"]),
+        estimated_seconds=est_s,
         disk_bytes=int(plan["disk_bytes"]),
         warnings=list(plan.get("warnings", [])),
     )

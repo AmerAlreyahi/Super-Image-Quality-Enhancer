@@ -96,6 +96,8 @@ async def create_v1_ai_job(
         title=title[:200],
         params=params,
         state=JobState.queued,
+        progress=0.0,
+        message="",
         priority=priority,
         client_ref=client_ref,
         key_id=key_id,

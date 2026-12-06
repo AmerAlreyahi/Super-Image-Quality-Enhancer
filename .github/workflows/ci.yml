@@ -37,6 +37,11 @@ jobs:
           uv run siqe openapi > /tmp/openapi.json
           diff -u ../frontend/openapi.json /tmp/openapi.json || {
             echo "::error::frontend/openapi.json is stale. Run 'make gen-api' and commit the result."; exit 1; }
+      - name: Frozen API v1 OpenAPI schema matches committed openapi-v1.json
+        run: |
+          uv run siqe openapi-v1 > /tmp/openapi-v1.json
+          diff -u openapi-v1.json /tmp/openapi-v1.json || {
+            echo "::error::backend/openapi-v1.json is stale. Run 'uv run siqe openapi-v1 > openapi-v1.json'."; exit 1; }
 
   backend-ai:
     name: Backend AI (PyTorch tests with real model weights)

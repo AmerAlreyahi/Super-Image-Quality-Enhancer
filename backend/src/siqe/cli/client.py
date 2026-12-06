@@ -4,8 +4,10 @@ These work from any computer that can reach the app: set ``SIQE_URL`` (default
 ``http://localhost:8080``) and, when the app asks for keys, ``SIQE_API_KEY``.
 """
 
+import hashlib
 import json
 import time
+import uuid
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -235,3 +237,70 @@ class Client:
             return names
         finally:
             target.unlink(missing_ok=True)
+
+    # ------------------------------------------------------------------ /api/v1 enhance
+
+    def v1_upload_input(self, path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as fh:
+            while chunk := fh.read(1024 * 1024):
+                digest.update(chunk)
+        input_id = f"sha256:{digest.hexdigest()}"
+        head = self.http.head(f"/v1/inputs/{input_id}")
+        if head.status_code == 200:
+            return input_id
+        with path.open("rb") as fh:
+            resp = self._request(
+                "PUT",
+                f"/v1/inputs/{input_id}",
+                content=fh,
+                headers={"Content-Type": "application/octet-stream"},
+                timeout=None,
+            )
+        return str(resp.json()["id"])
+
+    def v1_create_job(
+        self,
+        *,
+        task: str,
+        model: str,
+        input_id: str,
+        output_format: str = "png",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "task": task,
+            "model": model,
+            "input": {"id": input_id},
+            "output": {"format": output_format},
+            "priority": "interactive",
+            "dry_run": dry_run,
+        }
+        headers = {"Idempotency-Key": str(uuid.uuid4())} if not dry_run else {}
+        return dict(self._request("POST", "/v1/jobs", json=body, headers=headers).json())
+
+    def v1_wait_job(self, job_id: str, timeout: float = 1800) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        while True:
+            job = dict(self._request("GET", f"/v1/jobs/{job_id}").json())
+            if job["state"] in FINAL:
+                return job
+            if time.monotonic() > deadline:
+                raise ClientError(f"Job {job_id} timed out.", "Check `siqe` worker logs.")
+            self.sleep(1.0)
+
+    def v1_download_output(self, job_id: str, output_name: str, dest: Path) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        partial = dest.with_name(f".siqe-dl-{uuid.uuid4().hex}")
+        try:
+            with self.http.stream("GET", f"/v1/jobs/{job_id}/outputs/{output_name}", timeout=None) as resp:
+                if resp.status_code >= 400:
+                    resp.read()
+                    raise ClientError(f"Failed to download output ({resp.status_code}).")
+                with partial.open("wb") as fh:
+                    for chunk in resp.iter_bytes():
+                        fh.write(chunk)
+            partial.replace(dest)
+            return dest
+        finally:
+            partial.unlink(missing_ok=True)
