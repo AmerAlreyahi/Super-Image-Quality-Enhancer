@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     )
 
     # Updates (GitHub releases)
-    update_repo: str = "AmerZuher/Super-Image-Quality-Enhancer"
+    update_repo: str = "AmerAlreyahi/super-image-quality-enhancer"
     update_check_hours: float = 6.0
     update_include_prereleases: bool = False
     github_token: SecretStr | None = None

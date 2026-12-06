@@ -9,7 +9,10 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 - Architecture and decisions: [docs/architecture.md](docs/architecture.md) and [docs/adr/](docs/adr/)
 - Limits, error codes, fallbacks: [docs/robustness.md](docs/robustness.md)
 - Product plan and UI mockups: [docs/plan/blueprint.html](docs/plan/blueprint.html)
-- Current phase: **P6 (Hardening) done; P7 (model packages, text and image to image) next**, planned in [docs/plan/phase7-model-packages.md](docs/plan/phase7-model-packages.md). All five workspaces are live.
+- **New session on a local machine: read [docs/plan/HANDOVER.md](docs/plan/HANDOVER.md) first** (state, the owner's rules incl. no AI attribution in commits, decisions, first tasks).
+- **Read first: [docs/plan/ai-focus.md](docs/plan/ai-focus.md)** (ADR 0014). SIQE is being refocused into an AI server for [Lucidra](https://github.com/AmerAlreyahi/lucidra): AI Lab, Forge and the Flows engine stay; the Studio editor and the Library move to Lucidra. Then read [docs/plan/NEXT_SESSION.md](docs/plan/NEXT_SESSION.md) and update it at the end of your session.
+- Current phase: **S0 (stabilise and measure)** of that plan. Feature freeze on Studio, Library and the Flows editor: fix bugs there, add nothing. P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) is parked until after S3.
+- The `/api/v1/` contract with Lucidra (section 5 of the plan) changes only additively. Lucidra's side lives in its repository, `docs/integrations/siqe.md`; change both together.
 
 ## Map
 

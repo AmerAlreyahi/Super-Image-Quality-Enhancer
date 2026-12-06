@@ -6,6 +6,7 @@
 | **Updated** | 3 October 2026 |
 | **Product plan** | [docs/plan/blueprint.html](plan/blueprint.html): workspaces, UI mockups and the 83-operation catalog |
 | **Decision records** | [docs/adr/](adr/) |
+| **Direction** | **Being refocused** into an AI server for Lucidra ([plan](plan/ai-focus.md), [ADR 0014](adr/0014-ai-focus-and-lucidra-integration.md)). This document describes the system as built; it is updated as phases S2 and S3 remove the Studio editor, the Library, Temporal and PostgreSQL. |
 | **Limits and error codes** | [docs/robustness.md](robustness.md) |
 
 SIQE Studio rebuilds Super-Image-Quality-Enhancer, Image-modifier and Image-Modifier- into one platform with five workspaces: Studio, AI Lab, Library, Flows and Forge. This document records the engineering decisions and keeps them in sync with the code. When a decision changes, update this file and add an ADR.
@@ -518,7 +519,7 @@ flowchart LR
 
 You publish releases on GitHub; the app tells users and shows what changed.
 
-1. **Publish:** create a GitHub release tagged `vX.Y.Z` with user-facing notes. The `Release images` workflow builds the `api`, `ai` and `web` images and pushes them to `ghcr.io/amerzuher/siqe-studio-*` as `X.Y.Z`, `X.Y` and `latest`. Pre-releases don't move `latest`.
+1. **Publish:** create a GitHub release tagged `vX.Y.Z` with user-facing notes. The `Release images` workflow builds the `api`, `ai` and `web` images and pushes them to `ghcr.io/ameralreyahi/siqe-studio-*` as `X.Y.Z`, `X.Y` and `latest`. Pre-releases don't move `latest`.
 2. **Detect:** the API reads the repository's releases from the GitHub API at most every 6 hours, using ETags, and caches them in `app_settings`. Offline, it shows the last known list and says so.
 3. **Show:** the version button in the top bar turns into "vX.Y.Z available". It opens a drawer with every newer release's notes, rendered from Markdown with raw HTML disabled, and the exact update commands.
 4. **Update:** `docker compose pull && docker compose up -d` (or `git pull && docker compose up -d --build` from source). The `init` job applies database migrations on start.
