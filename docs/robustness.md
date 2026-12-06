@@ -19,6 +19,7 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | Output dimensions | JPEG 65,535 px, WebP 16,383 px, AVIF 16,384 px per side | Encoders failing late on oversized output **(P1)** |
 | Abandoned temporary files | Removed after 6 hours when the CPU worker starts | Crashed uploads and exports leaking disk **(P1)** |
 | Container memory caps | api 1.5 GB, worker 4 GB, worker-gpu 12 GB, db 1 GB | One process taking the whole machine down **(P0)**; the API's cap rose in P3 to hold the search model's text half (about 250 MB) |
+| `SIQE_WORKER_HEARTBEAT_SECONDS` | 60 (online cutoff 3× = 180 s) | Idle database writes, NOTIFY traffic, and GPU probes **(S0)** |
 | `SIQE_IMPORT_SCAN_SECONDS` | 60 (minimum 10, 0 turns it off) | Checking the import folder too often **(P3)** |
 | `SIQE_IMPORT_SETTLE_SECONDS` | 15 | Importing a file that is still being copied: it must be unchanged this long **(P3)** |
 | Import folder | Mounted read-only; files are copied in, never moved or deleted; one scan at a time (database advisory lock); at most 100 imports per scan page | Damaging the user's originals, or two scans importing the same file **(P3)** |

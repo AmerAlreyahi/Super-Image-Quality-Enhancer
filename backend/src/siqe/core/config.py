@@ -36,7 +36,7 @@ class Settings(BaseSettings):
 
     # Workers
     cpu_concurrency: int = Field(default=0, description="Concurrent CPU activities; 0 means one per core.")
-    worker_heartbeat_seconds: float = 10.0
+    worker_heartbeat_seconds: float = 60.0
 
     # Resource limits (see docs/robustness.md)
     max_input_megapixels: int = 250
