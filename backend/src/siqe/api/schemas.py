@@ -729,10 +729,18 @@ class ForgeCodeOut(BaseModel):
 
 
 class ForgeImageSourceIn(BaseModel):
-    kind: Literal["assets", "album", "rules", "all"] = "all"
+    kind: Literal["assets", "album", "rules", "all", "folder", "zip"] = "all"
     asset_ids: list[str] = Field(default_factory=list, max_length=20_000)
     album_id: str | None = None
     rules: RuleSet | None = None
+    folder: str | None = None
+    zip_key: str | None = None
+
+
+class ForgeZipUploadOut(BaseModel):
+    zip_key: str
+    images: int
+    size_bytes: int
 
 
 class ForgeDatasetIn(BaseModel):

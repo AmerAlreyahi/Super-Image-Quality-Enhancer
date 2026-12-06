@@ -60,6 +60,7 @@ export type ForgeProject = components["schemas"]["ForgeProjectOut"];
 export type ForgeDataset = components["schemas"]["ForgeDatasetOut"];
 export type ForgeDatasetRequest = components["schemas"]["ForgeDatasetIn"];
 export type ForgeImageSource = components["schemas"]["ForgeImageSourceIn"];
+export type ForgeZipUpload = components["schemas"]["ForgeZipUploadOut"];
 export type Degradation = components["schemas"]["Degradation"];
 export type DatasetSettings = components["schemas"]["DatasetSettings"];
 export type TrainSettings = components["schemas"]["TrainSettings"];

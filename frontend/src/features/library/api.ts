@@ -77,10 +77,11 @@ export function useLibraryStatus() {
   });
 }
 
-export function useAlbums() {
+export function useAlbums(enabled = true) {
   return useQuery({
     queryKey: keys.albums,
     queryFn: async () => unwrap(await api.GET("/api/library/albums")),
+    enabled,
   });
 }
 

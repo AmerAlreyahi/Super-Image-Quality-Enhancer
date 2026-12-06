@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import shutil
+import tempfile
 import time
 import uuid
 from collections import deque
@@ -32,6 +33,7 @@ from siqe.jobs.records import apply_update
 from siqe.library.rules import RuleSet
 from siqe.library.selection import select_images
 from siqe.storage.store import get_store
+from siqe.storage.v1 import resolve_allowed_dir
 
 log = get_logger(__name__)
 MAX_NOTES = 20
@@ -55,32 +57,56 @@ async def forge_build_dataset(dataset_id: str) -> dict[str, Any]:
         source = dict(dataset.source or {})
         settings = datasets.DatasetSettings.model_validate(dataset.settings or {})
         job_id = str(dataset.job_id) if dataset.job_id else None
-        ids, _ = await select_images(
-            session,
-            source.get("kind", "all"),
-            asset_ids=source.get("asset_ids"),
-            album_id=source.get("album_id"),
-            rules=RuleSet.model_validate(source["rules"]) if source.get("rules") else None,
-            empty_code="forge.no_images",
-        )
-        rows = (
-            await session.execute(select(Asset.id, Asset.sha256, Asset.extension).where(Asset.id.in_(ids)))
-        ).tuples()
-        store = get_store()
-        images = [(asset_id, store.original(sha, ext)) for asset_id, sha, ext in rows]
-    if not images:
+        source_kind = source.get("kind", "all")
+        images: list[tuple[uuid.UUID, Path]] = []
+        zip_archive: Path | None = None
+        if source_kind == "folder":
+            try:
+                folder = resolve_allowed_dir(str(source.get("folder") or ""))
+            except AppError as exc:
+                raise _fail(exc.code, exc.detail, exc.fix) from exc
+            images = datasets.collect_folder_images(folder, settings.max_images)
+        elif source_kind == "zip":
+            try:
+                zip_archive = datasets.zip_path(str(source.get("zip_key") or ""))
+            except AppError as exc:
+                raise _fail(exc.code, exc.detail, exc.fix) from exc
+            if not zip_archive.is_file():
+                raise _fail("forge.zip_not_found", "Uploaded zip archive not found.")
+        else:
+            ids, _ = await select_images(
+                session,
+                source_kind,
+                asset_ids=source.get("asset_ids"),
+                album_id=source.get("album_id"),
+                rules=RuleSet.model_validate(source["rules"]) if source.get("rules") else None,
+                empty_code="forge.no_images",
+            )
+            rows = (
+                await session.execute(
+                    select(Asset.id, Asset.sha256, Asset.extension).where(Asset.id.in_(ids))
+                )
+            ).tuples()
+            store = get_store()
+            images = [(asset_id, store.original(sha, ext)) for asset_id, sha, ext in rows]
+    if zip_archive is None and not images:
         raise _fail(
             "forge.no_images", "There are no images to build the dataset from.", "Choose some images."
         )
     reporter = ProgressReporter(job_id) if job_id else None
 
     def work(state: ThreadProgress) -> datasets.Built:
-        return datasets.build(
-            uuid.UUID(dataset_id),
-            images,
-            settings,
-            lambda done, total: state.update(done / max(1, total), f"Cutting crops: image {done} of {total}"),
-        )
+        def on_progress(done: int, total: int) -> None:
+            state.update(done / max(1, total), f"Cutting crops: image {done} of {total}")
+
+        if zip_archive is not None:
+            with tempfile.TemporaryDirectory(prefix="siqe-zip-") as tmp:
+                try:
+                    extracted = datasets.extract_zip_images(zip_archive, Path(tmp), settings.max_images)
+                except AppError as exc:
+                    raise _fail(exc.code, exc.detail, exc.fix) from exc
+                return datasets.build(uuid.UUID(dataset_id), extracted, settings, on_progress)
+        return datasets.build(uuid.UUID(dataset_id), images, settings, on_progress)
 
     if reporter is not None:
         built = await run_threaded(work, reporter)

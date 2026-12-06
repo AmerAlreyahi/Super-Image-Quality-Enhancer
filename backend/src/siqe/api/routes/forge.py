@@ -6,12 +6,12 @@ import uuid
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from siqe.api.deps import SessionDep, TemporalDep
+from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
 from siqe.api.schemas import (
     ForgeBlockTypeOut,
     ForgeCheckIn,
@@ -30,6 +30,7 @@ from siqe.api.schemas import (
     ForgeRunIn,
     ForgeRunOut,
     ForgeTemplateOut,
+    ForgeZipUploadOut,
     JobOut,
 )
 from siqe.core.errors import AppError, NotFoundError
@@ -58,6 +59,7 @@ from siqe.forge.training import TrainSettings, best_weights, onnx_path, run_dir,
 from siqe.jobs.records import job_to_dict
 from siqe.jobs.start import create_job, start_workflow
 from siqe.orchestration.client import TemporalGateway
+from siqe.storage.v1 import resolve_allowed_dir
 from siqe.workflows.forge import (
     ForgeDatasetWorkflow,
     ForgeExportWorkflow,
@@ -244,14 +246,65 @@ async def _start_build(session: AsyncSession, temporal: TemporalGateway, dataset
 
 
 @router.post(
+    "/datasets/upload-zip",
+    response_model=ForgeZipUploadOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a .zip archive of images for a dataset",
+)
+async def upload_dataset_zip(file: UploadFile) -> ForgeZipUploadOut:
+    datasets.uploads_root().mkdir(parents=True, exist_ok=True)
+    zip_key = uuid.uuid4().hex
+    staging = datasets.uploads_root() / f"{zip_key}.partial.zip"
+    target = datasets.zip_path(zip_key)
+    written = 0
+    try:
+        with staging.open("wb") as handle:
+            while chunk := await file.read(1024 * 1024):
+                written += len(chunk)
+                if written > datasets.MAX_ZIP_UPLOAD_BYTES:
+                    raise AppError(
+                        "forge.bad_zip",
+                        "The uploaded zip archive exceeds 1 GB.",
+                        status=413,
+                        title="Zip archive too large",
+                    )
+                handle.write(chunk)
+        if written == 0:
+            raise AppError(
+                "forge.bad_zip",
+                "The uploaded zip archive is empty.",
+                status=400,
+                title="Empty zip archive",
+            )
+        staging.replace(target)
+    except BaseException:
+        staging.unlink(missing_ok=True)
+        raise
+    try:
+        images_count, size_bytes = await asyncio.to_thread(datasets.inspect_zip, target)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return ForgeZipUploadOut(zip_key=zip_key, images=images_count, size_bytes=size_bytes)
+
+
+@router.post(
     "/datasets",
     response_model=ForgeDatasetOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Build a dataset from Library images",
+    summary="Build a dataset from images",
 )
-async def create_dataset(body: ForgeDatasetIn, session: SessionDep, temporal: TemporalDep) -> ForgeDatasetOut:
+async def create_dataset(
+    body: ForgeDatasetIn, session: SessionDep, temporal: TemporalDep, settings: SettingsDep
+) -> ForgeDatasetOut:
     if body.source.kind == "rules" and (body.source.rules is None or not body.source.rules.rules):
         raise AppError("forge.no_images", "Add some filters to choose images.", status=422)
+    if body.source.kind == "folder":
+        resolve_allowed_dir(body.source.folder or "", settings)
+    elif body.source.kind == "zip":
+        archive = datasets.zip_path(body.source.zip_key or "")
+        if not archive.is_file():
+            raise NotFoundError("forge.zip_not_found", "Uploaded zip archive not found.")
     dataset = ForgeDataset(
         name=body.name.strip(),
         source=body.source.model_dump(),

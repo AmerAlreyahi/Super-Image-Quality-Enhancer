@@ -7,16 +7,19 @@ scores are measured on photos the model never trained on.
 """
 
 import shutil
+import stat
 import uuid
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 import pyvips
 from pydantic import BaseModel, Field
 
 from siqe.core.config import get_settings
+from siqe.core.errors import AppError, NotFoundError
 from siqe.forge.degrade import Degradation, pair
 from siqe.imaging.io import open_image
 from siqe.imaging.working import from_working, to_working
@@ -25,6 +28,9 @@ from siqe.imaging.working import from_working, to_working
 # and still leaves real detail in every crop.
 WORKING_MEGAPIXELS = 24
 MAX_VAL_CROPS = 64
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
+MAX_ZIP_UPLOAD_BYTES = 1024 * 1024 * 1024
+MAX_ZIP_EXTRACT_BYTES = 2 * 1024 * 1024 * 1024
 
 
 class DatasetSettings(BaseModel):
@@ -52,6 +58,142 @@ class Built:
 
 def root(dataset_id: uuid.UUID | str) -> Path:
     return get_settings().data_dir / "datasets" / str(dataset_id)
+
+
+def uploads_root() -> Path:
+    return get_settings().data_dir / "dataset_uploads"
+
+
+def zip_path(zip_key: str) -> Path:
+    """Resolve an uploaded dataset archive key safely without path traversal."""
+    try:
+        parsed = uuid.UUID(str(zip_key).strip())
+    except ValueError as exc:
+        raise NotFoundError("forge.zip_not_found", "Uploaded zip archive not found.") from exc
+    return uploads_root() / f"{parsed.hex}.zip"
+
+
+def _image_id(seed: str) -> uuid.UUID:
+    return uuid.uuid5(uuid.NAMESPACE_URL, seed)
+
+
+def collect_folder_images(folder: Path, limit: int) -> list[tuple[uuid.UUID, Path]]:
+    """Collect image files inside ``folder`` deterministically up to ``limit``."""
+    paths = sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
+    return [(_image_id(str(p)), p) for p in paths[:limit]]
+
+
+def _valid_zip_members(
+    zf: zipfile.ZipFile, max_bytes: int = MAX_ZIP_EXTRACT_BYTES
+) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
+    members: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
+    total_size = 0
+    for info in zf.infolist():
+        if "\\" in info.filename:
+            raise AppError(
+                "forge.bad_zip",
+                f"Zip entry '{info.filename}' contains an unsafe path.",
+                status=422,
+                title="Invalid zip archive",
+            )
+        rel = PurePosixPath(info.filename)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise AppError(
+                "forge.bad_zip",
+                f"Zip entry '{info.filename}' escapes the archive root.",
+                status=422,
+                title="Invalid zip archive",
+            )
+        mode = info.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            raise AppError(
+                "forge.bad_zip",
+                f"Zip archive cannot contain symbolic links ('{info.filename}').",
+                status=422,
+                title="Invalid zip archive",
+            )
+        if info.is_dir():
+            continue
+        if any(part == "__MACOSX" for part in rel.parts):
+            continue
+        if rel.suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+        total_size += max(0, info.file_size)
+        if total_size > max_bytes:
+            raise AppError(
+                "forge.bad_zip",
+                "Zip archive uncompressed size exceeds the 2 GB limit.",
+                status=413,
+                title="Zip archive too large",
+            )
+        members.append((info, rel))
+    members.sort(key=lambda item: str(item[1]))
+    if not members:
+        raise AppError(
+            "forge.bad_zip",
+            "Zip archive contains no supported images.",
+            status=422,
+            title="No images in archive",
+            fix="Include PNG, JPEG, WebP, TIFF, or BMP images in the zip archive.",
+        )
+    return members
+
+
+def inspect_zip(archive: Path, max_bytes: int = MAX_ZIP_EXTRACT_BYTES) -> tuple[int, int]:
+    """Validate a zip archive and return ``(image_count, total_uncompressed_bytes)``."""
+    try:
+        with zipfile.ZipFile(archive, "r") as zf:
+            members = _valid_zip_members(zf, max_bytes=max_bytes)
+    except zipfile.BadZipFile as exc:
+        raise AppError(
+            "forge.bad_zip",
+            "The uploaded file is not a valid zip archive.",
+            status=422,
+            title="Invalid zip archive",
+        ) from exc
+    return len(members), sum(max(0, info.file_size) for info, _ in members)
+
+
+def extract_zip_images(
+    archive: Path, dest: Path, limit: int, max_bytes: int = MAX_ZIP_EXTRACT_BYTES
+) -> list[tuple[uuid.UUID, Path]]:
+    """Safely extract supported images from ``archive`` into ``dest`` up to ``limit``."""
+    dest_root = dest.resolve()
+    extracted: list[tuple[uuid.UUID, Path]] = []
+    written_total = 0
+    try:
+        with zipfile.ZipFile(archive, "r") as zf:
+            members = _valid_zip_members(zf, max_bytes=max_bytes)[:limit]
+            for info, rel in members:
+                target = (dest_root / rel.as_posix()).resolve()
+                if dest_root not in target.parents:
+                    raise AppError(
+                        "forge.bad_zip",
+                        f"Zip entry '{info.filename}' escapes the extraction folder.",
+                        status=422,
+                        title="Invalid zip archive",
+                    )
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src, target.open("wb") as dst:
+                    while chunk := src.read(1024 * 1024):
+                        written_total += len(chunk)
+                        if written_total > max_bytes:
+                            raise AppError(
+                                "forge.bad_zip",
+                                "Zip archive uncompressed size exceeds the 2 GB limit.",
+                                status=413,
+                                title="Zip archive too large",
+                            )
+                        dst.write(chunk)
+                extracted.append((_image_id(rel.as_posix()), target))
+    except zipfile.BadZipFile as exc:
+        raise AppError(
+            "forge.bad_zip",
+            "The uploaded file is not a valid zip archive.",
+            status=422,
+            title="Invalid zip archive",
+        ) from exc
+    return extracted
 
 
 def crops(dataset_id: uuid.UUID | str, split: str) -> list[Path]:

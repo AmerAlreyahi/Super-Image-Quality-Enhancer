@@ -2889,7 +2889,7 @@
         "tags": [
           "forge"
         ],
-        "summary": "Build a dataset from Library images",
+        "summary": "Build a dataset from images",
         "operationId": "create_dataset_api_forge_datasets_post",
         "requestBody": {
           "content": {
@@ -2908,6 +2908,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ForgeDatasetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forge/datasets/upload-zip": {
+      "post": {
+        "tags": [
+          "forge"
+        ],
+        "summary": "Upload a .zip archive of images for a dataset",
+        "operationId": "upload_dataset_zip_api_forge_datasets_upload_zip_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_dataset_zip_api_forge_datasets_upload_zip_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgeZipUploadOut"
                 }
               }
             }
@@ -5575,6 +5616,20 @@
         ],
         "title": "AuthStatusOut"
       },
+      "Body_upload_dataset_zip_api_forge_datasets_upload_zip_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_dataset_zip_api_forge_datasets_upload_zip_post"
+      },
       "Body_v1_analyze_api_v1_analyze_post": {
         "properties": {
           "files": {
@@ -7334,7 +7389,9 @@
               "assets",
               "album",
               "rules",
-              "all"
+              "all",
+              "folder",
+              "zip"
             ],
             "title": "Kind",
             "default": "all"
@@ -7367,6 +7424,28 @@
                 "type": "null"
               }
             ]
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "zip_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip Key"
           }
         },
         "type": "object",
@@ -8225,6 +8304,29 @@
           "scale"
         ],
         "title": "ForgeTemplateOut"
+      },
+      "ForgeZipUploadOut": {
+        "properties": {
+          "zip_key": {
+            "type": "string",
+            "title": "Zip Key"
+          },
+          "images": {
+            "type": "integer",
+            "title": "Images"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zip_key",
+          "images",
+          "size_bytes"
+        ],
+        "title": "ForgeZipUploadOut"
       },
       "GeometryIn": {
         "properties": {

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiError,
   api,
   type Degradation,
   type ForgeDataset,
@@ -8,13 +9,40 @@ import {
   type ForgeProject,
   type ForgeRun,
   type ForgeRunDetail,
+  type ForgeZipUpload,
   type Job,
+  type Problem,
   type TrainSettings,
   unwrap,
   unwrapEmpty,
 } from "@/lib/api/client";
 import { keys, removeById, upsertById, upsertJob } from "@/lib/api/keys";
+import type { paths } from "@/lib/api/schema";
 import { useEventsStore } from "@/lib/events";
+
+const ZIP_UPLOAD_PATH = "/api/forge/datasets/upload-zip" satisfies keyof paths;
+
+export async function uploadDatasetZip(file: File): Promise<ForgeZipUpload> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(ZIP_UPLOAD_PATH, { method: "POST", body: form });
+  if (!response.ok) {
+    let body: Problem = {};
+    try {
+      body = (await response.json()) as Problem;
+    } catch {
+      body = {};
+    }
+    throw new ApiError({
+      status: response.status,
+      title: body.title ?? response.statusText,
+      detail: body.detail ?? `The server answered ${response.status}.`,
+      code: body.code ?? `http.${response.status}`,
+      fix: body.fix,
+    });
+  }
+  return (await response.json()) as ForgeZipUpload;
+}
 
 function useFallback(ms: number): number | false {
   return useEventsStore((s) => s.status === "open") ? false : ms;

@@ -16,9 +16,11 @@ import {
   type ForgeImageSource,
   type RuleSet,
 } from "@/lib/api/client";
+import { useSystem } from "@/lib/api/queries";
 import { useJob } from "@/lib/api/shared";
 import { formatBytes, relativeTime } from "@/lib/format";
 import {
+  uploadDatasetZip,
   useCreateDataset,
   useDatasetPreview,
   useDeleteDataset,
@@ -90,7 +92,7 @@ export function DatasetList({
 
 type SourceKind = ForgeImageSource["kind"];
 
-/** Choose Library images and how to cut them. */
+/** Choose source images and how to cut them. */
 export function NewDatasetDialog({
   open,
   onClose,
@@ -100,13 +102,20 @@ export function NewDatasetDialog({
   onClose: () => void;
   onCreated: (dataset: ForgeDataset) => void;
 }) {
+  const { data: system } = useSystem();
+  const legacy = system?.legacy_workspaces ?? true;
   const selection = useLibraryStore((s) => s.selected);
-  const { data: albums } = useAlbums();
+  const { data: albums } = useAlbums(legacy);
   const create = useCreateDataset();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<SourceKind>("all");
+  const [kind, setKind] = useState<SourceKind>(legacy ? "all" : "folder");
   const [albumId, setAlbumId] = useState("");
   const [rules, setRules] = useState<RuleSet>({ match: "all", rules: [] });
+  const [folder, setFolder] = useState("");
+  const [zipKey, setZipKey] = useState("");
+  const [zipInfo, setZipInfo] = useState<{ images: number; name: string } | null>(null);
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
   const [settings, setSettings] = useState<DatasetSettings>({
     crop: 256,
     crops_per_image: 8,
@@ -119,10 +128,38 @@ export function NewDatasetDialog({
   // biome-ignore lint/correctness/useExhaustiveDependencies: choose a source when the dialog opens
   useEffect(() => {
     if (open) {
-      setKind(selection.length ? "assets" : kind === "assets" ? "all" : kind);
+      setKind(
+        legacy
+          ? selection.length
+            ? "assets"
+            : kind === "assets"
+              ? "all"
+              : kind
+          : kind === "folder" || kind === "zip"
+            ? kind
+            : "folder",
+      );
       create.reset();
     }
-  }, [open]);
+  }, [open, legacy]);
+
+  const handleZip = async (file: File | undefined) => {
+    if (!file) return;
+    setZipBusy(true);
+    setZipError(null);
+    setZipKey("");
+    setZipInfo(null);
+    try {
+      const result = await uploadDatasetZip(file);
+      setZipKey(result.zip_key);
+      setZipInfo({ images: result.images, name: file.name });
+    } catch (error) {
+      const msg = errorMessage(error);
+      setZipError(msg.fix ? `${msg.message} ${msg.fix}` : msg.message);
+    } finally {
+      setZipBusy(false);
+    }
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -133,19 +170,27 @@ export function NewDatasetDialog({
           ? { kind, album_id: albumId }
           : kind === "rules"
             ? { kind, rules }
-            : { kind };
+            : kind === "folder"
+              ? { kind, folder: folder.trim() }
+              : kind === "zip"
+                ? { kind, zip_key: zipKey }
+                : { kind };
     create.mutate(
       { name: name.trim() || "Training photos", source, settings },
       {
         onSuccess: (d) => {
           setName("");
+          setFolder("");
+          setZipKey("");
+          setZipInfo(null);
+          setZipError(null);
           onCreated(d);
         },
       },
     );
   };
 
-  const options: { kind: SourceKind; label: string; help: string; disabled?: boolean }[] = [
+  const allOptions: { kind: SourceKind; label: string; help: string; disabled?: boolean }[] = [
     {
       kind: "assets",
       label: `The ${selection.length.toLocaleString()} image${selection.length === 1 ? "" : "s"} selected in the Library`,
@@ -155,11 +200,25 @@ export function NewDatasetDialog({
     { kind: "album", label: "An album", help: "Every image in it, including smart albums." },
     { kind: "rules", label: "Images that match rules", help: "For example: sharp, at least 2000 px wide." },
     { kind: "all", label: "Every image in the Library", help: "Up to the maximum below, sharpest first." },
+    {
+      kind: "folder",
+      label: "Folder on this machine",
+      help: "A directory configured in SIQE_PATH_ROOTS (for example, photos/train).",
+    },
+    {
+      kind: "zip",
+      label: "Upload a .zip archive",
+      help: "Pack clean high-resolution images into a .zip file (up to 1 GB).",
+    },
   ];
+  const options = legacy ? allOptions : allOptions.filter((o) => o.kind === "folder" || o.kind === "zip");
   const ready =
+    !zipBusy &&
     (kind !== "album" || albumId) &&
     (kind !== "rules" || (rules.rules ?? []).length > 0) &&
-    (kind !== "assets" || selection.length > 0);
+    (kind !== "assets" || selection.length > 0) &&
+    (kind !== "folder" || folder.trim().length > 0) &&
+    (kind !== "zip" || zipKey.length > 0);
   const number = (key: keyof DatasetSettings, label: string, min: number, max: number, unit = "") => (
     <label className={FIELD}>
       <span className="text-fg">{label}</span>
@@ -248,6 +307,43 @@ export function NewDatasetDialog({
                 )}
                 {option.kind === "rules" && kind === "rules" && (
                   <RulesEditor value={rules} onChange={setRules} intro="Images that match" />
+                )}
+                {option.kind === "folder" && kind === "folder" && (
+                  <input
+                    className={INPUT}
+                    value={folder}
+                    placeholder="photos/train or /mnt/photos/train"
+                    aria-label="Folder path"
+                    onChange={(e) => setFolder(e.target.value)}
+                  />
+                )}
+                {option.kind === "zip" && kind === "zip" && (
+                  <div className="grid gap-1.5">
+                    <input
+                      type="file"
+                      accept=".zip,application/zip"
+                      aria-label="Dataset zip archive"
+                      className="text-[12px] text-fg-2 file:mr-2 file:rounded-md file:border file:border-line-2 file:bg-panel-2 file:px-2.5 file:py-1 file:text-[12px] file:text-fg hover:file:border-cyan"
+                      disabled={zipBusy}
+                      onChange={(e) => void handleZip(e.target.files?.[0])}
+                    />
+                    {zipBusy && (
+                      <span className="flex items-center gap-1.5 text-[11.5px] text-fg-2">
+                        <Spinner className="size-3.5" />
+                        Uploading and checking archive…
+                      </span>
+                    )}
+                    {zipInfo && !zipBusy && (
+                      <span className="text-[11.5px] text-fg-2">
+                        Ready: {zipInfo.name} ({zipInfo.images.toLocaleString()} images)
+                      </span>
+                    )}
+                    {zipError && (
+                      <span role="alert" className="text-[11.5px] text-err">
+                        {zipError}
+                      </span>
+                    )}
+                  </div>
                 )}
               </span>
             </label>

@@ -152,6 +152,10 @@ Every API error is `application/problem+json` with `code`, `title`, `detail` and
 | `forge.export_failed` | job error | Neither ONNX exporter could convert the model | P6 |
 | `forge.export_mismatch` | job error | The exported file's output differed from PyTorch by more than 0.001 (or had another shape); nothing is offered | P6 |
 | `forge.model_files_missing` | 409 | Re-adding a published Forge model whose files were removed | P5 |
+| `forge.folder_not_found` | 404 | Dataset or Flow source folder does not exist under `SIQE_PATH_ROOTS` | S2 |
+| `forge.zip_not_found` | 404 | Uploaded dataset `.zip` archive is missing or expired | S2 |
+| `forge.bad_zip` | 400, 413 or 422 | Uploaded `.zip` archive is empty, over 1 GB / 2 GB uncompressed, invalid, uses unsafe paths/symlinks, or has no images | S2 |
+| `v1.path_not_allowed` | 403 | Shared path or folder is outside configured `SIQE_PATH_ROOTS` (or none configured) | S2 |
 | `job.unexpected` | n/a (job error) | An activity failed in a way that has no typed error; the details go to the worker's log, never to the UI | P6 |
 | `job.timed_out` | n/a (job error) | A worker stopped responding (restart, out of memory) and the job ran out of retries | P6 |
 | `auth.required` | 401 | `SIQE_API_AUTH=keys` and the request has no key | P4 |

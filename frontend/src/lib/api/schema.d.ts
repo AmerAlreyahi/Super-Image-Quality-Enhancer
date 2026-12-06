@@ -1025,8 +1025,25 @@ export interface paths {
         /** Training datasets */
         get: operations["list_datasets_api_forge_datasets_get"];
         put?: never;
-        /** Build a dataset from Library images */
+        /** Build a dataset from images */
         post: operations["create_dataset_api_forge_datasets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/datasets/upload-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a .zip archive of images for a dataset */
+        post: operations["upload_dataset_zip_api_forge_datasets_upload_zip_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1966,6 +1983,11 @@ export interface components {
             /** Key Name */
             key_name?: string | null;
         };
+        /** Body_upload_dataset_zip_api_forge_datasets_upload_zip_post */
+        Body_upload_dataset_zip_api_forge_datasets_upload_zip_post: {
+            /** File */
+            file: string;
+        };
         /** Body_v1_analyze_api_v1_analyze_post */
         Body_v1_analyze_api_v1_analyze_post: {
             /** Files */
@@ -2669,12 +2691,16 @@ export interface components {
              * @default all
              * @enum {string}
              */
-            kind: "assets" | "album" | "rules" | "all";
+            kind: "assets" | "album" | "rules" | "all" | "folder" | "zip";
             /** Asset Ids */
             asset_ids?: string[];
             /** Album Id */
             album_id?: string | null;
             rules?: components["schemas"]["RuleSet"] | null;
+            /** Folder */
+            folder?: string | null;
+            /** Zip Key */
+            zip_key?: string | null;
         };
         /** ForgeLink */
         ForgeLink: {
@@ -2976,6 +3002,15 @@ export interface components {
             params: number;
             /** Scale */
             scale: number | null;
+        };
+        /** ForgeZipUploadOut */
+        ForgeZipUploadOut: {
+            /** Zip Key */
+            zip_key: string;
+            /** Images */
+            images: number;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** GeometryIn */
         GeometryIn: {
@@ -6167,6 +6202,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForgeDatasetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_dataset_zip_api_forge_datasets_upload_zip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_dataset_zip_api_forge_datasets_upload_zip_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeZipUploadOut"];
                 };
             };
             /** @description Validation Error */
