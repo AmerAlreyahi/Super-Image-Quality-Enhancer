@@ -147,6 +147,9 @@ class ForgeTrainWorkflow:
                 result: dict[str, Any] = await handle
                 if result["done"]:
                     return await self._finish(run_id, "succeeded")
+                if result.get("yielded"):
+                    # Let the GPU worker pick up the waiting interactive job before re-queuing training.
+                    await workflow.sleep(2)
             else:
                 workflow.continue_as_new(args=[run_id, self._paused])
         except asyncio.CancelledError:

@@ -21,7 +21,7 @@ from siqe.ai.registry import FORGE_FILE, FORGE_WEIGHTS, get_spec, models_root, p
 from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
 from siqe.db.base import utcnow
-from siqe.db.models import AiModel, Asset, ForgeMetric, JobState, ModelStatus
+from siqe.db.models import AiModel, Asset, ForgeMetric, Job, JobState, ModelStatus
 from siqe.db.session import session_scope
 from siqe.events.bus import publish
 from siqe.forge import datasets
@@ -251,6 +251,24 @@ async def _run_spec(run_id: str) -> tuple[Any, TrainSettings, str | None]:
         return spec, settings, str(run.job_id) if run.job_id else None
 
 
+async def _has_waiting_interactive_job() -> bool:
+    """Return True if an interactive AI job is waiting for the GPU worker."""
+    async with session_scope() as session:
+        row = (
+            await session.execute(
+                select(Job.id)
+                .where(
+                    Job.priority == "interactive",
+                    Job.kind.in_(("ai.run", "v1.ai")),
+                    Job.state.in_((JobState.queued, JobState.running)),
+                    Job.progress == 0.0,
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        return row is not None
+
+
 @activity.defn
 async def forge_train_chunk(run_id: str) -> dict[str, Any]:
     """Train for up to CHUNK_SECONDS. Cancelling it (pause, stop) saves a checkpoint first."""
@@ -279,9 +297,17 @@ async def forge_train_chunk(run_id: str) -> dict[str, Any]:
         )
 
     task = asyncio.create_task(asyncio.to_thread(work))
+    yielded = False
+    last_yield_check = time.monotonic()
     try:
         while not task.done():
             await reporter.report(state.fraction, state.message, details=state.details)
+            if not state.cancelled.is_set() and time.monotonic() - last_yield_check >= 1.0:
+                last_yield_check = time.monotonic()
+                if await _has_waiting_interactive_job():
+                    yielded = True
+                    state.cancelled.set()
+                    log.info("forge.yield_for_interactive", run_id=run_id)
             await asyncio.wait({task}, timeout=0.5)
         result = task.result()
     except asyncio.CancelledError:
@@ -295,7 +321,7 @@ async def forge_train_chunk(run_id: str) -> dict[str, Any]:
         await reporter.flush()
         raise _fail(exc.code, exc.detail, exc.fix) from exc
     await _record_chunk(run_id, result, runtime.device_name(device), reporter)
-    return {"step": result.step, "done": result.done}
+    return {"step": result.step, "done": result.done, "yielded": yielded}
 
 
 async def _record_chunk(run_id: str, result: Any, device_name: str, reporter: _RunReporter) -> None:
