@@ -30,7 +30,7 @@ export function SettingsModal() {
       <button
         type="button"
         aria-label="Close settings"
-        className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-md"
+        className="animate-fade-in absolute inset-0 bg-[var(--overlay)] backdrop-blur-md"
         onClick={() => setOpen(false)}
         tabIndex={-1}
       />
@@ -40,7 +40,7 @@ export function SettingsModal() {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl outline-none"
+        className="animate-modal-in relative flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3.5">
           <h2 id={titleId} className="font-display text-[17px] font-medium text-fg">

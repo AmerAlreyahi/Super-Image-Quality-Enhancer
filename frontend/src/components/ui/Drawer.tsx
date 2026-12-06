@@ -38,7 +38,7 @@ export function Drawer({
       <button
         type="button"
         aria-label="Close panel"
-        className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm"
+        className="animate-fade-in absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm"
         onClick={onClose}
         tabIndex={-1}
       />
@@ -48,7 +48,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl outline-none"
+        className="animate-drawer-in relative flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3.5">
           <h2 id={titleId} className="min-w-0 text-[15px] font-semibold">

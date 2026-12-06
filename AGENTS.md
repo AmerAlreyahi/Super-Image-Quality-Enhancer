@@ -12,7 +12,7 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 - **New session on a local machine: read [docs/plan/HANDOVER.md](docs/plan/HANDOVER.md) first** (state, the owner's rules incl. no AI attribution in commits, decisions, first tasks).
 - **Read first: [docs/plan/ai-focus.md](docs/plan/ai-focus.md)** (ADR 0014). SIQE is refocused into an AI server for [Lucidra](https://github.com/AmerAlreyahi/lucidra): AI Lab, Forge and the Flows engine stay; the Studio editor and Library were removed in S2. Then read [docs/plan/NEXT_SESSION.md](docs/plan/NEXT_SESSION.md) and update it at the end of your session.
 - Current phase: **S3 (simplify infrastructure — Option D)** of that plan. P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) is parked until after S3.
-- **Durable UI decisions (2026-12-06):** floating widgets with soft edges everywhere (`rounded-2xl`/`rounded-xl` corners, separated canvas layout, `--widget-shadow` token); Settings opens as a centered floating modal (`SettingsModal`) with a soft blurred backdrop.
+- **Durable UI decisions (2026-12-06):** floating widgets with soft edges everywhere (`rounded-2xl`/`rounded-xl` corners, separated canvas layout, `--widget-shadow` token); Settings opens as a centered floating modal (`SettingsModal`) with a soft blurred backdrop; TopBar search input sits centered (`grid-cols-[1fr_auto_1fr]`); shell and modal transitions use smooth, lightweight CSS motions respecting `prefers-reduced-motion`.
 - The `/api/v1/` contract with Lucidra (section 5 of the plan) changes only additively. Lucidra's side lives in its repository, `docs/integrations/siqe.md`; change both together.
 
 ## Map

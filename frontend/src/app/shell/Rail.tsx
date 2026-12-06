@@ -24,7 +24,7 @@ function RailLink({
       title={label}
       aria-label={label}
       activeOptions={{ exact: to === "/" }}
-      className="group relative grid size-10 place-items-center rounded-xl text-muted transition hover:bg-panel-2 hover:text-fg"
+      className="group relative grid size-10 place-items-center rounded-xl text-muted transition-all duration-200 hover:bg-panel-2 hover:text-fg active:scale-95"
       activeProps={{ className: "!text-fg bg-panel-2", "aria-current": "page" }}
     >
       {({ isActive }) => (
@@ -32,12 +32,17 @@ function RailLink({
           {isActive && (
             <span
               className={clsx(
-                "absolute top-2.5 bottom-2.5 -left-[11px] w-0.5 rounded-full max-md:hidden",
+                "animate-fade-in absolute top-2.5 bottom-2.5 -left-[11px] w-0.5 rounded-full max-md:hidden",
                 ai ? "bg-gold" : "bg-cyan",
               )}
             />
           )}
-          <Icon className={clsx("size-[19px]", isActive && ai && "text-gold")} />
+          <Icon
+            className={clsx(
+              "size-[19px] transition-transform duration-200 group-hover:scale-105",
+              isActive && ai && "text-gold",
+            )}
+          />
         </>
       )}
     </Link>
@@ -76,14 +81,14 @@ export function Rail() {
         aria-label="Settings"
         aria-expanded={settingsOpen}
         className={clsx(
-          "group relative grid size-10 place-items-center rounded-xl transition hover:bg-panel-2 hover:text-fg",
+          "group relative grid size-10 place-items-center rounded-xl transition-all duration-200 hover:bg-panel-2 hover:text-fg active:scale-95",
           settingsOpen ? "bg-panel-2 text-fg" : "text-muted",
         )}
       >
         {settingsOpen && (
-          <span className="absolute top-2.5 bottom-2.5 -left-[11px] w-0.5 rounded-full bg-cyan max-md:hidden" />
+          <span className="animate-fade-in absolute top-2.5 bottom-2.5 -left-[11px] w-0.5 rounded-full bg-cyan max-md:hidden" />
         )}
-        <Settings className="size-[19px]" />
+        <Settings className="size-[19px] transition-transform duration-200 group-hover:rotate-45" />
       </button>
     </nav>
   );

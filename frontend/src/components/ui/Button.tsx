@@ -22,7 +22,7 @@ const sizes: Record<Size, string> = {
 /** Button styling for elements that aren't buttons, such as router links. */
 export function buttonClasses(variant: Variant = "outline", size: Size = "md", className?: string): string {
   return clsx(
-    "inline-flex items-center justify-center whitespace-nowrap rounded-xl border transition",
+    "inline-flex items-center justify-center whitespace-nowrap rounded-xl border transition-all duration-150 active:scale-[0.98]",
     "disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0",
     variants[variant],
     sizes[size],

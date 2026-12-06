@@ -33,7 +33,7 @@ function DeviceChip() {
   return (
     <Link
       to="/"
-      className="hidden items-center gap-2 rounded-full border border-line-2 px-2.5 py-1 text-[11.5px] text-fg-2 hover:border-cyan lg:flex"
+      className="hidden items-center gap-2 rounded-full border border-line-2 px-2.5 py-1 text-[11.5px] text-fg-2 transition-all duration-200 hover:border-cyan hover:text-fg lg:flex"
       title="Hardware status"
     >
       <Cpu className={clsx("size-3.5", tone)} aria-hidden="true" />
@@ -105,12 +105,12 @@ export function TopBar() {
   const title = useTitle();
   const openPalette = useUi((s) => s.setPaletteOpen);
   return (
-    <header className="flex h-[52px] shrink-0 items-center gap-3 rounded-2xl border border-line/80 bg-panel/95 px-4 shadow-widget backdrop-blur-md">
-      <h1 className="min-w-0 truncate text-[14px] font-semibold">{title}</h1>
+    <header className="grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-line/80 bg-panel/95 px-4 shadow-widget backdrop-blur-md">
+      <h1 className="min-w-0 justify-self-start truncate text-[14px] font-semibold">{title}</h1>
       <button
         type="button"
         onClick={() => openPalette(true)}
-        className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-xl border border-line bg-bg px-2.5 text-muted transition hover:border-line-2 hover:text-fg-2 md:w-[320px]"
+        className="flex h-8 w-9 min-w-0 justify-self-center items-center justify-center gap-2 rounded-xl border border-line bg-bg px-0 text-muted transition-all duration-200 hover:border-cyan/50 hover:bg-panel-2/60 hover:text-fg-2 active:scale-[0.99] md:w-[320px] md:justify-start md:px-3"
         aria-label="Open command palette"
       >
         <Search className="size-3.5 shrink-0" aria-hidden="true" />
@@ -121,10 +121,12 @@ export function TopBar() {
           <Kbd>Ctrl K</Kbd>
         </span>
       </button>
-      <LiveIndicator />
-      <RunningJobs />
-      <DeviceChip />
-      <UpdatesButton />
+      <div className="flex min-w-0 items-center justify-end gap-2 justify-self-end">
+        <LiveIndicator />
+        <RunningJobs />
+        <DeviceChip />
+        <UpdatesButton />
+      </div>
     </header>
   );
 }

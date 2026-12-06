@@ -20,7 +20,7 @@ function Item({
   return (
     <Command.Item
       onSelect={onSelect}
-      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-fg-2 data-[selected=true]:bg-panel-2 data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:text-muted"
+      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors duration-150 data-[selected=true]:bg-panel-2 data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:text-muted"
     >
       {icon}
       <span className="flex-1">{children}</span>
@@ -64,8 +64,8 @@ export function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       label="Command palette"
-      overlayClassName="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm"
-      contentClassName="fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl"
+      overlayClassName="animate-fade-in fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm"
+      contentClassName="animate-palette-in fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl"
     >
       <Command.Input
         placeholder="Go to a page or run an action…"
