@@ -4,22 +4,25 @@ Update this file at the end of every session: done, in progress, next, blockers.
 
 ## State (6 December 2026)
 
-- **Done:** the refocus is planned and accepted. Master plan [ai-focus.md](ai-focus.md), decision [ADR 0014](../adr/0014-ai-focus-and-lucidra-integration.md), README note and roadmap, AGENTS.md pointer. Lucidra's side of the contract is in the Lucidra repository, `docs/integrations/siqe.md`.
-- **Done:** the owner answered questions 1, 2, 4 and 6 ([ai-focus.md §9.1](ai-focus.md#91-answered-6-december-2026)):
-  1. Owner renamed to `AmerAlreyahi` everywhere (compose image names `ghcr.io/ameralreyahi/…`, Update Center default `SIQE_UPDATE_REPO`, CI image scan, model manifest links, README, docs, frontend fixtures). Only `docs/research/resolution-revolution.pdf` still contains the old name (historical, embedded links to a pinned commit). Backend unit tests (240) and `UpdatesDrawer.test.tsx` pass.
-  2. Infrastructure: **option D decided** for S3; option B is the fallback only.
-  4. Face recognition: no non-commercial weights bundled or auto-downloaded; opt-in download with licence acceptance at most; people grouping out of S0–S3.
-  6. **No export tool**: S2 drops Library and Studio data with a release note warning.
-- **In progress:** nothing.
-- **Phase:** S0 (stabilise and measure). Feature freeze on Studio, Library and the Flows editor.
+- **Done:** planning branch squash-merged onto `main` (`6ce605c`, no AI attribution); `uv` + backend/frontend dev deps installed; `.env` created and Docker stack built and verified healthy in CPU mode at `http://localhost:8080`.
+- **Done (S0 Tasks 1 & 2):** added `scripts/perf/baseline.sh` (+ `scripts/perf/baseline.py`) and unit tests (`backend/tests/unit/test_baseline_script.py`). Recorded CPU baseline in [docs/perf.md](../perf.md):
+  - Cold start: `18.23 s` to `/api/health/ready`, `18.26 s` to both workers online.
+  - Idle (300 s, no browser/jobs): `912.4 MiB` total RAM, `7.02%` CPU, **657.6 DB commits/min** (`temporal` 591.0/min, `siqe` 56.4/min, `temporal_visibility` 10.2/min).
+  - Forge contention **confirmed**: 160×120 AI Lab run waited **186.49 s** behind a Forge training chunk (`186.75 s` total).
+  - 8K JPEG upload: `0.16 s` accept → `1.99 s` ready.
+  - CPU ONNX 1 MP: LaMa `12.47 s`, NAFNet `35.62 s`, ISNet `2.61 s`; Real-ESRGAN x4plus timed out (>180 s) on CPU at 1 MP (39%) and 24 MP (1%).
+  - Integration suite: 1/1 passed (65 passed, 4 skipped in `198.1 s`).
+- **In progress:** S0 (stabilise and measure). Feature freeze on Studio, Library and the Flows editor.
 
-## Do first (S0)
+## Do next (S0)
 
-1. **Ask the owner the questions still open** in [ai-focus.md §9.2](ai-focus.md#92-still-open) (Flows edit blocks, Update Center opt-in, VPS, web UI scope, `siqe migrate-db`). None blocks S0.
-2. **Write the baseline script** (`scripts/perf/baseline.sh` or `siqe bench`) for every row of [ai-focus.md §8](ai-focus.md#8-budgets-for-the-ai-server). It must run on the owner's PC with `make up` and `make up-gpu` and print a block to paste into `docs/perf.md`. A cloud session has no Docker daemon and no GPU: write and unit-test the script here, and ask the owner to run it.
-3. **Confirm or reject the suspected causes** in [ai-focus.md §1.2](ai-focus.md#12-pain-points-with-evidence) with numbers, most importantly: does an AI Lab run wait behind a Forge training chunk (single `siqe-gpu` queue)?
-4. **Cut idle waste that survives the trim** (small PRs, each with before/after numbers): no `/api/system` refetch while the socket is live (`frontend/src/lib/api/queries.ts`); slower heartbeats when no browser is connected (`siqe/workers/heartbeat.py`); no import-folder schedule when the folder is unused (`siqe/library/schedule.py`).
-5. **Ask the owner for their crash and annoyance list**, triage it into "fix now" and "goes away with the trim".
+1. **Cut idle waste that survives the trim** (one small commit each, with before/after numbers in `docs/perf.md`):
+   - No `/api/system` refetch while the WebSocket is live (`frontend/src/lib/api/queries.ts`).
+   - Slower heartbeats when no browser is connected (`siqe/workers/heartbeat.py`).
+   - Import schedule off when the import folder is empty or `SIQE_IMPORT_SCAN_SECONDS=0` by default (`siqe/library/schedule.py`).
+2. **Collect the owner's crash and annoyance list**, triage into "fix now" vs "goes away with the trim", and fix what survives with a failing test first.
+3. **Ask the owner the questions still open** in [ai-focus.md §9.2](ai-focus.md#92-still-open) (Flows edit blocks, Update Center opt-in, VPS, web UI scope, `siqe migrate-db`). None blocks S0.
+4. **GPU baseline & 5× integration reliability check** once WSL2 CUDA passthrough is enabled on this machine (`make up-gpu` + `./scripts/perf/baseline.sh --mode gpu --output docs/perf.md` and `--integration-runs 5`).
 
 ## Then (S1)
 
@@ -27,8 +30,6 @@ Build `/api/v1/` exactly as in [ai-focus.md §5](ai-focus.md#5-lucidra-integrati
 
 ## Blockers and notes
 
-- The first release after the rename needs a CHANGELOG note: installs whose `.env` sets `SIQE_REGISTRY` or `SIQE_UPDATE_REPO` to the old account must change them to `ghcr.io/ameralreyahi` and `AmerAlreyahi/super-image-quality-enhancer`. The Release images workflow already pushes to `ghcr.io/<repository owner, lowercased>`, so it needs no change.
-
-- No Docker and no GPU in cloud sessions; all measurements come from the owner's machines (Windows 11 and Ubuntu, RTX 3090).
-- The git clone in cloud sessions may be shallow (one commit), so history-based bug counts are not possible there.
-- `huggingface.co` and `download.pytorch.org` may be blocked in sandboxes (AGENTS.md).
+- **GitHub push (`main`):** local commits are ahead of `origin/main`; configure GitHub auth in WSL (`gh auth login`, SSH key, or Windows GCM) and run `git push origin main`.
+- **WSL2 GPU passthrough:** `make up-gpu` failed at container start (`nvidia-container-cli: initialization error: WSL environment detected but no adapters were found`; `/usr/lib/wsl/lib` lacks CUDA libs). GPU RTX 3090 baseline numbers remain **unverified**.
+- The first release after the rename needs a CHANGELOG note: installs whose `.env` sets `SIQE_REGISTRY` or `SIQE_UPDATE_REPO` to the old account must change them to `ghcr.io/ameralreyahi` and `AmerAlreyahi/super-image-quality-enhancer`.

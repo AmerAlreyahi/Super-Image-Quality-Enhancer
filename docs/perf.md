@@ -1,0 +1,83 @@
+# SIQE Studio Performance Baseline (S0)
+
+- **Measured (UTC):** 2026-12-06 12:26:39 UTC (cold start & Forge contention re-measured 12:30:30 UTC after fixing start-clock and queue-wait progress threshold in `scripts/perf/baseline.py`)
+- **Mode:** `cpu` (`http://localhost:8080`)
+- **Host:** Linux 6.18.58.1-microsoft-standard-WSL2 (x86_64)
+- **CPU:** Intel(R) Core(TM) Ultra 9 285H (16 logical cores)
+- **GPU (RTX 3090):** **unverified** on this WSL2 host (`nvidia-container-cli: WSL environment detected but no adapters were found`; `/usr/lib/wsl/lib` lacks CUDA libs)
+
+## 1. Cold start & Docker images
+
+| Metric | Measured (CPU) | Measured (GPU) | Target (post-S3) |
+|---|---|---|---|
+| `docker compose down && up -d` → `/api/health/ready` | 18.23 s | unverified | ≤ 10 s Docker |
+| `docker compose up -d` → both workers online | 18.26 s | unverified | — |
+
+| Image | Size | Target (post-S3) |
+|---|---|---|
+| `siqe-studio-ai:latest` | 8.92 GiB | `siqe-cuda` ≤ 9.5 GB, then reduce |
+| `siqe-studio-api:latest` | 710.5 MiB | `siqe` ≤ 600 MB |
+| `siqe-studio-web:latest` | 98.2 MiB | removed in S3 (served by FastAPI) |
+
+## 2. Idle resource usage & database writes
+
+Measured after 300 s idle with no active jobs and no browser open.
+
+| Container | CPU % | Memory (MiB) | Mem % |
+|---|---|---|---|
+| `siqe-studio-api-1` | 0.23% | 123.4 MiB | 8.03% |
+| `siqe-studio-db-1` | 5.02% | 129.8 MiB | 12.68% |
+| `siqe-studio-temporal-1` | 1.77% | 126.8 MiB | 12.39% |
+| `siqe-studio-web-1` | 0.00% | 12.6 MiB | 4.92% |
+| `siqe-studio-worker-1` | 0.00% | 108.1 MiB | 2.64% |
+| `siqe-studio-worker-gpu-1` | 0.00% | 411.7 MiB | 3.35% |
+| **Total (stack)** | **7.02%** | **912.4 MiB** | — |
+
+| Database | Commits before | Commits after (300 s) | Idle commits/min |
+|---|---|---|---|
+| `siqe` | 1449 | 1731 | 56.4/min |
+| `temporal` | 17392 | 20347 | 591.0/min |
+| `temporal_visibility` | 609 | 660 | 10.2/min |
+| **Total** | — | — | **657.6/min** |
+
+## 3. 8K upload & ingest
+
+| Metric | Measured (CPU) | Target (post-S3) |
+|---|---|---|
+| 8K (7680×4320) synthetic JPEG payload | 3.58 MiB | — |
+| `POST /api/assets` accept | 0.16 s | ≤ 0.20 s (24 MP) |
+| Upload → asset `ready` (preview + pyramid) | 1.99 s | — |
+
+> Note: this measured a fresh synthetic 3.58 MiB JPEG on a fast 16-core NVMe host with an empty Library; heavier real-world 8K photos/HEIC/PNG and concurrent indexing can take 3–9 s as noted in `docs/architecture.md` §5.12.
+
+## 4. AI Lab & Forge contention (CPU)
+
+GPU (RTX 3090) timings for all rows below are **unverified** until `make up-gpu` works.
+
+| Workload | Device | Input → Output | Click → first progress | Total time | Output MP/s | Status |
+|---|---|---|---|---|---|---|
+| Real-ESRGAN x4plus (1 MP) (`realesrgan-x4plus`) | `cpu` | 1.00 → 16.00 MP | 0.26 s* | >180.9 s | — | timed out / cancelled at 39% |
+| Real-ESRGAN x4plus (24 MP) (`realesrgan-x4plus`) | `cpu` | 24.00 → 384.00 MP | 0.26 s* | >180.8 s | — | timed out / cancelled at 1% |
+| LaMa erase (1 MP) (`lama-erase`) | `cpu` | 1.00 → 1.00 MP | 0.27 s* | 12.47 s | 0.080 MP/s | succeeded |
+| NAFNet deblur (1 MP) (`nafnet-deblur`) | `cpu` | 1.00 → 1.00 MP | 0.26 s* | 35.62 s | 0.028 MP/s | succeeded |
+| ISNet background (1 MP) (`isnet-general`) | `cpu` | 1.00 → 1.00 MP | 0.26 s* | 2.61 s | 0.383 MP/s | succeeded |
+| AI Lab during Forge training (160×120) (`realesrgan-x4plus`) | `cpu` | 0.02 → 0.30 MP | 186.49 s | 186.75 s | 0.002 MP/s | succeeded |
+
+*\*In the initial AI Lab run, `first_progress_s` fired on `state == "running"` (set by `AiRunWorkflow` before queuing on `siqe-gpu`). The Forge contention row was re-measured after fixing `baseline.py` to wait for `progress > 0.0`.*
+
+## 5. Integration suite reliability
+
+1 run executed in CPU mode (**5-run repeat check still unverified**; run `./scripts/perf/baseline.sh --skip-cold-start --skip-idle --skip-upload-8k --skip-ai --skip-forge-contention --integration-runs 5`).
+
+| Run | Exit | Elapsed | Summary |
+|---|---|---|---|
+| 1 | 0 | 198.1 s | 65 passed, 4 skipped, 250 deselected, 1 warning in 196.96 s |
+
+## 6. Suspected causes verdict (`docs/plan/ai-focus.md` §1.2)
+
+| Suspected cause | Verdict | Evidence |
+|---|---|---|
+| **1. AI Lab waits behind Forge training on single `siqe-gpu` queue** | **Confirmed** | Submitting a tiny 160×120 Real-ESRGAN run while Forge trained waited **186.49 s** (~3 min chunk) before first inference progress, finishing in **186.75 s** total. |
+| **2. Never idle (heartbeats + Temporal schedules every 10–60 s)** | **Confirmed** | With zero browsers open and zero active jobs, the stack burned **7.02% CPU**, held **912.4 MiB RAM**, and committed **657.6 DB transactions/min** (`temporal`: 591.0/min, `siqe`: 56.4/min, `temporal_visibility`: 10.2/min). |
+| **3. 8K upload slowed by preview + deep-zoom pyramid + indexing** | **Confirmed in kind, fast on 16-core NVMe** | `POST /api/assets` accepted in **0.16 s**, but asset `ready` took **1.99 s** (12.4× longer than accept) due to preview/pyramid generation. |
+| **4. ONNX models run on CPU only** | **Confirmed (CPU-only)** | `lama-erase` (1 MP: **12.47 s**), `nafnet-deblur` (1 MP: **35.62 s**), `isnet-general` (1 MP: **2.61 s**) all run on `cpu` regardless of GPU availability. |
