@@ -11,6 +11,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from siqe.jobs.context import get_current_job_context
 from siqe.jobs.progress import ProgressReporter
 
 
@@ -54,6 +55,9 @@ async def run_threaded[T](
     work: Callable[[ThreadProgress], T], reporter: ProgressReporter, *, interval: float = 0.5
 ) -> T:
     state = ThreadProgress()
+    ctx = get_current_job_context()
+    if ctx is not None:
+        ctx.register_cancel_callback(state.cancelled.set)
     task = asyncio.create_task(asyncio.to_thread(work, state))
     try:
         while not task.done():

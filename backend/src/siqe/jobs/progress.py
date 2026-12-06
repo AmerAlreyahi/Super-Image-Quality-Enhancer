@@ -12,6 +12,7 @@ from temporalio import activity
 
 from siqe.db.models import JobState
 from siqe.db.session import session_scope
+from siqe.jobs.context import get_current_job_context
 from siqe.jobs.records import apply_update
 
 
@@ -37,6 +38,12 @@ class ProgressReporter:
     ) -> None:
         """``details`` ride along in the heartbeat; a retried activity reads them to resume."""
         overall = self.start + self.span * max(0.0, min(1.0, fraction))
+        if not activity.in_activity():
+            ctx = get_current_job_context()
+            if ctx is not None:
+                ctx.raise_if_cancelled()
+                await ctx.report(overall, message, force=force, checkpoint=details)
+                return
         self._heartbeat({"progress": overall, "message": message, **(details or {})})
         now = time.monotonic()
         if not force and now - self._last_write < self.min_interval:
@@ -63,3 +70,7 @@ class HeartbeatOnly:
     ) -> None:
         if activity.in_activity():
             activity.heartbeat({"progress": fraction, "message": message, **(details or {})})
+            return
+        ctx = get_current_job_context()
+        if ctx is not None:
+            ctx.raise_if_cancelled()

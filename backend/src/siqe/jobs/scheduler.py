@@ -20,6 +20,7 @@ from siqe.db.base import utcnow
 from siqe.db.models import Job, JobEvent, JobState
 from siqe.db.session import get_sessionmaker
 from siqe.events.bus import get_local_hub, publish
+from siqe.jobs.context import reset_current_job_context, set_current_job_context
 from siqe.jobs.records import JOB_EVENT, apply_update, get_job, job_to_dict
 
 log = get_logger(__name__)
@@ -35,6 +36,10 @@ CancelCallback = Callable[[], Any]
 
 class JobCancelledError(Exception):
     """Raised inside a running job handler when cancellation is requested."""
+
+
+class JobYielded(Exception):
+    """Raised by a batch/training handler to yield its queue slot to higher-priority work."""
 
 
 @dataclass(slots=True)
@@ -490,6 +495,7 @@ class JobScheduler:
         spec: RegisteredHandler,
         ctx: JobContext,
     ) -> None:
+        token = set_current_job_context(ctx)
         try:
             if ctx.is_cancelled():
                 raise JobCancelledError("Cancelled before execution")
@@ -508,6 +514,19 @@ class JobScheduler:
                 )
                 session.add(JobEvent(job_id=job_id, event="succeeded", detail={"attempt": attempt}))
                 await session.commit()
+        except JobYielded as exc:
+            async with self._sm()() as session:
+                job = await get_job(session, job_id, for_update=True)
+                if not job.state.is_final:
+                    job.state = JobState.queued
+                    job.attempt = max(0, job.attempt - 1)
+                    job.lease_until = None
+                    job.run_after = None
+                    job.message = (str(exc) or "Yielded to higher-priority job.")[:2000]
+                    job.updated_at = utcnow()
+                    session.add(JobEvent(job_id=job_id, event="yielded", detail={"attempt": attempt}))
+                    await publish(session, JOB_EVENT, job_to_dict(job))
+                await session.commit()
         except (JobCancelledError, asyncio.CancelledError):
             if self._stop_event.is_set() and not ctx.is_cancelled():
                 # Server shutdown while running: leave in running so recover_on_start() resumes next boot.
@@ -523,11 +542,7 @@ class JobScheduler:
                 await session.commit()
         except Exception as exc:
             retryable = _is_retryable(exc)
-            error_payload = (
-                exc.to_problem()
-                if isinstance(exc, AppError)
-                else {"code": "internal.error", "detail": str(exc)}
-            )
+            error_payload = _format_error(exc)
             async with self._sm()() as session:
                 job = await get_job(session, job_id, for_update=True)
                 if job.cancel_requested:
@@ -566,9 +581,25 @@ class JobScheduler:
                     )
                 await session.commit()
         finally:
+            reset_current_job_context(token)
             self._active.pop(job_id, None)
             if not self._stop_event.is_set():
                 self.wake()
+
+
+def _format_error(exc: Exception) -> dict[str, Any]:
+    if isinstance(exc, AppError):
+        return exc.to_problem()
+    code = getattr(exc, "type", None)
+    if isinstance(code, str) and code:
+        payload: dict[str, Any] = {"code": code, "detail": str(exc)}
+        details = getattr(exc, "details", None)
+        if isinstance(details, tuple | list) and details and isinstance(details[0], dict):
+            fix = details[0].get("fix")
+            if fix:
+                payload["fix"] = str(fix)
+        return payload
+    return {"code": "internal.error", "detail": str(exc)}
 
 
 def _is_retryable(exc: Exception) -> bool:
@@ -576,4 +607,4 @@ def _is_retryable(exc: Exception) -> bool:
         return True
     if isinstance(exc, AppError):
         return bool(exc.extra.get("retryable", False))
-    return True
+    return getattr(exc, "non_retryable", False) is not True

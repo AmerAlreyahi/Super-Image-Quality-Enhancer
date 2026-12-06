@@ -421,7 +421,8 @@ async def forge_publish(run_id: str, name: str, summary: str = "") -> dict[str, 
             "Let it train past its first validation, then publish.",
         )
     device = runtime.pick_device("auto")
-    activity.heartbeat("benchmarking")
+    if activity.in_activity():
+        activity.heartbeat("benchmarking")
     scores = await asyncio.to_thread(benchmark, spec, weights, device)
     model_id = _next_model_id(name)
     folder = models_root() / model_id

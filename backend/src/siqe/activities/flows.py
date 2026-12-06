@@ -175,23 +175,43 @@ def _with_queues(document: dict[str, Any]) -> dict[str, Any]:
 async def flow_next_items(run_id: str, limit: int) -> list[str]:
     """Claim up to ``limit`` waiting images, in order. Claimed images are never handed out twice."""
     async with session_scope() as session:
-        rows = await session.execute(
-            text(
-                """
-                UPDATE flow_run_items SET state = 'running', started_at = now()
-                WHERE id IN (
-                    SELECT id FROM flow_run_items
-                    WHERE run_id = :run AND state = 'pending'
-                    ORDER BY position
-                    LIMIT :limit
-                    FOR UPDATE SKIP LOCKED
+        run_uuid = uuid.UUID(run_id)
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            rows = await session.execute(
+                text(
+                    """
+                    UPDATE flow_run_items SET state = 'running', started_at = now()
+                    WHERE id IN (
+                        SELECT id FROM flow_run_items
+                        WHERE run_id = :run AND state = 'pending'
+                        ORDER BY position
+                        LIMIT :limit
+                        FOR UPDATE SKIP LOCKED
+                    )
+                    RETURNING id, position
+                    """
+                ),
+                {"run": run_uuid, "limit": limit},
+            )
+            return [str(r.id) for r in sorted(rows, key=lambda r: r.position)]
+
+        selected = list(
+            (
+                await session.execute(
+                    select(FlowRunItem)
+                    .where(FlowRunItem.run_id == run_uuid, FlowRunItem.state == ItemState.pending)
+                    .order_by(FlowRunItem.position.asc())
+                    .limit(limit)
                 )
-                RETURNING id, position
-                """
-            ),
-            {"run": uuid.UUID(run_id), "limit": limit},
+            ).scalars()
         )
-        return [str(r.id) for r in sorted(rows, key=lambda r: r.position)]
+        now = utcnow()
+        for item in selected:
+            item.state = ItemState.running
+            item.started_at = now
+        await session.flush()
+        return [str(item.id) for item in selected]
 
 
 @activity.defn

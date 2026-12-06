@@ -159,9 +159,16 @@ async def _faces_installed() -> None:
 
 
 def _resume_details() -> dict[str, Any] | None:
-    details = activity.info().heartbeat_details if activity.in_activity() else ()
-    last = details[-1] if details else None
-    return last if isinstance(last, dict) and last.get("done") else None
+    if activity.in_activity():
+        details = activity.info().heartbeat_details
+        last = details[-1] if details else None
+        return last if isinstance(last, dict) and last.get("done") else None
+    from siqe.jobs.context import get_current_job_context
+
+    ctx = get_current_job_context()
+    if ctx is not None and isinstance(ctx.checkpoint, dict) and ctx.checkpoint.get("done"):
+        return ctx.checkpoint
+    return None
 
 
 async def _save_model_stats(
