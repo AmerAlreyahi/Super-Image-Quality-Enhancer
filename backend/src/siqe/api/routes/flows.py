@@ -25,6 +25,7 @@ from siqe.api.schemas import (
     FlowUpdateIn,
     RecipeOut,
 )
+from siqe.assets.ingest import add_file
 from siqe.core.config import Settings
 from siqe.core.errors import AppError, NotFoundError
 from siqe.db.base import utcnow
@@ -42,9 +43,12 @@ from siqe.flows.records import (
     publish_run,
     run_to_dict,
 )
-from siqe.flows.start import RUN_TIMEOUT, create_run, workflow_args
+from siqe.flows.start import MAX_ITEMS, RUN_TIMEOUT, create_run, workflow_args
+from siqe.forge.datasets import collect_folder_images
 from siqe.jobs.start import start_workflow
 from siqe.library.selection import select_images
+from siqe.storage.store import get_store
+from siqe.storage.v1 import resolve_allowed_dir
 from siqe.workflows.flows import FlowRunWorkflow
 
 router = APIRouter(prefix="/flows", tags=["flows"])
@@ -105,8 +109,9 @@ def _watch_folder(value: str | None) -> str | None:
 
 
 @router.get("/catalog", response_model=list[FlowNodeTypeOut], summary="Every block a flow can use")
-async def flow_catalog() -> list[FlowNodeTypeOut]:
-    return [FlowNodeTypeOut.model_validate(n) for n in catalog()]
+async def flow_catalog(settings: SettingsDep) -> list[FlowNodeTypeOut]:
+    include_library = settings.legacy_workspaces == "on"
+    return [FlowNodeTypeOut.model_validate(n) for n in catalog(include_library=include_library)]
 
 
 @router.get("/recipes", response_model=list[RecipeOut], summary="Ready-made flows to start from")
@@ -238,8 +243,36 @@ async def import_flow(body: FlowFileIO, session: SessionDep) -> FlowOut:
 # ------------------------------------------------------------------------------ runs
 
 
-async def _images(session: AsyncSession, body: FlowRunIn) -> tuple[list[uuid.UUID], dict[str, Any]]:
+async def _images(
+    session: AsyncSession, body: FlowRunIn, settings: Settings
+) -> tuple[list[uuid.UUID], dict[str, Any]]:
     source = body.source
+    if source.kind == "folder":
+        folder = resolve_allowed_dir(source.folder or "", settings)
+        limit = body.limit or MAX_ITEMS
+        collected = collect_folder_images(folder, limit)
+        if not collected:
+            raise AppError(
+                "flow.no_images",
+                "There are no images in that folder.",
+                status=422,
+                fix="Choose a folder that contains images.",
+            )
+        # ponytail: S3 replaces Asset ingestion with direct path-based flow items
+        store = get_store()
+        asset_ids: list[uuid.UUID] = []
+        max_bytes = settings.max_upload_mb * 1024 * 1024
+        for _, img_path in collected:
+            staged = await asyncio.to_thread(store.stage_file, img_path, max_bytes)
+            added = await add_file(
+                session,
+                staged,
+                img_path.name,
+                source={"kind": "folder", "path": str(img_path)},
+                prepare_previews=False,
+            )
+            asset_ids.append(added.asset.id)
+        return asset_ids, {"kind": "folder", "folder": str(folder)}
     return await select_images(
         session,
         source.kind,
@@ -278,10 +311,10 @@ async def _start(
     "/{flow_id}/runs", response_model=FlowRunOut, status_code=status.HTTP_201_CREATED, summary="Run a flow"
 )
 async def run_flow(
-    flow_id: uuid.UUID, body: FlowRunIn, session: SessionDep, temporal: TemporalDep
+    flow_id: uuid.UUID, body: FlowRunIn, session: SessionDep, temporal: TemporalDep, settings: SettingsDep
 ) -> FlowRunOut:
     flow = await get_flow(session, flow_id)
-    ids, described = await _images(session, body)
+    ids, described = await _images(session, body, settings)
     limit = body.limit or (DRY_RUN_IMAGES if body.dry_run else None)
     if limit:
         ids = ids[:limit]

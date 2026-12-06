@@ -6,10 +6,11 @@ import { Drawer } from "@/components/ui/Drawer";
 import { useAlbums } from "@/features/library/api";
 import { INPUT, RulesEditor } from "@/features/library/RulesEditor";
 import { useLibraryStore } from "@/features/library/store";
-import { errorMessage, type Flow, type FlowRun, type RuleSet } from "@/lib/api/client";
+import { errorMessage, type Flow, type FlowRun, type FlowRunRequest, type RuleSet } from "@/lib/api/client";
+import { useSystem } from "@/lib/api/queries";
 import { useRunFlow } from "./api";
 
-type SourceKind = "assets" | "album" | "rules" | "all";
+type SourceKind = FlowRunRequest["source"]["kind"];
 
 export const DRY_RUN_IMAGES = 10;
 
@@ -27,12 +28,15 @@ export function RunDialog({
   onStarted: (run: FlowRun) => void;
   preferSelection?: boolean;
 }) {
+  const { data: system } = useSystem();
+  const legacy = system?.legacy_workspaces ?? true;
   const selection = useLibraryStore((s) => s.selected);
-  const { data: albums } = useAlbums();
+  const { data: albums } = useAlbums(legacy);
   const run = useRunFlow();
-  const [kind, setKind] = useState<SourceKind>("all");
+  const [kind, setKind] = useState<SourceKind>(legacy ? "all" : "folder");
   const [albumId, setAlbumId] = useState("");
   const [rules, setRules] = useState<RuleSet>({ match: "all", rules: [] });
+  const [folder, setFolder] = useState("");
   const [dryRun, setDryRun] = useState(!flow.last_run);
   const [limit, setLimit] = useState("");
 
@@ -40,33 +44,37 @@ export function RunDialog({
   useEffect(() => {
     if (!open) return;
     setKind(
-      selection.length && (preferSelection || kind === "assets")
-        ? "assets"
-        : kind === "assets"
-          ? "all"
-          : kind,
+      legacy
+        ? selection.length && (preferSelection || kind === "assets")
+          ? "assets"
+          : kind === "assets"
+            ? "all"
+            : kind
+        : "folder",
     );
     setDryRun(!flow.last_run);
     run.reset();
-  }, [open]);
+  }, [open, legacy]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const source =
+    const source: FlowRunRequest["source"] =
       kind === "assets"
         ? { kind, asset_ids: selection }
         : kind === "album"
           ? { kind, album_id: albumId }
           : kind === "rules"
             ? { kind, rules }
-            : { kind };
+            : kind === "folder"
+              ? { kind, folder: folder.trim() }
+              : { kind };
     run.mutate(
       { id: flow.id, source, dry_run: dryRun, limit: limit ? Number(limit) : null },
       { onSuccess: onStarted },
     );
   };
 
-  const options: { kind: SourceKind; label: string; help: string; disabled?: boolean }[] = [
+  const allOptions: { kind: SourceKind; label: string; help: string; disabled?: boolean }[] = [
     {
       kind: "assets",
       label: `The ${selection.length.toLocaleString()} image${selection.length === 1 ? "" : "s"} selected in the Library`,
@@ -76,13 +84,20 @@ export function RunDialog({
     { kind: "album", label: "An album", help: "Every image in it, including smart albums." },
     { kind: "rules", label: "Images that match rules", help: "Like a smart album, just for this run." },
     { kind: "all", label: "Every image in the Library", help: "Quarantined images are left out." },
+    {
+      kind: "folder",
+      label: "Folder on this machine",
+      help: "Run on images in a directory configured in SIQE_PATH_ROOTS (for example, photos/in).",
+    },
   ];
+  const options = legacy ? allOptions : allOptions.filter((o) => o.kind === "folder");
   const problem = run.error ? errorMessage(run.error) : null;
   const ready =
     flow.problems.length === 0 &&
     (kind !== "album" || albumId) &&
     (kind !== "rules" || (rules.rules ?? []).length > 0) &&
-    (kind !== "assets" || selection.length > 0);
+    (kind !== "assets" || selection.length > 0) &&
+    (kind !== "folder" || folder.trim().length > 0);
 
   return (
     <Drawer
@@ -147,6 +162,15 @@ export function RunDialog({
                 )}
                 {option.kind === "rules" && kind === "rules" && (
                   <RulesEditor value={rules} onChange={setRules} intro="Images that match" />
+                )}
+                {option.kind === "folder" && kind === "folder" && (
+                  <input
+                    className={INPUT}
+                    value={folder}
+                    placeholder="photos/in or /mnt/photos/in"
+                    aria-label="Folder path"
+                    onChange={(e) => setFolder(e.target.value)}
+                  />
                 )}
               </span>
             </label>

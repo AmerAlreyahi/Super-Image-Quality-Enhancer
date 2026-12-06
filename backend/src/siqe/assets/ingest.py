@@ -50,7 +50,9 @@ async def _ingest_job(session: AsyncSession, asset: Asset) -> Job:
     )
 
 
-async def _existing(session: AsyncSession, asset: Asset, staged: StagedUpload) -> Added:
+async def _existing(
+    session: AsyncSession, asset: Asset, staged: StagedUpload, *, prepare_previews: bool = True
+) -> Added:
     """The same bytes are already in the library. Repair the image if its files went missing."""
     store = get_store()
     if store.original(asset.sha256, asset.extension).exists():
@@ -58,6 +60,12 @@ async def _existing(session: AsyncSession, asset: Asset, staged: StagedUpload) -
     else:
         await asyncio.to_thread(store.commit, staged, asset.extension)
         log.warning("asset.original_restored", asset_id=str(asset.id))
+    if not prepare_previews:
+        if asset.status != AssetStatus.ready:
+            asset.status = AssetStatus.ready
+            asset.error = None
+            await publish_asset(session, asset)
+        return Added(asset, None, True)
     previews_ok = (store.previews(asset.id) / "preview.webp").exists()
     if asset.status == AssetStatus.processing or (asset.status == AssetStatus.ready and previews_ok):
         return Added(asset, None, True)
@@ -68,7 +76,12 @@ async def _existing(session: AsyncSession, asset: Asset, staged: StagedUpload) -
 
 
 async def add_file(
-    session: AsyncSession, staged: StagedUpload, filename: str, *, source: dict[str, Any] | None = None
+    session: AsyncSession,
+    staged: StagedUpload,
+    filename: str,
+    *,
+    source: dict[str, Any] | None = None,
+    prepare_previews: bool = True,
 ) -> Added:
     """Raises ``AppError`` (and removes the staged file) if the image can't be admitted."""
     store = get_store()
@@ -77,7 +90,7 @@ async def add_file(
             await session.execute(select(Asset).where(Asset.sha256 == staged.sha256))
         ).scalar_one_or_none()
         if existing is not None:
-            return await _existing(session, existing, staged)
+            return await _existing(session, existing, staged, prepare_previews=prepare_previews)
         info = await asyncio.to_thread(inspect, staged.path)
     except BaseException:
         staged.path.unlink(missing_ok=True)
@@ -96,7 +109,7 @@ async def add_file(
         bit_depth=16 if info.bit_depth == 16 else 8,
         has_alpha=info.has_alpha,
         size_bytes=staged.size_bytes,
-        status=AssetStatus.processing,
+        status=AssetStatus.processing if prepare_previews else AssetStatus.ready,
         exif=info.exif,
         has_gps=info.has_gps,
         gps_lat=info.gps[0] if info.gps else None,
@@ -113,4 +126,5 @@ async def add_file(
         existing = (await session.execute(select(Asset).where(Asset.sha256 == staged.sha256))).scalar_one()
         return Added(existing, None, True)
     await publish_asset(session, asset)
-    return Added(asset, await _ingest_job(session, asset), False)
+    job = await _ingest_job(session, asset) if prepare_previews else None
+    return Added(asset, job, False)

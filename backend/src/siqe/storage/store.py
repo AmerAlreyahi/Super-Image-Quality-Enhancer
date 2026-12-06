@@ -110,6 +110,33 @@ class MediaStore:
             raise AppError("upload.empty", "The upload contained no data.", status=400, title="Empty upload")
         return StagedUpload(path=path, sha256=digest.hexdigest(), size_bytes=size)
 
+    def stage_file(self, src: Path, max_bytes: int) -> StagedUpload:
+        """Copy a local file into ``tmp/`` while hashing it and enforcing ``max_bytes``."""
+        self.tmp.mkdir(parents=True, exist_ok=True)
+        path = self.tmp / f"stage-{uuid.uuid4()}"
+        digest = hashlib.sha256()
+        size = 0
+        try:
+            with src.open("rb") as fin, path.open("wb") as fout:
+                while chunk := fin.read(FLUSH_BYTES):
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise AppError(
+                            "upload.too_large",
+                            f"The file is larger than the {max_bytes // (1024 * 1024):,} MB upload limit.",
+                            status=413,
+                            title="File too large",
+                        )
+                    digest.update(chunk)
+                    fout.write(chunk)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        if size == 0:
+            path.unlink(missing_ok=True)
+            raise AppError("upload.empty", "The file contained no data.", status=400, title="Empty file")
+        return StagedUpload(path=path, sha256=digest.hexdigest(), size_bytes=size)
+
     def commit(self, staged: StagedUpload, extension: str) -> Path:
         target = self.original(staged.sha256, extension)
         target.parent.mkdir(parents=True, exist_ok=True)

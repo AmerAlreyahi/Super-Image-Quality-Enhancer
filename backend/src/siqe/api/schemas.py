@@ -568,10 +568,11 @@ class FlowFileIO(BaseModel):
 
 
 class FlowSourceIn(BaseModel):
-    kind: Literal["assets", "album", "rules", "all"] = "assets"
+    kind: Literal["assets", "album", "rules", "all", "folder"] = "assets"
     asset_ids: list[str] = Field(default_factory=list, max_length=20_000)
     album_id: str | None = None
     rules: RuleSet | None = None
+    folder: str | None = None
 
 
 class FlowRunIn(BaseModel):

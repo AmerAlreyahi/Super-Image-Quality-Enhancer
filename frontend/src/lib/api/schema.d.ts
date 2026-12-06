@@ -2506,12 +2506,14 @@ export interface components {
              * @default assets
              * @enum {string}
              */
-            kind: "assets" | "album" | "rules" | "all";
+            kind: "assets" | "album" | "rules" | "all" | "folder";
             /** Asset Ids */
             asset_ids?: string[];
             /** Album Id */
             album_id?: string | null;
             rules?: components["schemas"]["RuleSet"] | null;
+            /** Folder */
+            folder?: string | null;
         };
         /** FlowUpdateIn */
         FlowUpdateIn: {

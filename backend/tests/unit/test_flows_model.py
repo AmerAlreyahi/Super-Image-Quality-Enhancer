@@ -30,6 +30,15 @@ def test_catalog_is_complete_and_serialisable() -> None:
     assert all(e["queue"] != "gpu" or e["ai"] for e in entries)
 
 
+def test_catalog_can_exclude_library_blocks() -> None:
+    filtered = catalog(include_library=False)
+    types = {e["type"] for e in filtered}
+    assert all(not e["writes_library"] for e in filtered)
+    assert "export" in types
+    assert "upscale" in types
+    assert {"save_to_library", "tag", "add_to_album", "quarantine"}.isdisjoint(types)
+
+
 def test_params_are_validated_and_normalised() -> None:
     resize = NODES_BY_TYPE["resize"]
     assert validate_params(resize, {"size": 1024})["size"] == 1024

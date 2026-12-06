@@ -453,7 +453,7 @@ def validate_params(node: NodeSpec, raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def catalog() -> list[dict[str, Any]]:
+def catalog(include_library: bool = True) -> list[dict[str, Any]]:
     """Node metadata for the UI."""
     return [
         {
@@ -487,4 +487,5 @@ def catalog() -> list[dict[str, Any]]:
             ],
         }
         for n in NODES
+        if include_library or not n.writes_library
     ]
