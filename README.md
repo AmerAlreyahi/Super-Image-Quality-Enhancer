@@ -18,7 +18,7 @@ Self-hosted. One command to run. Your GPU, your files, your models.
 </div>
 
 > [!IMPORTANT]
-> **SIQE is being refocused into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra)** (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them and an export tool for your data. The stack also gets much lighter (one process instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
+> **SIQE is being refocused into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra)** (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them. There is no export tool: albums, tags and edits stored in SIQE are lost when they are removed, so download any AI results you want to keep. The stack also gets much lighter (one process with SQLite instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
 >
 > What follows describes the app as it is today: all five workspaces work, and Phase 7 (model packages) is parked until the trim is done.
 
@@ -265,7 +265,7 @@ SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Libr
 | P0 to P6 | Foundation, Studio, AI Lab, Library, Flows, Forge, hardening (8K+ robustness, erase, colorize, deblur, your own ONNX and ONNX export) | ✅ Done |
 | **S0** Stabilise and measure | Baseline numbers (start-up, idle memory and CPU, job latency, error rate), the worst crashes fixed, idle background work cut | Next |
 | **S1** Freeze and API v1 | `/api/v1/`: capabilities, inputs, jobs with idempotency and priorities, progress over SSE, cancel, results, embeddings, tags and faces; scoped API keys; interactive jobs never wait behind training | Planned |
-| **S2** Trim | Studio editor and Library hidden behind a flag, export tool for your data, then removed; Forge datasets and Flows inputs from folders | Planned |
+| **S2** Trim | Studio editor and Library hidden behind a flag, then removed (no export tool; the release notes warn first); Forge datasets and Flows inputs from folders | Planned |
 | **S3** Lighter infrastructure | One process with SQLite and an on-demand GPU worker instead of Temporal, PostgreSQL and Caddy | Planned |
 | **S4** Performance | ONNX models on the GPU, TensorRT where it helps, a warm pool of models, faster tiling | Planned |
 | **S5** Lucidra extension | "Enhance…" and semantic search in Lucidra through `lucidra-ext-siqe`, tested end to end | Planned (needs Lucidra's extension phase) |

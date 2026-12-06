@@ -65,7 +65,7 @@ Size today (counted with `wc -l`, generated files excluded): backend `src/siqe` 
 
 **Buggy / fragile (suspected unless stated):**
 
-- **Verified mismatch:** the repository is `AmerAlreyahi/super-image-quality-enhancer`, but `compose.yaml` defaults `SIQE_UPDATE_REPO` to `AmerZuher/Super-Image-Quality-Enhancer` and pulls images from `ghcr.io/amerzuher/…`; the CI badges in the README point there too. If that account was renamed, the Update Center and `make pull` look in the wrong place. Owner to confirm (section 9).
+- **Fixed (6 December 2026):** the Update Center, the compose image names and the README badges pointed at the owner's old account name instead of `AmerAlreyahi/super-image-quality-enhancer` and `ghcr.io/ameralreyahi`, so the Update Center and `make pull` looked in the wrong place. Everything now uses `AmerAlreyahi` (section 9.1, answer 1).
 - Many moving parts per click: an upload crosses Caddy → API → PostgreSQL → Temporal → CPU worker → NOTIFY → WebSocket → TanStack cache. Each hop has its own timeout and retry policy; a failure in any of them looks like "nothing happens" in the UI.
 - Three copies of every edit formula must agree (golden rule 8: `imaging/ops.py`, `gl/glsl.ts`, `gl/reference.ts`) plus a shared fixture; this is a standing source of drift bugs for a feature Lucidra will own.
 - The repository clone here has one commit of history, so bug frequency per area can't be counted; S0 collects the owner's own list of crashes and annoyances instead.
@@ -118,7 +118,7 @@ Default intent came from the owner and lead. Where the code says otherwise, the 
 | Location removal without re-encoding | **Move** | Lucidra (metadata, not AI). `imaging/metadata.py` GPS stripping stays only as the "strip metadata" option on job outputs. |
 | Search by description (CLIP), similar images | **Trim → service** | UI moves to Lucidra. SIQE keeps CLIP as `POST /api/v1/embeddings/{image,text}`; Lucidra stores the vectors and ranks locally (section 5.7). pgvector and the per-photo index in SIQE go. |
 | Automatic tags (CLIP zero-shot vocabulary) | **Trim → service** | `POST /api/v1/analyze` with `"tags"`. The vocabulary (`library/vocabulary.py`) stays. |
-| People / face counts | **Trim → service** | `POST /api/v1/analyze` with `"faces"`: boxes, landmarks and scores from RetinaFace. **Adjustment:** SIQE has a face *detector* only, no face *recognition* model, so "group photos by person" is not something SIQE can do today (section 9). |
+| People / face counts | **Trim → service** | `POST /api/v1/analyze` with `"faces"`: boxes, landmarks and scores from RetinaFace. **Adjustment:** SIQE has a face *detector* only, no face *recognition* model, so "group photos by person" is not something SIQE can do today. People grouping stays out of S0–S3 (section 9.1, answer 4). |
 | Per-image analysis (sharpness, colour, date, GPS) | **Move** | Lucidra's indexer computes these natively; they are not AI. |
 
 ### 2.4 Flows
@@ -207,7 +207,7 @@ There is no Redis or Valkey today (removed with Celery, ADR 0003). The heavy pie
 | **C. PostgreSQL only, own queue** (`FOR UPDATE SKIP LOCKED`, already used by Flows) | 4 | medium: rewrite ~10 workflows as job handlers | Temporal gone | still a database server for one user |
 | **D. One process + SQLite** (recommended) | 1 (2 processes inside: server + GPU worker) | medium to large: rewrite ~10 workflows as resumable job handlers, port 7 migrations to a fresh SQLite schema | one container or a plain `uv tool install`; start-up in seconds; zero idle work; no database password; backup = copy `/data` | Temporal's UI and event history (replaced by a `job_events` table and logs); multi-host workers (not needed for one user); `FOR UPDATE SKIP LOCKED` (not needed with one scheduler) |
 
-**Recommendation: D, staged after the trim (S3), with B as the fallback if D slips.**
+**Decided (owner, 6 December 2026): D, staged after the trim (S3).** One `siqe serve` process with SQLite in WAL mode, its own durable job queues, SSE for progress, and a GPU subprocess started lazily. Temporal, PostgreSQL, pgvector and Caddy go. **B is the documented fallback only**, used if D slips badly in S3; nobody builds toward B in the meantime.
 
 Why D is safe enough here: durability already lives in SIQE's own code, not in Temporal. A tiled run keeps finished tiles in a memory-mapped file and resumes from the last one (architecture §5.4); Forge resumes exactly from `last.pt` (§5.9); flow items are rows with their own state (§4.6). Temporal currently carries the "which tile was last" in heartbeats; that becomes a column on the job row. What D has to provide is small: a durable `jobs` table with `state`, `queue` (`interactive` | `batch` | `train`), `priority`, `lease_until`, `attempt`, `checkpoint` JSON; a scheduler loop woken by an `asyncio.Event` (no polling); cancellation through a flag the activity checks at each tile, plus killing the GPU subprocess as a last resort; retries with backoff for transient errors; and resume on start-up of anything left `running`.
 
@@ -522,7 +522,7 @@ Tasks:
 1. Add `scripts/perf/baseline.sh` (or a `siqe bench` command) that measures, on the owner's PC (CPU) and with `make up-gpu`: cold start from `docker compose up -d` to `/api/health/ready`; per-service idle RSS and CPU after 5 minutes with no jobs and no browser open (`docker stats`); database writes per idle minute (`pg_stat_database.xact_commit` delta); AI Lab click → first progress → result for Real-ESRGAN ×4 on a 1 MP and a 24 MP image; the same while a Forge run trains (verifies suspected cause 1); upload → asset ready for an 8K image (suspected cause 3); erase, deblur and background on CPU (cause 4); job error rate over the integration suite run 5 times. Store numbers in `docs/perf.md` (new).
 2. Collect the owner's list of crashes and annoyances (a short questionnaire in the PR), triage into "fix now" vs "goes away with the trim". Fix only what survives the trim.
 3. Fix cheap idle waste that survives the trim: no `/api/system` refetch while the socket is live; heartbeats every 60 s when no browser is connected (event-driven while one is); import schedule off when the import folder is empty or `SIQE_IMPORT_SCAN_SECONDS=0` by default.
-4. Resolve the `AmerZuher` vs `AmerAlreyahi` repository and registry names (section 9).
+4. ~~Resolve the repository and registry names~~ **Done 6 December 2026:** everything points at `AmerAlreyahi/super-image-quality-enhancer` and `ghcr.io/ameralreyahi` (section 9.1, answer 1). Existing installs whose `.env` still sets `SIQE_REGISTRY` or `SIQE_UPDATE_REPO` to the old name must update those two lines; the release notes say so.
 
 Deletes: nothing. Migration: none. Risks: measurements on the cloud sandbox are not the owner's PC; the owner runs the script and pastes the output.
 
@@ -552,22 +552,22 @@ Goal: the product is the AI server; Lucidra owns photos.
 Tasks:
 1. `SIQE_LEGACY_WORKSPACES=on|off` (default **on** in the first release of S2, **off** in the next): hides Studio editor, Library, Flows Library inputs and finishes, and stops the indexer and import schedule.
 2. Move shared frontend pieces (uploads, `useJob`, Filmstrip) from `features/studio/` to `src/lib/`; AI Lab uploads create inputs.
-3. **Migration export** before anything is deleted: `siqe export-legacy DIR` writes every original and AI result that is not already in a folder the user owns, renders every edited image with its edit document applied, and writes `siqe-export.json` (tags, albums, smart-album rules, parent/child links, quarantine flags) plus XMP sidecars with tags (so Lucidra can pick them up from XMP when it indexes the folder). The release notes and the app banner tell users to run it, and the next release refuses to start the deletion migration until an export marker exists or the user sets `SIQE_I_EXPORTED=yes`.
+3. **No export tool** (owner, 6 December 2026, section 9.1 answer 6). Existing installs simply lose Library and Studio state (edit documents, albums, smart albums, tags, quarantine flags, AI results stored as Library assets) when those parts are removed, including the copies of uploads kept in SIQE's media store. Files in the user's own folders are not touched (the import folder is mounted read-only). The flags-off release and the deletion release carry a **release note warning** at the top of their CHANGELOG entry and GitHub release notes, which the Update Center already displays: "This release removes the Library and the Studio editor. Their albums, tags and edits are deleted. Download any AI results you want to keep first."
 4. Forge datasets from a folder, a zip upload or a path root.
 5. Flows: file inputs, watched folders on a debounced file-system watcher, drop the blocks in 2.4.
 6. Next release: delete the code (section 2.7), Alembic migration dropping Library columns and tables, retire golden rules 8 and 9 and the SQL half of rule 10 in `AGENTS.md`, update `architecture.md` and the gallery.
 
 Deletes: Studio editor, Library UI and backend (except embedder, vocabulary, faces), `ExportWorkflow`, `RemoveLocationWorkflow`, `ImportFolderWorkflow`, `LibraryIndexWorkflow`, edit ops and parity fixture, quarantine, albums.
 
-Migration: the export above; Forge datasets and published models are untouched; flows referencing dropped blocks are flagged with a per-block problem ("This block was removed in 0.4; delete it or export with 0.3").
+Migration: none for Library and Studio data, which is lost by design (task 3); Forge datasets and published models are untouched; flows referencing dropped blocks are flagged with a per-block problem ("This block was removed in 0.4; delete it or export with 0.3").
 
-Risks: users lose edits they don't export (mitigation: render-on-export, banner, refusal without marker); hidden coupling (Forge and Flows import Library code, verified for the frontend) causes breakage (mitigation: flags release first, e2e suite with flags off).
+Risks: a user who missed the warning loses edits and albums (accepted by the owner; mitigation: release note warning and the Update Center notice); hidden coupling (Forge and Flows import Library code, verified for the frontend) causes breakage (mitigation: flags release first, e2e suite with flags off).
 
-Exit gate: flags-off release passes the full e2e suite; export tested on a copy of the owner's data; frontend and backend line counts and image sizes recorded.
+Exit gate: flags-off release passes the full e2e suite; the release note warning is in the CHANGELOG draft; frontend and backend line counts and image sizes recorded.
 
 ### S3. Simplify infrastructure
 
-Goal: option D of section 3.2.
+Goal: option D of section 3.2 (decided).
 
 Tasks:
 1. `siqe.jobs.scheduler`: durable SQLite job table, queues, leases, retries, cancellation, resume on start; event bus in-process → SSE and the web UI.
@@ -581,7 +581,7 @@ Deletes: Temporal, `temporal-schema`, `temporal-ui`, PostgreSQL, pgvector, Caddy
 
 Migration: `migrate-db` as above, tested on a copy of real data; rollback = keep the old volumes and `compose.legacy.yaml`.
 
-Risks: the rewrite loses a resilience case Temporal handled (worker crash mid-tile, retry storm). Mitigation: port `tests/integration/test_robustness.py` and add kill-the-GPU-worker tests before deleting Temporal. Fallback: option B.
+Risks: the rewrite loses a resilience case Temporal handled (worker crash mid-tile, retry storm). Mitigation: port `tests/integration/test_robustness.py` and add kill-the-GPU-worker tests before deleting Temporal. Fallback, only if D slips badly: option B (write to the owner first, AGENTS.md).
 
 Exit gate: S0 baseline vs now for every row of section 8, all budgets met or explained; the robustness suite passes; `docker compose up` cold start measured.
 
@@ -642,13 +642,23 @@ Per-model throughput to measure in S0 and track (output megapixels per second, C
 
 ---
 
-## 9. Open questions for the owner
+## 9. Questions for the owner
 
-1. **Repository and registry names.** `compose.yaml`, the README badges and the Update Center point at `AmerZuher/Super-Image-Quality-Enhancer` and `ghcr.io/amerzuher`, but the repository is `AmerAlreyahi/super-image-quality-enhancer`. Rename everything to `AmerAlreyahi`?
-2. **Infrastructure:** go with option D (one process + SQLite) in S3, or stop at B (keep PostgreSQL, Temporal dev server)?
+### 9.1 Answered (6 December 2026)
+
+1. **Repository and registry names: rename everything to `AmerAlreyahi`.** Done in the same branch as this update: `compose.yaml` and `.env.example` image names (`ghcr.io/ameralreyahi/…`, lowercase as GHCR requires), the Update Center default (`SIQE_UPDATE_REPO=AmerAlreyahi/super-image-quality-enhancer`, `siqe/core/config.py`), the CI image scan, the model manifest links, README badges and clone instructions, docs and frontend test fixtures. The only remaining mention of the old account name (`AmerZuher`) is inside `docs/research/resolution-revolution.pdf`, a historical research document whose embedded links point at a pinned commit of the old repository; it is left as it is. Existing installs with the old name in `.env` must update `SIQE_REGISTRY` and `SIQE_UPDATE_REPO`.
+2. **Infrastructure: option D.** One `siqe serve` process with SQLite (WAL), its own durable job queues, SSE and a lazily started GPU subprocess. Temporal, PostgreSQL/pgvector and Caddy are dropped in S3. Option B is the documented fallback only (section 3.2, ADR 0014).
+4. **Face recognition and people grouping.** The owner asked whether non-commercially licensed weights (InsightFace/ArcFace) are acceptable for an open-source app. They are not, by default: *open source is not the same as non-commercial*. SIQE is MIT and Lucidra is GPL; both licences allow commercial use, and bundling or silently downloading weights that forbid it would put every user and redistributor in breach without knowing it. Rules:
+   - NC-licensed recognition weights are **never bundled** in an image or package and **never downloaded automatically** or by default.
+   - They are acceptable only as an **explicit, user-initiated optional download** that shows the licence and requires the user to accept it ("personal, non-commercial use"), and they stay **out of default builds**. Today the model catalog accepts only commercially usable licences (`COMMERCIAL_SAFE` in `siqe/ai/manifest.py`, enforced by a unit test), so such a model would need a separate, clearly marked opt-in catalog section; that is designed only when people grouping is scheduled.
+   - **Preferred long-term:** a permissively licensed recognition model (research task in S4) or one trained in Forge on a dataset whose licence is clean.
+   - **People grouping stays out of S0–S3.** Face *detection* (`/api/v1/analyze` with `"faces"`) is unaffected.
+6. **Existing data: no export tool.** There is no real Library data worth migrating. S2 ships no export or migration tool for Library and Studio data; existing installs simply lose that state when those parts are removed, with a release note warning (section 6, S2 task 3). This does not change `siqe migrate-db` in S3, which moves Flows, Forge, models and API keys from PostgreSQL to SQLite; whether to keep that tool is a question for S3 (below).
+
+### 9.2 Still open
+
 3. **Flows edit blocks:** drop watermark and place-on-canvas, or keep them for your own batch work?
-4. **Faces:** SIQE only detects faces. "Group by person" needs a face recognition model with a commercial-safe licence (the common InsightFace/ArcFace weights are non-commercial). Look for one, train one in Forge later, or leave people grouping out?
 5. **Update Center:** keep the GitHub check on UI request, or make it opt-in like Lucidra's network rule?
-6. **Existing data:** is there real data in your current SIQE install (edits, albums, tags) worth the export tool, or can S2 skip straight to deletion?
 7. **VPS:** do you plan a GPU VPS? It changes how much S4 should optimise uploads (resumable uploads, downscaled inputs for preview runs).
 8. **Web UI scope:** keep AI Lab's single-image page in the web UI, or make the web UI Jobs + Models + Flows + Forge only and leave single-image work to Lucidra and the CLI?
+9. **`siqe migrate-db` (S3 task 5):** given answer 6, is there Flows or Forge data on your install worth copying from PostgreSQL to SQLite, or can S3 start from an empty database too?
