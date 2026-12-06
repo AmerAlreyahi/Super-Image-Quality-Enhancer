@@ -81,3 +81,20 @@ GPU (RTX 3090) timings for all rows below are **unverified** until `make up-gpu`
 | **2. Never idle (heartbeats + Temporal schedules every 10–60 s)** | **Confirmed** | With zero browsers open and zero active jobs, the stack burned **7.02% CPU**, held **912.4 MiB RAM**, and committed **657.6 DB transactions/min** (`temporal`: 591.0/min, `siqe`: 56.4/min, `temporal_visibility`: 10.2/min). |
 | **3. 8K upload slowed by preview + deep-zoom pyramid + indexing** | **Confirmed in kind, fast on 16-core NVMe** | `POST /api/assets` accepted in **0.16 s**, but asset `ready` took **1.99 s** (12.4× longer than accept) due to preview/pyramid generation. |
 | **4. ONNX models run on CPU only** | **Confirmed (CPU-only)** | `lama-erase` (1 MP: **12.47 s**), `nafnet-deblur` (1 MP: **35.62 s**), `isnet-general` (1 MP: **2.61 s**) all run on `cpu` regardless of GPU availability. |
+
+## 7. S0 Idle Waste Reduction (Before → After)
+
+Re-measured on 2026-12-06 13:08:31 UTC after three idle-waste changes (`3267a49` stop polling `/api/system` while WebSocket is open, `63498d3` raise `SIQE_WORKER_HEARTBEAT_SECONDS` 10 s → 60 s, `e9b5654` default `SIQE_IMPORT_SCAN_SECONDS` 60 s → 0), measured over 300 s idle with no browser or jobs open:
+
+| Metric | Before (baseline) | After (S0 idle fixes) | Change | Ratio |
+|---|---|---|---|---|
+| `siqe` DB commits/min | 56.4/min | 29.2/min | 48.2% fewer | 1.93× |
+| `temporal` DB commits/min | 591.0/min | 428.4/min | 27.5% fewer | 1.38× |
+| `temporal_visibility` DB commits/min | 10.2/min | 2.0/min | 80.4% fewer | 5.10× |
+| **Total DB commits/min** | **657.6/min** | **459.6/min** | **30.1% fewer** | **1.43×** |
+| Stack idle RAM | 912.4 MiB | 846.6 MiB | 7.2% smaller | 1.08× |
+| Stack idle CPU (instant sample) | 7.02% | 7.78% | +10.8% (noise) | 0.90× |
+
+Per-container idle snapshot after the fixes (`db`: 4.33% CPU / 131.1 MiB; `temporal`: 3.28% CPU / 120.7 MiB; `api`: 0.17% CPU / 110.4 MiB; `web`: 0.00% / 13.6 MiB; `worker`: 0.00% / 106.4 MiB; `worker-gpu`: 0.00% / 364.4 MiB).
+
+**Takeaway:** Cutting worker heartbeats (10 s → 60 s) and turning off the unused import-folder schedule cut `siqe` DB commits nearly in half (48.2%) and `temporal_visibility` commits by 80.4%, removing 198 DB commits/min. However, **93.6% of the remaining idle commits (430.4/min)** come from Temporal server's own internal background polling/shard loops against PostgreSQL—confirming why S3 Option D (replacing Temporal + PostgreSQL with one `siqe serve` process + SQLite) is required to reach ~0% idle CPU and zero idle DB writes.
