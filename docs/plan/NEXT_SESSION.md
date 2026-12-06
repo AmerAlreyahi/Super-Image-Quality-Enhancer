@@ -11,15 +11,17 @@ Update this file at the end of every session: done, in progress, next, blockers.
   - `623f8ed`: `storage/v1.py`, `jobs/service.py`, and decoupled `V1AiRunWorkflow` / activities.
   - `6427c32`: Full `/api/v1/` router (`health`, `ETag` `capabilities`, `HEAD`/`PUT` `inputs`, `Idempotency-Key` + `dry_run` `jobs`, `Range` `outputs`, coalesced SSE with `Last-Event-ID` replay, CLIP `embeddings` & `analyze`).
   - `a6920fd`: Frozen `backend/openapi-v1.json`, CI breaking-diff check, `backend/tests/contract/`, `siqe enhance` CLI, and live Docker `/api/v1/` walkthrough verified (ISNet background job succeeded in `5.6 s`).
-- **In progress (S2 Trim Library & Studio — flags-first release):**
+- **Done (S2 Slice 1 & Slice 2 — Flags-first & Decoupling):**
   - `38b855b`: Added `SIQE_LEGACY_WORKSPACES=on|off` (default `on`), hiding Studio & Library in `Rail`, `CommandPalette`, and `OverviewPage`, and skipping Library indexer + import schedule when `off`.
-  - Decoupled shared `useJob` and `useCatalog` hooks from `features/studio/api` into `src/lib/api/shared.ts` and drafted the S2 deprecation/data-loss notice in `CHANGELOG.md`.
-  - Pre-deletion code size baseline: `backend/src/siqe` **22,922** Python lines, `frontend/src` **18,051** TypeScript/TSX/CSS lines (excluding `schema.d.ts`).
+  - `c6956e1`, `01a7d34`: Decoupled shared `useJob`, `useCatalog`, `useAssets`, `uploads`, `formatDimensions`, `useUploader`, and `Filmstrip` from `features/studio/` into `src/lib/` & `src/components/`, leaving zero `studio/` imports in `ailab`, `forge`, and `flows`, and drafted the S2 deprecation/data-loss notice in `CHANGELOG.md`.
+  - `b904cf7`: Added Forge dataset `folder` (`SIQE_PATH_ROOTS`) and `zip` upload (`POST /api/forge/datasets/upload-zip`) sources without `Asset` DB dependency, plus `NewDatasetDialog` UI support and 4 unit tests (`test_forge_datasets_sources.py`).
+  - `d90e57c`: Updated `GET /api/flows/catalog` to omit `writes_library` blocks when `SIQE_LEGACY_WORKSPACES=off`, added `folder` Flow run source (`store.stage_file` + `add_file(..., prepare_previews=False)`), updated `RunDialog`, added unit test in `test_flows_model.py`, and live-verified against Docker stack (`legacy_workspaces: false`, 18 Flow blocks with 0 `writes_library`, `/api/v1/health` 200).
+  - Pre-deletion code size baseline: `backend/src/siqe` **22,922** Python lines, `frontend/src` **18,051** TypeScript/TSX/CSS lines (excluding `schema.d.ts`). Current test counts: **271 passed, 4 skipped** (pytest) and **213 passed** (vitest).
 
-## Do next (S2 remaining + S3)
+## Do next (S2 Slice 3 + S3)
 
-1. **S2 Task 4–5:** Decouple Forge datasets from Library (`folder` / `zip` / `path_root` sources) and Flows from Library (`file` inputs, debounced watched folders) before flipping `SIQE_LEGACY_WORKSPACES` default to `off` and running the e2e suite with flags off.
-2. **S2 Task 6:** Deletion release (remove Studio editor & Library UI/backend, Alembic migration dropping Library tables/columns, retire golden rules 8 & 9, update `docs/architecture.md` + `make gallery`).
+1. **S2 Task 6 (Deletion release):** Remove Studio editor & Library UI/backend (keeping `embedder`, `vocabulary`, `faces`), remove `ExportWorkflow`, `RemoveLocationWorkflow`, `ImportFolderWorkflow`, `LibraryIndexWorkflow`, edit ops & parity fixture, add Alembic migration dropping Library tables/columns, retire golden rules 8/9 and SQL half of 10 in `AGENTS.md`, flip default `SIQE_LEGACY_WORKSPACES` (or remove flag), update `docs/architecture.md` & `CHANGELOG.md`, and record post-deletion line counts + image sizes.
+2. **S3 (Simplify infrastructure — Option D):** Single `siqe serve` process with SQLite WAL scheduler, lazy GPU subprocess, FastAPI serving SPA + SSE, remove Temporal/Postgres/Caddy from default `compose.yaml`.
 3. **Remaining S0 items when owner provides input/hardware:** crash/annoyance list triage, [ai-focus.md §9.2](ai-focus.md#92-still-open) open questions (Flows edit blocks, Update Center opt-in, VPS, web UI scope, `siqe migrate-db`), GPU RTX 3090 baseline (`make up-gpu`), and 5× integration repeat run.
 
 ## Blockers and notes
