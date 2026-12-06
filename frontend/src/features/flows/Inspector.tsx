@@ -7,8 +7,8 @@ import { Chip } from "@/components/ui/Chip";
 import { useModels } from "@/features/ailab/api";
 import { useAlbums } from "@/features/library/api";
 import { INPUT, RulesEditor } from "@/features/library/RulesEditor";
-import { useCatalog } from "@/features/studio/api";
 import type { Flow, FlowNode, FlowNodeType, FlowParam, OpSpec, RuleSet } from "@/lib/api/client";
+import { useCatalog } from "@/lib/api/shared";
 
 const FIELD = "grid gap-1 text-[12px] text-fg-2";
 

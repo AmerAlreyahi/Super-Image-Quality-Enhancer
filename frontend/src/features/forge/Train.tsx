@@ -20,7 +20,6 @@ import { JobStateChip } from "@/components/ui/JobStateChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Spinner } from "@/components/ui/Spinner";
 import { INPUT } from "@/features/library/RulesEditor";
-import { useJob } from "@/features/studio/api";
 import {
   errorMessage,
   type ForgeDataset,
@@ -29,6 +28,7 @@ import {
   type ForgeRunDetail,
   type TrainSettings,
 } from "@/lib/api/client";
+import { useJob } from "@/lib/api/shared";
 import { formatBytes, formatDuration, relativeTime } from "@/lib/format";
 import {
   downloadOnnx,

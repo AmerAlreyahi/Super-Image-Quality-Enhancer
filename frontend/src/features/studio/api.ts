@@ -10,18 +10,13 @@ import {
   unwrapEmpty,
 } from "@/lib/api/client";
 import { keys, removeById, upsertById, upsertJob } from "@/lib/api/keys";
+import { useCatalog, useJob } from "@/lib/api/shared";
 import { useEventsStore } from "@/lib/events";
+
+export { useCatalog, useJob };
 
 function useFallback(ms: number): number | false {
   return useEventsStore((s) => s.status === "open") ? false : ms;
-}
-
-export function useCatalog() {
-  return useQuery({
-    queryKey: keys.catalog,
-    queryFn: async () => unwrap(await api.GET("/api/ops")),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
 }
 
 export function useAssets() {
@@ -62,19 +57,6 @@ export function useRenditions(assetId: string | undefined) {
         await api.GET("/api/assets/{asset_id}/renditions", { params: { path: { asset_id: assetId ?? "" } } }),
       ),
     enabled: Boolean(assetId),
-    refetchInterval,
-  });
-}
-
-export function useJob(id: string | null | undefined) {
-  const refetchInterval = useFallback(2_000);
-  const client = useQueryClient();
-  return useQuery({
-    queryKey: keys.job(id ?? ""),
-    queryFn: async () =>
-      unwrap(await api.GET("/api/jobs/{job_id}", { params: { path: { job_id: id ?? "" } } })),
-    enabled: Boolean(id),
-    initialData: () => client.getQueryData<Job[]>(keys.jobs)?.find((j) => j.id === id),
     refetchInterval,
   });
 }

@@ -14,7 +14,7 @@ export function resolveFallbackInterval(
 }
 
 /** Poll faster while the live event stream is down, so the UI never freezes. */
-function useFallbackInterval(liveMs: number | false, fallbackMs: number) {
+export function useFallbackInterval(liveMs: number | false, fallbackMs: number) {
   const connected = useEventsStore((s) => s.status === "open");
   return resolveFallbackInterval(connected, liveMs, fallbackMs);
 }

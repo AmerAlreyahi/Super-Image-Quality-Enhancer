@@ -8,7 +8,6 @@ import { Spinner } from "@/components/ui/Spinner";
 import { useAlbums } from "@/features/library/api";
 import { INPUT, RulesEditor } from "@/features/library/RulesEditor";
 import { useLibraryStore } from "@/features/library/store";
-import { useJob } from "@/features/studio/api";
 import {
   type DatasetSettings,
   type Degradation,
@@ -17,6 +16,7 @@ import {
   type ForgeImageSource,
   type RuleSet,
 } from "@/lib/api/client";
+import { useJob } from "@/lib/api/shared";
 import { formatBytes, relativeTime } from "@/lib/format";
 import {
   useCreateDataset,

@@ -8,15 +8,19 @@ Update this file at the end of every session: done, in progress, next, blockers.
 - **Done (S1 Freeze and API v1):**
   - `0675a85`: Alembic migration `0008_api_v1`, scoped API keys (`run`, `embed`, `admin`), `--scope` on `siqe keys create`, non-loopback `SIQE_BIND` + `SIQE_API_AUTH=off` startup guard.
   - `63eb608`: Forge training chunks yield at step boundaries when interactive AI jobs wait (CPU contention wait **186.49 s → 30.19 s**, 83.8% faster, 6.18×).
-  - `623f8ed`: `storage/v1.py`, `jobs/service.py`, and decoupled `V1AiRunWorkflow` / activities (no Library asset or preview creation).
-  - `6427c32`: Full `/api/v1/` router (health, `ETag` capabilities, `HEAD`/`PUT` inputs, `Idempotency-Key` + `dry_run` jobs, `Range` outputs, coalesced SSE with `Last-Event-ID` replay, CLIP embeddings & analyze).
-  - Frozen `backend/openapi-v1.json`, CI breaking-diff check, `backend/tests/contract/`, and `siqe enhance` CLI.
-- **Next phase:** **S2 (Trim Library & Studio)** — start with `SIQE_LEGACY_WORKSPACES=on|off` flag release before deleting code.
+  - `623f8ed`: `storage/v1.py`, `jobs/service.py`, and decoupled `V1AiRunWorkflow` / activities.
+  - `6427c32`: Full `/api/v1/` router (`health`, `ETag` `capabilities`, `HEAD`/`PUT` `inputs`, `Idempotency-Key` + `dry_run` `jobs`, `Range` `outputs`, coalesced SSE with `Last-Event-ID` replay, CLIP `embeddings` & `analyze`).
+  - `a6920fd`: Frozen `backend/openapi-v1.json`, CI breaking-diff check, `backend/tests/contract/`, `siqe enhance` CLI, and live Docker `/api/v1/` walkthrough verified (ISNet background job succeeded in `5.6 s`).
+- **In progress (S2 Trim Library & Studio — flags-first release):**
+  - `38b855b`: Added `SIQE_LEGACY_WORKSPACES=on|off` (default `on`), hiding Studio & Library in `Rail`, `CommandPalette`, and `OverviewPage`, and skipping Library indexer + import schedule when `off`.
+  - Decoupled shared `useJob` and `useCatalog` hooks from `features/studio/api` into `src/lib/api/shared.ts` and drafted the S2 deprecation/data-loss notice in `CHANGELOG.md`.
+  - Pre-deletion code size baseline: `backend/src/siqe` **22,922** Python lines, `frontend/src` **18,051** TypeScript/TSX/CSS lines (excluding `schema.d.ts`).
 
-## Do next (S2 + remaining S0 items)
+## Do next (S2 remaining + S3)
 
-1. **S2 Task 1–2:** Add `SIQE_LEGACY_WORKSPACES` setting (default `on` first, then `off` in next release) hiding Studio editor, Library, and Flows Library blocks; move shared frontend upload/`useJob`/Filmstrip helpers out of `features/studio/` into `src/lib/`.
-2. **Remaining S0 items when owner provides input/hardware:** crash/annoyance list triage, [ai-focus.md §9.2](ai-focus.md#92-still-open) open questions (Flows edit blocks, Update Center opt-in, VPS, web UI scope, `siqe migrate-db`), GPU RTX 3090 baseline (`make up-gpu`), and 5× integration repeat run.
+1. **S2 Task 4–5:** Decouple Forge datasets from Library (`folder` / `zip` / `path_root` sources) and Flows from Library (`file` inputs, debounced watched folders) before flipping `SIQE_LEGACY_WORKSPACES` default to `off` and running the e2e suite with flags off.
+2. **S2 Task 6:** Deletion release (remove Studio editor & Library UI/backend, Alembic migration dropping Library tables/columns, retire golden rules 8 & 9, update `docs/architecture.md` + `make gallery`).
+3. **Remaining S0 items when owner provides input/hardware:** crash/annoyance list triage, [ai-focus.md §9.2](ai-focus.md#92-still-open) open questions (Flows edit blocks, Update Center opt-in, VPS, web UI scope, `siqe migrate-db`), GPU RTX 3090 baseline (`make up-gpu`), and 5× integration repeat run.
 
 ## Blockers and notes
 

@@ -4,6 +4,8 @@ User-facing changes to SIQE Studio. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+> **Deprecation notice (S2):** SIQE Studio is refocusing into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra). Set `SIQE_LEGACY_WORKSPACES=off` to hide the Studio editor and Library and stop background Library indexing/import polling. The upcoming deletion release removes the Library and the Studio editor—their albums, tags and edits will be deleted, so download any AI results you want to keep first.
+
 ### Added
 
 - **Versioned `/api/v1/` server contract & `siqe enhance` CLI:** added `/api/v1/health`, `ETag`-cached `/api/v1/capabilities`, content-addressed `HEAD`/`PUT /api/v1/inputs/sha256:…` (and `SIQE_PATH_ROOTS` read-only shared paths), idempotent `/api/v1/jobs` with `dry_run`, interactive priority, `Range`-resumable output downloads, coalesced Server-Sent Events (`/api/v1/events`) with `Last-Event-ID` replay, CLIP `/api/v1/embeddings/*` + `/api/v1/analyze`, frozen `backend/openapi-v1.json`, and `siqe enhance <files> --task upscale --download DIR`.
