@@ -313,14 +313,14 @@ export function FlowsPage() {
   );
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 gap-2.5 p-2.5">
       {roomy && (
-        <aside className="w-[248px] shrink-0 overflow-y-auto border-r border-line bg-panel p-3">
+        <aside className="w-[248px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
           {sidebar}
         </aside>
       )}
-      <section className="flex min-w-0 flex-1 flex-col" aria-label={flow.name}>
-        <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+      <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={flow.name}>
+        <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel px-3.5 py-2 shadow-widget">
           {!wide && (
             <Button
               variant="ghost"
@@ -433,19 +433,22 @@ export function FlowsPage() {
           </Button>
         </header>
         {saveState === "failed" && saveError && (
-          <p role="alert" className="border-b border-err/40 bg-err-soft px-3 py-1.5 text-[12px] text-err">
+          <p
+            role="alert"
+            className="rounded-xl border border-err/40 bg-err-soft px-3 py-1.5 text-[12px] text-err"
+          >
             Your last change wasn't saved: {errorMessage(saveError).message}
           </p>
         )}
 
         {tab === "edit" ? (
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 gap-2.5">
             {docked && (
-              <aside className="w-[200px] shrink-0 overflow-y-auto border-r border-line bg-panel p-3">
+              <aside className="w-[200px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
                 <Palette catalog={blocks} onAdd={addBlock} />
               </aside>
             )}
-            <div className="relative min-w-0 flex-1 max-lg:min-h-[60vh]">
+            <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl border border-line/80 bg-panel/40 shadow-widget max-lg:min-h-[60vh]">
               <Canvas
                 key={flow.id}
                 doc={doc}
@@ -472,27 +475,27 @@ export function FlowsPage() {
                 </Button>
               )}
               {wide && !docked && adding && (
-                <div className="absolute top-12 left-3 max-h-[calc(100%-4rem)] w-[220px] overflow-y-auto rounded-xl border border-line bg-panel p-3 shadow-float">
+                <div className="absolute top-12 left-3 max-h-[calc(100%-4rem)] w-[220px] overflow-y-auto rounded-2xl border border-line/80 bg-panel/95 p-3 shadow-float backdrop-blur-md">
                   <Palette catalog={blocks} onAdd={addBlock} />
                 </div>
               )}
             </div>
             {wide && (
-              <aside className="w-[320px] shrink-0 overflow-y-auto border-l border-line bg-panel p-4">
+              <aside className="w-[320px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-4 shadow-widget">
                 {inspector}
               </aside>
             )}
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[320px_1fr]">
-            <aside className="border-line p-3 max-lg:border-b lg:overflow-y-auto lg:border-r">
+          <div className="grid min-h-0 flex-1 gap-2.5 overflow-y-auto lg:grid-cols-[320px_1fr]">
+            <aside className="rounded-2xl border border-line/80 bg-panel p-3 shadow-widget lg:overflow-y-auto">
               <RunList
                 runs={runs ?? []}
                 current={shownRunId}
                 onPick={(id) => navigate({ search: { flow: flow.id, tab: "runs", run: id } })}
               />
             </aside>
-            <div className="min-w-0 p-3 lg:overflow-y-auto">
+            <div className="min-w-0 rounded-2xl border border-line/80 bg-panel p-3 shadow-widget lg:overflow-y-auto">
               {shownRun ? <RunDetail detail={shownRun} /> : shownRunId ? <Spinner /> : null}
             </div>
           </div>

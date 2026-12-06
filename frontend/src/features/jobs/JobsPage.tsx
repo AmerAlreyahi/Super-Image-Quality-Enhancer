@@ -17,7 +17,7 @@ export function JobsPage() {
           Everything SIQE Studio has run, newest first. Progress updates live.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+      <div className="overflow-x-auto rounded-2xl border border-line/80 bg-panel shadow-widget">
         <table className="w-full min-w-[720px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-line text-left font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">

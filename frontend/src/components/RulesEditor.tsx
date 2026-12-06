@@ -4,7 +4,7 @@ import type { Rule, RuleSet } from "@/lib/api/client";
 import { defaultRule, describeRule, FIELDS, OP_LABELS, type RuleField, type RuleOp } from "@/lib/rules";
 
 export const INPUT =
-  "h-8 rounded-md border border-line-2 bg-panel-2 px-2 text-[12.5px] text-fg outline-none focus:border-cyan";
+  "h-8 rounded-xl border border-line-2 bg-panel-2 px-2.5 text-[12.5px] text-fg outline-none focus:border-cyan";
 
 function ValueInput({ rule, onChange }: { rule: Rule; onChange: (value: Rule["value"]) => void }) {
   const spec = FIELDS[rule.field];
@@ -96,7 +96,7 @@ export function RulesEditor({
       <ul className="grid gap-2">
         {rules.map((rule, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: rules are edited in place by position
-          <li key={index} className="grid gap-1.5 rounded-lg border border-line bg-panel-2 p-2">
+          <li key={index} className="grid gap-1.5 rounded-xl border border-line/80 bg-panel-2 p-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <select
                 className={INPUT}

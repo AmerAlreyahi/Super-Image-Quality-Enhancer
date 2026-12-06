@@ -19,7 +19,7 @@ export function SignIn() {
     <main className="dot-grid grid min-h-full place-items-center p-4">
       <form
         onSubmit={submit}
-        className="grid w-full max-w-[440px] gap-4 rounded-xl border border-line bg-panel p-5 shadow-float"
+        className="grid w-full max-w-[440px] gap-4 rounded-2xl border border-line/80 bg-panel/95 p-5 shadow-float backdrop-blur-xl"
         aria-labelledby="signin-title"
       >
         <div className="flex items-center gap-3">

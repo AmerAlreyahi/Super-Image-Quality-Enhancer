@@ -35,6 +35,7 @@
   --err-track: rgb(255 97 121 / 0.18);
   --overlay: rgb(3 6 14 / 0.62);
   --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.8);
+  --widget-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.65), 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
   --grid-dot: rgb(129 147 182 / 0.16);
   /* Histogram channels: data colours, not theme accents. */
   --hist-r: rgb(255 92 112 / 0.75);
@@ -84,6 +85,7 @@
     --err-track: rgb(200 37 63 / 0.14);
     --overlay: rgb(11 20 48 / 0.32);
     --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.45);
+    --widget-shadow: 0 10px 28px -16px rgb(16 36 86 / 0.16), 0 1px 0 0 rgb(255 255 255 / 0.8) inset;
     --grid-dot: rgb(86 100 138 / 0.18);
     --hist-r: rgb(214 40 66 / 0.6);
     --hist-g: rgb(11 143 92 / 0.6);
@@ -122,6 +124,7 @@
   --err-track: rgb(200 37 63 / 0.14);
   --overlay: rgb(11 20 48 / 0.32);
   --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.45);
+  --widget-shadow: 0 10px 28px -16px rgb(16 36 86 / 0.16), 0 1px 0 0 rgb(255 255 255 / 0.8) inset;
   --grid-dot: rgb(86 100 138 / 0.18);
   --hist-r: rgb(214 40 66 / 0.6);
   --hist-g: rgb(11 143 92 / 0.6);

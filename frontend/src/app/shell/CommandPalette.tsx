@@ -37,6 +37,7 @@ export function CommandPalette() {
   const setOpen = useUi((s) => s.setPaletteOpen);
   const setTheme = useUi((s) => s.setTheme);
   const setUpdatesOpen = useUi((s) => s.setUpdatesOpen);
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen);
   const navigate = useNavigate();
   const selfTest = useStartSelfTest();
   const { data: system } = useSystem();
@@ -63,8 +64,8 @@ export function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       label="Command palette"
-      overlayClassName="fixed inset-0 z-50 bg-[var(--overlay)]"
-      contentClassName="fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-xl border border-line-2 bg-panel shadow-float"
+      overlayClassName="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm"
+      contentClassName="fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl"
     >
       <Command.Input
         placeholder="Go to a page or run an action…"
@@ -91,7 +92,7 @@ export function CommandPalette() {
           <Item icon={<ListChecks />} onSelect={() => run(() => navigate({ to: "/jobs" }))}>
             Jobs
           </Item>
-          <Item icon={<Settings />} onSelect={() => run(() => navigate({ to: "/settings" }))}>
+          <Item icon={<Settings />} onSelect={() => run(() => setSettingsOpen(true))}>
             Settings
           </Item>
         </Command.Group>

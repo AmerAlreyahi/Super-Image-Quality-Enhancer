@@ -17,7 +17,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={clsx("min-w-0 rounded-xl border border-line bg-panel", className)}>
+    <section className={clsx("min-w-0 rounded-2xl border border-line/80 bg-panel shadow-widget", className)}>
       {(title || actions || eyebrow) && (
         <header className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-2">
           <div className="min-w-0">

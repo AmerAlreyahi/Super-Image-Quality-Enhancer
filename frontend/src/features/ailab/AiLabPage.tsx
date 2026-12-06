@@ -122,7 +122,7 @@ export function AiLabPage() {
       {rejected.length > 0 && (
         <div
           role="alert"
-          className="flex items-center gap-2 border-b border-warn/40 bg-warn-soft px-3 py-1.5 text-[12px] text-warn"
+          className="mx-2.5 mt-2.5 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-1.5 text-[12px] text-warn"
         >
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">
@@ -134,9 +134,9 @@ export function AiLabPage() {
         </div>
       )}
       {!rejected.length && <div />}
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_340px] max-lg:grid-cols-1">
-        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] max-lg:h-[62vh]">
-          <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-3 py-2">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_340px] gap-2.5 p-2.5 max-lg:grid-cols-1">
+        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget max-lg:h-[62vh]">
+          <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/80 bg-panel px-3 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
               {asset ? (
                 <>
@@ -221,7 +221,7 @@ export function AiLabPage() {
           )}
         </div>
         <aside
-          className="flex min-h-0 flex-col border-l border-line bg-panel max-lg:border-t max-lg:border-l-0"
+          className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget"
           aria-label="AI tools"
         >
           <div

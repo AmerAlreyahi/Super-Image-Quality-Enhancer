@@ -376,14 +376,14 @@ export function ForgePage() {
   const stats = analysis?.stats;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 gap-2.5 p-2.5">
       {roomy && (
-        <aside className="w-[248px] shrink-0 overflow-y-auto border-r border-line bg-panel p-3">
+        <aside className="w-[248px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
           {sidebar}
         </aside>
       )}
-      <section className="flex min-w-0 flex-1 flex-col" aria-label={project.name}>
-        <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+      <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={project.name}>
+        <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel px-3.5 py-2 shadow-widget">
           {!wide && (
             <Button
               variant="ghost"
@@ -466,19 +466,22 @@ export function ForgePage() {
           </Button>
         </header>
         {saveState === "failed" && saveError && (
-          <p role="alert" className="border-b border-err/40 bg-err-soft px-3 py-1.5 text-[12px] text-err">
+          <p
+            role="alert"
+            className="rounded-xl border border-err/40 bg-err-soft px-3 py-1.5 text-[12px] text-err"
+          >
             Your last change wasn't saved: {errorMessage(saveError).message}
           </p>
         )}
 
         {tab === "design" && (
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 gap-2.5">
             {docked && (
-              <aside className="w-[200px] shrink-0 overflow-y-auto border-r border-line bg-panel p-3">
+              <aside className="w-[200px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
                 <Palette catalog={catalog ?? []} onAdd={addBlock} />
               </aside>
             )}
-            <div className="relative min-w-0 flex-1 max-lg:min-h-[60vh]">
+            <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl border border-line/80 bg-panel/40 shadow-widget max-lg:min-h-[60vh]">
               <Canvas
                 key={project.id}
                 graph={graph}
@@ -502,13 +505,13 @@ export function ForgePage() {
                 </Button>
               )}
               {wide && !docked && adding && (
-                <div className="absolute top-12 left-3 max-h-[calc(100%-4rem)] w-[220px] overflow-y-auto rounded-xl border border-line bg-panel p-3 shadow-float">
+                <div className="absolute top-12 left-3 max-h-[calc(100%-4rem)] w-[220px] overflow-y-auto rounded-2xl border border-line/80 bg-panel/95 p-3 shadow-float backdrop-blur-md">
                   <Palette catalog={catalog ?? []} onAdd={addBlock} />
                 </div>
               )}
             </div>
             {wide && (
-              <aside className="w-[320px] shrink-0 overflow-y-auto border-l border-line bg-panel p-4">
+              <aside className="w-[320px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-4 shadow-widget">
                 {inspector}
               </aside>
             )}
@@ -516,14 +519,14 @@ export function ForgePage() {
         )}
 
         {tab === "code" && (
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget">
             <CodeView project={project} />
           </div>
         )}
 
         {tab === "data" && (
-          <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[300px_1fr]">
-            <aside className="border-line p-3 max-lg:border-b lg:overflow-y-auto lg:border-r">
+          <div className="grid min-h-0 flex-1 gap-2.5 overflow-y-auto lg:grid-cols-[300px_1fr]">
+            <aside className="rounded-2xl border border-line/80 bg-panel p-3 shadow-widget lg:overflow-y-auto">
               <DatasetList
                 datasets={allDatasets}
                 current={shownDataset?.id}
@@ -531,7 +534,7 @@ export function ForgePage() {
                 onNew={() => setNewDataset(true)}
               />
             </aside>
-            <div className="min-w-0 p-4 lg:overflow-y-auto">
+            <div className="min-w-0 rounded-2xl border border-line/80 bg-panel p-4 shadow-widget lg:overflow-y-auto">
               {shownDataset ? (
                 <DatasetDetail
                   key={shownDataset.id}
@@ -540,7 +543,8 @@ export function ForgePage() {
                 />
               ) : (
                 <p className="text-[12.5px] text-fg-2">
-                  Build a dataset from your Library to train on. Any photos work; sharp, large ones work best.
+                  Build a dataset from a folder or zip archive to train on. Any photos work; sharp, large ones
+                  work best.
                 </p>
               )}
             </div>
@@ -548,8 +552,8 @@ export function ForgePage() {
         )}
 
         {tab === "train" && (
-          <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[360px_1fr]">
-            <aside className="grid content-start gap-5 border-line p-4 max-lg:border-b lg:overflow-y-auto lg:border-r">
+          <div className="grid min-h-0 flex-1 gap-2.5 overflow-y-auto lg:grid-cols-[360px_1fr]">
+            <aside className="grid content-start gap-5 rounded-2xl border border-line/80 bg-panel p-4 shadow-widget lg:overflow-y-auto">
               <TrainForm
                 key={project.id}
                 project={{ ...project, analysis: analysis ?? project.analysis }}
@@ -566,7 +570,7 @@ export function ForgePage() {
                 />
               </section>
             </aside>
-            <div className="min-w-0 p-4 lg:overflow-y-auto">
+            <div className="min-w-0 rounded-2xl border border-line/80 bg-panel p-4 shadow-widget lg:overflow-y-auto">
               {shownRun ? (
                 <RunDetail detail={shownRun} />
               ) : shownRunId ? (

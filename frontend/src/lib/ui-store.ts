@@ -7,9 +7,11 @@ interface UiState {
   theme: Theme;
   paletteOpen: boolean;
   updatesOpen: boolean;
+  settingsOpen: boolean;
   setTheme: (theme: Theme) => void;
   setPaletteOpen: (open: boolean) => void;
   setUpdatesOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
 }
 
 export function applyTheme(theme: Theme): void {
@@ -25,12 +27,14 @@ export const useUi = create<UiState>()(
       theme: "system",
       paletteOpen: false,
       updatesOpen: false,
+      settingsOpen: false,
       setTheme: (theme) => {
         applyTheme(theme);
         set({ theme });
       },
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       setUpdatesOpen: (updatesOpen) => set({ updatesOpen }),
+      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     }),
     {
       name: "siqe-ui",

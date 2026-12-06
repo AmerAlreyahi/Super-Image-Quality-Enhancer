@@ -32,6 +32,7 @@
   --font-display: "Unbounded Variable", "Arial Black", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --shadow-float: var(--shadow);
+  --shadow-widget: var(--widget-shadow);
 }
 
 @layer base {

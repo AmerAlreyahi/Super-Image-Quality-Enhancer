@@ -14,16 +14,15 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
 ];
 
-export function SettingsPage() {
+export function SettingsContent() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
   const openUpdates = useUi((s) => s.setUpdatesOpen);
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen);
   const { data: updates } = useUpdates();
 
   return (
-    <div className="mx-auto grid max-w-[860px] gap-4 p-4 md:p-6">
-      <h2 className="font-display text-[22px] font-medium">Settings</h2>
-
+    <div className="grid gap-4">
       <Panel title="Appearance">
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">Theme</legend>
@@ -31,7 +30,7 @@ export function SettingsPage() {
             <label
               key={value}
               className={clsx(
-                "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[13px] transition",
+                "flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-[13px] transition",
                 "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan",
                 theme === value
                   ? "border-cyan bg-cyan-soft text-fg"
@@ -56,7 +55,14 @@ export function SettingsPage() {
       <Panel
         title="Updates"
         actions={
-          <Button size="sm" icon={<ArrowUpCircle />} onClick={() => openUpdates(true)}>
+          <Button
+            size="sm"
+            icon={<ArrowUpCircle />}
+            onClick={() => {
+              setSettingsOpen(false);
+              openUpdates(true);
+            }}
+          >
             Release notes
           </Button>
         }
@@ -129,6 +135,15 @@ export function SettingsPage() {
           </div>
         </div>
       </Panel>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  return (
+    <div className="mx-auto grid max-w-[860px] gap-4 p-4 md:p-6">
+      <h2 className="font-display text-[22px] font-medium">Settings</h2>
+      <SettingsContent />
     </div>
   );
 }

@@ -65,7 +65,7 @@ function WorkspaceCards({ legacy }: { legacy: boolean }) {
           <Link
             key={w.id}
             to={w.path}
-            className="group grid min-w-0 gap-2 rounded-xl border border-line bg-panel p-4 transition hover:border-line-2"
+            className="group grid min-w-0 gap-2 rounded-2xl border border-line/80 bg-panel p-4 shadow-widget transition hover:border-line-2"
           >
             <div className="flex items-center justify-between">
               <span

@@ -105,12 +105,12 @@ export function TopBar() {
   const title = useTitle();
   const openPalette = useUi((s) => s.setPaletteOpen);
   return (
-    <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-panel px-4">
+    <header className="flex h-[52px] shrink-0 items-center gap-3 rounded-2xl border border-line/80 bg-panel/95 px-4 shadow-widget backdrop-blur-md">
       <h1 className="min-w-0 truncate text-[14px] font-semibold">{title}</h1>
       <button
         type="button"
         onClick={() => openPalette(true)}
-        className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-muted transition hover:border-line-2 hover:text-fg-2 md:w-[320px]"
+        className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-xl border border-line bg-bg px-2.5 text-muted transition hover:border-line-2 hover:text-fg-2 md:w-[320px]"
         aria-label="Open command palette"
       >
         <Search className="size-3.5 shrink-0" aria-hidden="true" />

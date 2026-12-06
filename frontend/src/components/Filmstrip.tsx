@@ -26,12 +26,12 @@ export function Filmstrip({
   return (
     <nav
       aria-label="Images"
-      className="flex min-w-0 gap-2 overflow-x-auto border-t border-line bg-panel px-3 py-2.5"
+      className="mx-2.5 mb-2.5 flex min-w-0 gap-2 overflow-x-auto rounded-2xl border border-line/80 bg-panel/95 px-3 py-2.5 shadow-widget backdrop-blur-md"
     >
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className="grid h-[58px] w-[84px] shrink-0 place-items-center content-center gap-0.5 rounded-md border border-dashed border-line-2 text-[11px] text-fg-2 transition hover:border-cyan hover:text-cyan"
+        className="grid h-[58px] w-[84px] shrink-0 place-items-center content-center gap-0.5 rounded-xl border border-dashed border-line-2 text-[11px] text-fg-2 transition hover:border-cyan hover:text-cyan"
       >
         <ImagePlus className="size-4" aria-hidden="true" />
         Add images
@@ -51,7 +51,7 @@ export function Filmstrip({
       {uploads.map((u) => (
         <div
           key={u.key}
-          className="grid h-[58px] w-[140px] shrink-0 content-center gap-1 rounded-md border border-line bg-panel-2 px-2"
+          className="grid h-[58px] w-[140px] shrink-0 content-center gap-1 rounded-xl border border-line bg-panel-2 px-2"
           title={u.error ? `${u.error.message} ${u.error.fix ?? ""}` : u.name}
         >
           <div className="flex items-center gap-1">
@@ -94,7 +94,7 @@ export function Filmstrip({
                 aria-label={`${asset.original_name}${asset.parent_id ? ", AI result" : ""}${asset.status === "ready" ? "" : `, ${asset.status}`}`}
                 title={asset.original_name}
                 className={clsx(
-                  "relative block h-[58px] w-[84px] overflow-hidden rounded-md border bg-panel-2 transition",
+                  "relative block h-[58px] w-[84px] overflow-hidden rounded-xl border bg-panel-2 transition",
                   selected
                     ? "border-cyan ring-1 ring-cyan"
                     : "border-line opacity-80 hover:border-line-2 hover:opacity-100",
