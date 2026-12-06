@@ -18,7 +18,7 @@ from siqe.db.session import session_scope
 
 COOKIE = "siqe_session"
 # Reachable without a key: liveness checks, signing in, and the API description.
-OPEN_PATHS = ("/api/health", "/api/auth/", "/api/openapi.json", "/api/docs")
+OPEN_PATHS = ("/api/health", "/api/v1/health", "/api/auth/", "/api/openapi.json", "/api/docs")
 
 
 def credential(scope: Scope) -> str | None:

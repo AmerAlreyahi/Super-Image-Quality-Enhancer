@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from siqe.auth import keys, middleware
 from siqe.auth.keys import KeyCheck
 from siqe.cli.client import Client, ClientError, image_files
+from siqe.core.config import Settings, is_loopback, validate_bind_auth
+from siqe.core.errors import register_error_handlers
 
 # ----------------------------------------------------------------------------- keys
 
@@ -44,10 +46,33 @@ def test_credential_comes_from_bearer_header_x_api_key_or_cookie() -> None:
 
 def test_health_sign_in_and_the_web_app_stay_open() -> None:
     assert middleware.is_open("/api/health/live")
+    assert middleware.is_open("/api/v1/health")
     assert middleware.is_open("/api/auth/session")
     assert middleware.is_open("/")  # the web app itself; its API calls are what's checked
     assert not middleware.is_open("/api/assets")
+    assert not middleware.is_open("/api/v1/capabilities")
     assert not middleware.is_open("/api/keys")
+
+
+def test_parse_scopes_validates_and_normalizes() -> None:
+    assert keys.parse_scopes(None) == ["run", "embed", "admin"]
+    assert keys.parse_scopes("embed, run") == ["run", "embed"]
+    assert keys.parse_scopes(["RUN", "run"]) == ["run"]
+    with pytest.raises(ValueError, match="Unknown scope"):
+        keys.parse_scopes("run,bogus")
+    with pytest.raises(ValueError, match="At least one scope"):
+        keys.parse_scopes(" , ")
+
+
+def test_bind_auth_guard_refuses_public_unauthenticated_bind() -> None:
+    assert is_loopback("127.0.0.1")
+    assert is_loopback("::1")
+    assert is_loopback("localhost")
+    assert not is_loopback("0.0.0.0")
+    validate_bind_auth(Settings(_env_file=None, bind="127.0.0.1", api_auth="off"))
+    validate_bind_auth(Settings(_env_file=None, bind="0.0.0.0", api_auth="keys"))
+    with pytest.raises(RuntimeError, match="Refusing to start"):
+        validate_bind_auth(Settings(_env_file=None, bind="0.0.0.0", api_auth="off"))
 
 
 def _app(enabled: bool, monkeypatch: pytest.MonkeyPatch) -> TestClient:
@@ -66,9 +91,14 @@ def _app(enabled: bool, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(middleware, "check", fake_check)
     monkeypatch.setattr(middleware, "session_scope", FakeScope)
     app = FastAPI()
+    register_error_handlers(app)
 
     @app.get("/api/assets")
     async def assets() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.get("/api/v1/admin-only", dependencies=[keys.require_scope("admin")])
+    async def admin_only() -> dict[str, bool]:
         return {"ok": True}
 
     @app.get("/api/health/live")
@@ -93,6 +123,41 @@ def test_middleware_asks_for_a_key_only_when_enabled(monkeypatch: pytest.MonkeyP
     assert client.get("/api/assets").status_code == 200
     assert client.get("/api/health/live").status_code == 200
     assert _app(False, monkeypatch).get("/api/assets").status_code == 200
+
+
+def test_require_scope_denies_missing_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    good = "siqe_" + "a" * 43
+
+    async def fake_check(_session: Any, secret: str) -> KeyCheck | None:
+        return KeyCheck(uuid.uuid4(), "lucidra", frozenset({"run", "embed"})) if secret == good else None
+
+    class FakeScope:
+        async def __aenter__(self) -> None:
+            return None
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+    monkeypatch.setattr(middleware, "check", fake_check)
+    monkeypatch.setattr(middleware, "session_scope", FakeScope)
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/api/v1/admin-only", dependencies=[keys.require_scope("admin")])
+    async def admin_only() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.get("/api/v1/run-only", dependencies=[keys.require_scope("run")])
+    async def run_only() -> dict[str, bool]:
+        return {"ok": True}
+
+    app.add_middleware(middleware.ApiKeyAuth, enabled=True)
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {good}"}
+    assert client.get("/api/v1/run-only", headers=headers).status_code == 200
+    denied = client.get("/api/v1/admin-only", headers=headers)
+    assert denied.status_code == 403
+    assert denied.json()["code"] == "auth.scope"
 
 
 # --------------------------------------------------------------------------- client

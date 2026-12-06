@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import typer
 
-from siqe.core.config import get_settings
+from siqe.core.config import get_settings, validate_bind_auth
 from siqe.core.logging import configure_logging, get_logger
 
 if TYPE_CHECKING:
@@ -69,6 +69,12 @@ def api(
     """Run the HTTP API."""
     import uvicorn
 
+    settings = get_settings()
+    try:
+        validate_bind_auth(settings)
+    except RuntimeError as exc:
+        _fail(str(exc), "Set SIQE_API_AUTH=keys or keep SIQE_BIND=127.0.0.1.")
+
     uvicorn.run(
         "siqe.api.app:create_app",
         factory=True,
@@ -104,15 +110,26 @@ def openapi() -> None:
 
 
 @keys_app.command("create")
-def keys_create(name: Annotated[str, typer.Argument(help="What the key is for, e.g. 'laptop'.")]) -> None:
+def keys_create(
+    name: Annotated[str, typer.Argument(help="What the key is for, e.g. 'laptop'.")],
+    scope: Annotated[
+        str,
+        typer.Option("--scope", help="Comma-separated scopes: run, embed, admin."),
+    ] = "run,embed,admin",
+) -> None:
     """Create a key and print it. It is shown only once."""
-    from siqe.auth.keys import create_key
+    from siqe.auth.keys import create_key, parse_scopes
     from siqe.db.session import dispose_engine, session_scope
+
+    try:
+        parsed_scopes = parse_scopes(scope)
+    except ValueError as exc:
+        _fail(str(exc), "Valid scopes are: run, embed, admin.")
 
     async def _create() -> str:
         try:
             async with session_scope() as session:
-                _, secret = await create_key(session, name)
+                _, secret = await create_key(session, name, scopes=parsed_scopes)
                 await session.commit()
                 return secret
         finally:
@@ -120,6 +137,7 @@ def keys_create(name: Annotated[str, typer.Argument(help="What the key is for, e
 
     secret = asyncio.run(_create())
     typer.echo(secret)
+    typer.echo(f"Scopes: {', '.join(parsed_scopes)}", err=True)
     typer.echo("Keep this key somewhere safe: it won't be shown again.", err=True)
 
 

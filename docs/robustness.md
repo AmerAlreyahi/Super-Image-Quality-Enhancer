@@ -20,6 +20,10 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | Abandoned temporary files | Removed after 6 hours when the CPU worker starts | Crashed uploads and exports leaking disk **(P1)** |
 | Container memory caps | api 1.5 GB, worker 4 GB, worker-gpu 12 GB, db 1 GB | One process taking the whole machine down **(P0)**; the API's cap rose in P3 to hold the search model's text half (about 250 MB) |
 | `SIQE_WORKER_HEARTBEAT_SECONDS` | 60 (online cutoff 3× = 180 s) | Idle database writes, NOTIFY traffic, and GPU probes **(S0)** |
+| `SIQE_MAX_ACTIVE_JOBS_PER_KEY` | 8 | One API key flooding the `/api/v1` job queue **(S1)** |
+| `SIQE_INPUT_RETENTION_HOURS` | 24 | Uploaded `/api/v1` inputs filling disk **(S1)** |
+| `SIQE_OUTPUT_RETENTION_DAYS` | 7 | `/api/v1` job outputs filling disk **(S1)** |
+| `SIQE_BIND` + `SIQE_API_AUTH` | Refuses `SIQE_API_AUTH=off` on non-loopback bind | Exposing an unauthenticated server to the LAN/internet **(S1)** |
 | `SIQE_IMPORT_SCAN_SECONDS` | 0 (off by default; minimum 10 when enabled) | Checking the import folder too often **(P3)**; turned off by default in **(S0)** |
 | `SIQE_IMPORT_SETTLE_SECONDS` | 15 | Importing a file that is still being copied: it must be unchanged this long **(P3)** |
 | Import folder | Mounted read-only; files are copied in, never moved or deleted; one scan at a time (database advisory lock); at most 100 imports per scan page | Damaging the user's originals, or two scans importing the same file **(P3)** |
@@ -151,8 +155,17 @@ Every API error is `application/problem+json` with `code`, `title`, `detail` and
 | `job.timed_out` | n/a (job error) | A worker stopped responding (restart, out of memory) and the job ran out of retries | P6 |
 | `auth.required` | 401 | `SIQE_API_AUTH=keys` and the request has no key | P4 |
 | `auth.invalid_key` | 401 | The key is wrong or was revoked | P4 |
+| `auth.scope` | 403 | The key lacks the scope required by this `/api/v1` endpoint | S1 |
 | `auth.key_not_found` | 404 | Revoking a key that doesn't exist | P4 |
 | `auth.last_key` | 409 | Revoking the only key while signed in with it | P4 |
+| `input.not_found` | 404 | No `/api/v1` input with that content hash | S1 |
+| `input.expired` | 410 | The `/api/v1` input passed its retention deadline | S1 |
+| `input.hash_mismatch` | 422 | Uploaded bytes do not match the SHA-256 in the URL | S1 |
+| `input.path_outside_root` | 403 | Shared path escapes the configured `SIQE_PATH_ROOTS` directory | S1 |
+| `idempotency.mismatch` | 409 | `Idempotency-Key` reused with a different request body | S1 |
+| `limits.too_many_jobs` | 429 | Exceeded `SIQE_MAX_ACTIVE_JOBS_PER_KEY` active jobs | S1 |
+| `server.busy` | 503 | Server temporarily overloaded; honour `Retry-After` | S1 |
+| `api.version_unsupported` | 400 | Unsupported API version requested | S1 |
 | `album.not_smart` | 422 | Setting rules on a hand-picked album | P3 |
 | `album.not_manual` | 422 | Adding images by hand to a smart album | P3 |
 | `import.unreadable` | n/a (shown in the import folder card) | A file in the import folder couldn't be read | P3 |

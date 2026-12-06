@@ -69,9 +69,21 @@ class Settings(BaseSettings):
     flow_concurrency: int = Field(default=4, description="Images a flow run works on at the same time.")
 
     # Access
+    bind: str = Field(default="127.0.0.1", description="Host interface SIQE binds to.")
     api_auth: Literal["off", "keys"] = Field(
         default="off",
         description="'keys': every client, the web app included, needs an API key. 'off': trust the network.",
+    )
+
+    # API v1 (Lucidra integration)
+    path_roots: str = Field(
+        default="",
+        description="Read-only shared path roots for /api/v1, e.g. 'photos=/mnt/photos:ro'.",
+    )
+    input_retention_hours: int = Field(default=24, description="Hours before uploaded /api/v1 inputs expire.")
+    output_retention_days: int = Field(default=7, description="Days before /api/v1 job outputs expire.")
+    max_active_jobs_per_key: int = Field(
+        default=8, description="Concurrent active /api/v1 jobs allowed per API key."
     )
 
     # Updates (GitHub releases)
@@ -89,3 +101,17 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def is_loopback(host: str) -> bool:
+    """Return True if ``host`` names a loopback interface."""
+    return host.strip().lower() in {"127.0.0.1", "::1", "localhost"}
+
+
+def validate_bind_auth(settings: Settings) -> None:
+    """Refuse to listen on a non-loopback interface without API key authentication."""
+    if settings.api_auth == "off" and not is_loopback(settings.bind):
+        raise RuntimeError(
+            f"Refusing to start with SIQE_API_AUTH=off on non-loopback bind {settings.bind!r}. "
+            "Set SIQE_API_AUTH=keys or bind to 127.0.0.1."
+        )

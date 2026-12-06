@@ -9,12 +9,15 @@ import hashlib
 import secrets
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 
+from fastapi import Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from siqe.core.errors import AppError
 from siqe.db.base import utcnow
 from siqe.db.models import ApiKey
 
@@ -23,12 +26,34 @@ SHOWN_PREFIX = 12
 CACHE_SECONDS = 30.0
 # How stale "last used" may get before it is written again.
 TOUCH_EVERY = timedelta(minutes=5)
+ALL_SCOPES: tuple[str, ...] = ("run", "embed", "admin")
+VALID_SCOPES: frozenset[str] = frozenset(ALL_SCOPES)
+
+
+def parse_scopes(raw: str | list[str] | None) -> list[str]:
+    """Validate and normalize requested API key scopes."""
+    if raw is None:
+        return list(ALL_SCOPES)
+    items = (
+        [part.strip().lower() for part in raw.split(",")]
+        if isinstance(raw, str)
+        else [part.strip().lower() for part in raw]
+    )
+    cleaned = [item for item in items if item]
+    if not cleaned:
+        raise ValueError("At least one scope is required (run, embed, admin).")
+    unknown = [item for item in cleaned if item not in VALID_SCOPES]
+    if unknown:
+        raise ValueError(f"Unknown scope(s): {', '.join(unknown)}. Valid scopes: {', '.join(ALL_SCOPES)}.")
+    # Preserve canonical order without duplicates.
+    return [scope for scope in ALL_SCOPES if scope in cleaned]
 
 
 @dataclass(frozen=True)
 class KeyCheck:
     key_id: uuid.UUID
     name: str
+    scopes: frozenset[str] = field(default_factory=lambda: frozenset(ALL_SCOPES))
 
 
 _cache: dict[str, tuple[float, KeyCheck | None]] = {}
@@ -46,9 +71,16 @@ def looks_like_key(value: str) -> bool:
     return value.startswith(KEY_PREFIX) and 20 <= len(value) <= 100
 
 
-async def create_key(session: AsyncSession, name: str) -> tuple[ApiKey, str]:
+async def create_key(
+    session: AsyncSession, name: str, scopes: str | list[str] | None = None
+) -> tuple[ApiKey, str]:
     secret = new_secret()
-    key = ApiKey(name=name.strip()[:80] or "Key", prefix=secret[:SHOWN_PREFIX], hash=digest(secret))
+    key = ApiKey(
+        name=name.strip()[:80] or "Key",
+        prefix=secret[:SHOWN_PREFIX],
+        hash=digest(secret),
+        scopes=parse_scopes(scopes),
+    )
     session.add(key)
     await session.flush()
     return key, secret
@@ -74,7 +106,7 @@ async def check(session: AsyncSession, secret: str) -> KeyCheck | None:
     key = (
         await session.execute(select(ApiKey).where(ApiKey.hash == h, ApiKey.revoked_at.is_(None)))
     ).scalar_one_or_none()
-    result = KeyCheck(key.id, key.name) if key is not None else None
+    result = KeyCheck(key.id, key.name, frozenset(key.scopes or ALL_SCOPES)) if key is not None else None
     if key is not None and (key.last_used_at is None or utcnow() - key.last_used_at > TOUCH_EVERY):
         key.last_used_at = utcnow()
         await session.commit()
@@ -82,3 +114,21 @@ async def check(session: AsyncSession, secret: str) -> KeyCheck | None:
         _cache.clear()
     _cache[h] = (now + CACHE_SECONDS, result)
     return result
+
+
+def require_scope(scope: str) -> Any:
+    """FastAPI dependency checking that the authenticated API key carries ``scope``."""
+
+    async def _check(request: Request) -> KeyCheck | None:
+        api_key: KeyCheck | None = request.scope.get("state", {}).get("api_key")
+        if api_key is not None and scope not in api_key.scopes:
+            raise AppError(
+                "auth.scope",
+                f"This API key lacks the '{scope}' scope.",
+                status=403,
+                title="Insufficient scope",
+                fix=f"Create a key with --scope {scope} (or run,embed).",
+            )
+        return api_key
+
+    return Depends(_check)
