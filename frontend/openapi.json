@@ -11,7 +11,7 @@
         "tags": [
           "health"
         ],
-        "summary": "The API process is running",
+        "summary": "The server process is running",
         "operationId": "live_api_health_live_get",
         "responses": {
           "200": {
@@ -32,7 +32,7 @@
         "tags": [
           "health"
         ],
-        "summary": "Database and job engine are reachable",
+        "summary": "Database and job scheduler are ready",
         "operationId": "ready_api_health_ready_get",
         "responses": {
           "200": {
@@ -2936,6 +2936,26 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Server-Sent Events stream for UI live updates",
+        "description": "Live events over SSE (`events.hello`, `job.updated`, `flow.run`, `forge.*`, `model.updated`).",
+        "operationId": "events_stream_api_events_stream_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

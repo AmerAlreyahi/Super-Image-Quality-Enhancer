@@ -12,9 +12,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from siqe import __version__
 
-CPU_TASK_QUEUE = "siqe-cpu"
-GPU_TASK_QUEUE = "siqe-gpu"
-
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SIQE_", env_file=".env", extra="ignore")
@@ -27,15 +24,19 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = True
 
-    # Storage and services
+    # Storage and database (defaults to SQLite WAL on the data volume)
     data_dir: Path = Path("/data")
-    database_url: str = "postgresql+asyncpg://siqe:siqe@db:5432/siqe"
-    temporal_address: str = "temporal:7233"
-    temporal_namespace: str = "siqe"
-    temporal_retention_days: int = 7
+    database_url: str = Field(
+        default="",
+        description="Optional SQLAlchemy URL; defaults to sqlite+aiosqlite:///<data_dir>/siqe.db.",
+    )
+    static_dir: Path | None = Field(
+        default=None,
+        description="Directory with the built frontend SPA (index.html and assets/).",
+    )
 
-    # Workers
-    cpu_concurrency: int = Field(default=0, description="Concurrent CPU activities; 0 means one per core.")
+    # Workers & scheduler
+    cpu_concurrency: int = Field(default=0, description="Concurrent CPU jobs; 0 means one per core.")
     worker_heartbeat_seconds: float = 60.0
     gpu_idle_exit_minutes: float = Field(
         default=10.0,
@@ -53,17 +54,11 @@ class Settings(BaseSettings):
     )
     min_free_disk_ratio: float = 0.05
 
-    # Library import folder (mounted read-only from the host; see SIQE_IMPORT_PATH in .env)
+    # Import folder (optional)
     import_dir: Path = Field(default=Path("/import"), description="Import folder inside the containers.")
-    import_host_path: str = Field(
-        default="./import", description="The same folder on your computer, shown in the Library."
-    )
-    import_scan_seconds: int = Field(
-        default=0, description="How often the import folder is checked for new images; 0 turns it off."
-    )
-    import_settle_seconds: int = Field(
-        default=15, description="A file must be unchanged this long before it is imported."
-    )
+    import_host_path: str = Field(default="./import", description="The same folder on your computer.")
+    import_scan_seconds: int = Field(default=0, description="Unused in S3 single-process mode.")
+    import_settle_seconds: int = 15
 
     # Flows
     output_dir: Path = Field(
@@ -72,10 +67,10 @@ class Settings(BaseSettings):
     output_host_path: str = Field(default="./output", description="The same folder on your computer.")
     flow_concurrency: int = Field(default=4, description="Images a flow run works on at the same time.")
 
-    # Workspaces (S2 transition flag)
+    # Workspaces (legacy Studio/Library removed in S2; kept for /api/system compatibility)
     legacy_workspaces: Literal["on", "off"] = Field(
-        default="on",
-        description="'on': show Studio and Library; 'off': AI server workspaces only (AI Lab, Flows, Forge).",
+        default="off",
+        description="Legacy flag kept for /api/system compatibility; Studio and Library were removed in S2.",
     )
 
     # Access
@@ -103,9 +98,17 @@ class Settings(BaseSettings):
     github_token: SecretStr | None = None
 
     @property
+    def resolved_database_url(self) -> str:
+        """Database URL, defaulting to SQLite WAL inside ``data_dir``."""
+        if self.database_url:
+            return self.database_url
+        return f"sqlite+aiosqlite:///{self.data_dir / 'siqe.db'}"
+
+    @property
     def sync_database_dsn(self) -> str:
-        """Plain ``postgresql://`` DSN for asyncpg's LISTEN connection."""
-        return self.database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+        """Plain ``postgresql://`` DSN if configured against PostgreSQL."""
+        url = self.resolved_database_url
+        return url.replace("postgresql+asyncpg://", "postgresql://", 1)
 
 
 @lru_cache

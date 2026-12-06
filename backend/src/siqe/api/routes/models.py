@@ -1,11 +1,9 @@
 import asyncio
 import re
-from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from siqe.activities.models import OnnxImport
 from siqe.ai.registry import (
     MAX_ONNX_MB,
     USER_PREFIX,
@@ -22,15 +20,13 @@ from siqe.ai.registry import (
     status_of,
     user_staging,
 )
-from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep, SettingsDep
 from siqe.api.schemas import JobOut, ModelImportOut, ModelInstallOut, ModelOut
 from siqe.core.errors import AppError
 from siqe.db.base import utcnow
 from siqe.db.models import AiModel, Job, ModelStatus
 from siqe.jobs.records import job_to_dict
-from siqe.jobs.start import create_job, start_workflow
 from siqe.storage.store import get_store
-from siqe.workflows.models import ModelImportWorkflow, ModelInstallWorkflow
 
 router = APIRouter(tags=["models"])
 
@@ -51,7 +47,7 @@ async def list_models(session: SessionDep) -> list[ModelOut]:
     ),
 )
 async def install_model(
-    model_id: str, session: SessionDep, settings: SettingsDep, temporal: TemporalDep
+    model_id: str, session: SessionDep, settings: SettingsDep, scheduler: SchedulerDep
 ) -> ModelInstallOut:
     spec = get_spec(model_id)
     row = await get_row(session, model_id, for_update=True)
@@ -92,19 +88,15 @@ async def install_model(
     row.bytes_total = spec.size_bytes
     row.bytes_done = 0
     row.error = None
-    job = await create_job(
-        session, kind="model.install", title=f"Download {spec.name}", params={"model_id": spec.id}
+    job = await scheduler.enqueue(
+        session,
+        kind="model.install",
+        title=f"Download {spec.name}",
+        params={"model_id": spec.id},
+        queue="cpu",
     )
     row.job_id = job.id
     await publish_model(session, spec, row)
-    await start_workflow(
-        session,
-        temporal,
-        job,
-        ModelInstallWorkflow.run,
-        [str(job.id), spec.id],
-        run_timeout=timedelta(hours=6),
-    )
     return ModelInstallOut(
         model=ModelOut.model_validate(model_to_dict(spec, row)), job=JobOut.model_validate(job_to_dict(job))
     )
@@ -171,7 +163,7 @@ async def import_onnx_model(
     request: Request,
     session: SessionDep,
     settings: SettingsDep,
-    temporal: TemporalDep,
+    scheduler: SchedulerDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
     name: Annotated[str | None, Query(max_length=60)] = None,
     task: Annotated[Literal["denoise", "deblur"] | None, Query()] = None,
@@ -193,20 +185,19 @@ async def import_onnx_model(
     )
     label = (name or "").strip() or filename[: -len(".onnx")].replace("_", " ").strip() or "My model"
     model_id = await asyncio.to_thread(_reserve_id, label)
-    job = await create_job(
+    job = await scheduler.enqueue(
         session,
         kind="model.import",
         title=f"Add {label}",
-        params={"model_id": model_id, "filename": filename, "size_bytes": staged.size_bytes},
+        queue="cpu",
+        params={
+            "model_id": model_id,
+            "filename": filename,
+            "staged": str(staged.path),
+            "name": label,
+            "task": task,
+            "sha256": staged.sha256,
+            "size_bytes": staged.size_bytes,
+        },
     )
-    req = OnnxImport(
-        job_id=str(job.id),
-        staged=str(staged.path),
-        model_id=model_id,
-        name=label,
-        task=task,
-        sha256=staged.sha256,
-        size=staged.size_bytes,
-    )
-    await start_workflow(session, temporal, job, ModelImportWorkflow.run, [req])
     return ModelImportOut(model_id=model_id, job=JobOut.model_validate(job_to_dict(job)))

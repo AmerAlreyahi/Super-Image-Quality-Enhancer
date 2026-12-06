@@ -5,7 +5,7 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
@@ -39,34 +39,32 @@ def version() -> None:
 
 @app.command()
 def init() -> None:
-    """Apply database migrations and register the Temporal namespace. Safe to run repeatedly."""
+    """Create data directories and initialise the database schema. Safe to run repeatedly."""
     from siqe.db.migrate import upgrade_to_head
-    from siqe.orchestration.client import connect, ensure_namespace
+    from siqe.db.session import dispose_engine, get_engine, init_sqlite_schema, is_sqlite_url
 
     settings = get_settings()
     configure_logging(settings)
     for sub in ("media", "models", "checkpoints", "tmp"):
         (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
 
-    log.info("init.migrating")
-    upgrade_to_head()
+    url = settings.resolved_database_url
+    log.info("init.migrating", sqlite=is_sqlite_url(url))
+    if is_sqlite_url(url):
 
-    async def _namespace() -> None:
-        client = await connect(settings, attempts=60, namespace="default")
-        await ensure_namespace(client, settings.temporal_namespace, settings.temporal_retention_days)
+        async def _init_sqlite() -> None:
+            try:
+                await init_sqlite_schema(get_engine())
+            finally:
+                await dispose_engine()
 
-    log.info("init.temporal_namespace", namespace=settings.temporal_namespace)
-    asyncio.run(_namespace())
+        asyncio.run(_init_sqlite())
+    else:
+        upgrade_to_head(url)
     log.info("init.done")
 
 
-@app.command()
-def api(
-    host: Annotated[str, typer.Option(help="Interface to bind.")] = "0.0.0.0",  # noqa: S104
-    port: Annotated[int, typer.Option(help="Port to listen on.")] = 8000,
-    reload: Annotated[bool, typer.Option(help="Reload on code changes (development).")] = False,
-) -> None:
-    """Run the HTTP API."""
+def _run_server(host: str, port: int, reload: bool) -> None:
     import uvicorn
 
     settings = get_settings()
@@ -88,14 +86,46 @@ def api(
 
 
 @app.command()
-def worker(kind: Annotated[str, typer.Argument(help="cpu or gpu")]) -> None:
-    """Run a Temporal worker for the CPU or GPU task queue."""
-    from siqe.workers.runner import run_worker
+def serve(
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "0.0.0.0",  # noqa: S104
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = 8080,
+    reload: Annotated[bool, typer.Option(help="Reload on code changes (development).")] = False,
+) -> None:
+    """Run the all-in-one SIQE AI server (API + scheduler + SSE + web UI)."""
+    _run_server(host, port, reload)
 
-    if kind not in ("cpu", "gpu"):
-        raise typer.BadParameter("kind must be 'cpu' or 'gpu'")
-    selected: Literal["cpu", "gpu"] = "cpu" if kind == "cpu" else "gpu"
-    asyncio.run(run_worker(selected))
+
+@app.command()
+def api(
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "0.0.0.0",  # noqa: S104
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = 8000,
+    reload: Annotated[bool, typer.Option(help="Reload on code changes (development).")] = False,
+) -> None:
+    """Alias for ``siqe serve`` (runs the API and job scheduler in one process)."""
+    _run_server(host, port, reload)
+
+
+@app.command("migrate-db")
+def migrate_db(
+    source: Annotated[
+        str,
+        typer.Option("--from", help="Legacy PostgreSQL URL, e.g. postgresql://siqe:pw@host:5432/siqe."),
+    ],
+    target: Annotated[
+        str | None,
+        typer.Option("--to", help="Destination SQLAlchemy URL (defaults to current SIQE database)."),
+    ] = None,
+) -> None:
+    """Copy Flows, Forge projects/runs, AI models, settings and API keys from PostgreSQL into SQLite."""
+    from siqe.db.pg_to_sqlite import migrate_database
+
+    settings = get_settings()
+    configure_logging(settings)
+    dest = target or settings.resolved_database_url
+    counts = asyncio.run(migrate_database(source, dest))
+    for table, count in counts.items():
+        typer.echo(f"{table:<18} {count}")
+    typer.echo("Migration complete.")
 
 
 def openapi_v1_schema(schema: dict[str, Any]) -> dict[str, Any]:

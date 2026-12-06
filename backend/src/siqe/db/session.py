@@ -87,7 +87,7 @@ async def init_sqlite_schema(engine: AsyncEngine) -> None:
 def get_engine() -> AsyncEngine:
     global _engine, _sessionmaker
     if _engine is None:
-        _engine = create_engine_for_url(get_settings().database_url)
+        _engine = create_engine_for_url(get_settings().resolved_database_url)
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
 

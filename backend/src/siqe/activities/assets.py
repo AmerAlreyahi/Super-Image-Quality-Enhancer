@@ -7,8 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pyvips
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 from siqe.activities.threaded import ThreadProgress, run_threaded
 from siqe.assets.records import get_asset, megapixel_limit, publish_asset
@@ -28,8 +26,8 @@ PREVIEW_SIDE = 2048
 THUMB_SIDE = 320
 
 
-def _non_retryable(exc: AppError) -> ApplicationError:
-    return ApplicationError(exc.detail, {"code": exc.code, "fix": exc.fix}, type=exc.code, non_retryable=True)
+def _non_retryable(exc: AppError) -> AppError:
+    return AppError(exc.code, exc.detail, status=exc.status, fix=exc.fix, retryable=False)
 
 
 def _attach_progress(
@@ -77,7 +75,6 @@ def _prepare(src: Path, out_dir: Path, state: ThreadProgress, limit: int | None 
         raise
 
 
-@activity.defn
 async def prepare_asset(job_id: str, asset_id: str, start: float = 0.0, span: float = 1.0) -> dict[str, int]:
     store = get_store()
     reporter = ProgressReporter(job_id, start=start, span=span)
@@ -126,6 +123,5 @@ class AssetFailure:
     message: str
 
 
-@activity.defn
 async def mark_asset_failed(failure: AssetFailure) -> None:
     await _mark_asset_failed(failure.asset_id, {"code": failure.code, "message": failure.message})

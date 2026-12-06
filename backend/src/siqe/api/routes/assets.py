@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep, SettingsDep
 from siqe.api.schemas import AssetOut, CatalogOut, JobOut, UploadOut
 from siqe.assets.ingest import add_file
 from siqe.assets.records import ASSET_DELETED_EVENT, asset_to_dict, get_asset, publish_deleted
@@ -16,9 +16,7 @@ from siqe.db.models import Asset, AssetStatus
 from siqe.imaging import edits as edit_model
 from siqe.imaging.formats import INPUT_EXTENSIONS, OUTPUT_FORMATS
 from siqe.jobs.records import job_to_dict
-from siqe.jobs.start import start_workflow
 from siqe.storage.store import get_store
-from siqe.workflows.assets import IngestAssetWorkflow
 
 router = APIRouter(tags=["assets"])
 log = get_logger(__name__)
@@ -80,7 +78,7 @@ async def upload_asset(
     response: Response,
     session: SessionDep,
     settings: SettingsDep,
-    temporal: TemporalDep,
+    scheduler: SchedulerDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> UploadOut:
     store = get_store()
@@ -90,9 +88,7 @@ async def upload_asset(
     if added.duplicate:
         response.status_code = status.HTTP_200_OK
     if added.job is not None:
-        await start_workflow(
-            session, temporal, added.job, IngestAssetWorkflow.run, [str(added.job.id), str(added.asset.id)]
-        )
+        scheduler.schedule_wake(session)
     return UploadOut(
         asset=_asset_out(added.asset),
         duplicate=added.duplicate,

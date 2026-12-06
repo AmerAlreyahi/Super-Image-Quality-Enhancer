@@ -3,21 +3,18 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from siqe.activities.ai import AiRunRequest
 from siqe.ai.governor import Calibration
 from siqe.ai.manifest import CPU_ARCHS, FACE_MODEL_ID, TASK_LABELS
 from siqe.ai.plan import current_device, plan_run
 from siqe.ai.registry import get_spec, require_installed
-from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep, SettingsDep
 from siqe.api.schemas import AiPlanOut, AiRunIn, AiRunStartOut, JobOut
 from siqe.assets.records import get_asset
 from siqe.core.config import Settings
 from siqe.core.errors import AppError
 from siqe.db.models import AssetStatus
 from siqe.jobs.records import job_to_dict
-from siqe.jobs.start import create_job, start_workflow
 from siqe.storage.store import get_store
-from siqe.workflows.ai import AiRunWorkflow
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -90,7 +87,7 @@ async def plan(body: AiRunIn, session: SessionDep, settings: SettingsDep) -> AiP
     summary="Run a model on an image; the result becomes a new image",
 )
 async def start_run(
-    body: AiRunIn, session: SessionDep, settings: SettingsDep, temporal: TemporalDep
+    body: AiRunIn, session: SessionDep, settings: SettingsDep, scheduler: SchedulerDep
 ) -> AiRunStartOut:
     result, spec, asset = await _plan(body, session, settings)
     # Planning an erase needs no mask (the result is the same size); running one does.
@@ -108,24 +105,19 @@ async def start_run(
         title += f" ×{spec.scale} with {spec.name}"
         if result["restore_faces"]:
             title += " and face restoration"
-    job = await create_job(
+    on_cpu = spec.arch in CPU_ARCHS
+    job = await scheduler.enqueue(
         session,
         kind="ai.run",
         title=title,
+        queue="cpu" if on_cpu else "gpu",
         params={
             "asset_id": str(asset.id),
             "model_id": spec.id,
             "device": body.device,
-            "restore_faces": bool(result["restore_faces"]),
+            "restore_faces": bool(result["restore_faces"]) and spec.task == "upscale",
+            "mask": body.mask.model_dump() if body.mask is not None and spec.task == "erase" else None,
+            "on_cpu": on_cpu,
         },
     )
-    request = AiRunRequest(
-        asset_id=str(asset.id),
-        model_id=spec.id,
-        device=body.device,
-        restore_faces=bool(result["restore_faces"]) and spec.task == "upscale",
-        mask=body.mask.model_dump() if body.mask is not None and spec.task == "erase" else None,
-        on_cpu=spec.arch in CPU_ARCHS,
-    )
-    await start_workflow(session, temporal, job, AiRunWorkflow.run, [str(job.id), request])
     return AiRunStartOut(job=JobOut.model_validate(job_to_dict(job)), plan=AiPlanOut.model_validate(result))

@@ -3,7 +3,6 @@
 import asyncio
 import shutil
 import uuid
-from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, UploadFile, status
@@ -11,7 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep, SettingsDep
 from siqe.api.schemas import (
     ForgeBlockTypeOut,
     ForgeCheckIn,
@@ -57,19 +56,10 @@ from siqe.forge.records import (
 from siqe.forge.templates import EMPTY, TEMPLATES, TEMPLATES_BY_ID
 from siqe.forge.training import TrainSettings, best_weights, onnx_path, run_dir, sample_path
 from siqe.jobs.records import job_to_dict
-from siqe.jobs.start import create_job, start_workflow
-from siqe.orchestration.client import TemporalGateway
+from siqe.jobs.scheduler import JobScheduler
 from siqe.storage.v1 import resolve_allowed_dir
-from siqe.workflows.forge import (
-    ForgeDatasetWorkflow,
-    ForgeExportWorkflow,
-    ForgePublishWorkflow,
-    ForgeTrainWorkflow,
-)
 
 router = APIRouter(prefix="/forge", tags=["forge"])
-
-TRAIN_TIMEOUT = timedelta(days=30)
 
 
 # ------------------------------------------------------------------------------ design
@@ -224,25 +214,18 @@ async def list_datasets(session: SessionDep) -> list[ForgeDatasetOut]:
     return [ForgeDatasetOut.model_validate(dataset_to_dict(d)) for d in rows]
 
 
-async def _start_build(session: AsyncSession, temporal: TemporalGateway, dataset: ForgeDataset) -> None:
-    job = await create_job(
+async def _start_build(session: AsyncSession, scheduler: JobScheduler, dataset: ForgeDataset) -> None:
+    job = await scheduler.enqueue(
         session,
         kind="forge.dataset",
         title=f"Build dataset {dataset.name}",
         params={"dataset_id": str(dataset.id)},
+        queue="cpu",
     )
     dataset.job_id = job.id
     dataset.state = JobState.queued
     dataset.error = None
     await publish_dataset(session, dataset)
-    await start_workflow(
-        session,
-        temporal,
-        job,
-        ForgeDatasetWorkflow.run,
-        [str(job.id), str(dataset.id)],
-        run_timeout=timedelta(hours=6),
-    )
 
 
 @router.post(
@@ -295,7 +278,7 @@ async def upload_dataset_zip(file: UploadFile) -> ForgeZipUploadOut:
     summary="Build a dataset from images",
 )
 async def create_dataset(
-    body: ForgeDatasetIn, session: SessionDep, temporal: TemporalDep, settings: SettingsDep
+    body: ForgeDatasetIn, session: SessionDep, scheduler: SchedulerDep, settings: SettingsDep
 ) -> ForgeDatasetOut:
     if body.source.kind == "folder":
         resolve_allowed_dir(body.source.folder or "", settings)
@@ -312,7 +295,7 @@ async def create_dataset(
     )
     session.add(dataset)
     await session.flush()
-    await _start_build(session, temporal, dataset)
+    await _start_build(session, scheduler, dataset)
     return ForgeDatasetOut.model_validate(dataset_to_dict(dataset))
 
 
@@ -333,13 +316,13 @@ async def set_degradation(
 
 @router.post("/datasets/{dataset_id}/rebuild", response_model=ForgeDatasetOut, summary="Cut the crops again")
 async def rebuild_dataset(
-    dataset_id: uuid.UUID, session: SessionDep, temporal: TemporalDep
+    dataset_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep
 ) -> ForgeDatasetOut:
     dataset = await get_dataset(session, dataset_id)
     if dataset.state in (JobState.queued, JobState.running):
         raise AppError("forge.dataset_busy", "This dataset is being built right now.", status=409)
     await _in_use(session, dataset.id)
-    await _start_build(session, temporal, dataset)
+    await _start_build(session, scheduler, dataset)
     return ForgeDatasetOut.model_validate(dataset_to_dict(dataset))
 
 
@@ -417,7 +400,7 @@ def _run_out(run: ForgeRun) -> ForgeRunOut:
     summary="Train a model design on a dataset",
 )
 async def start_run(
-    project_id: uuid.UUID, body: ForgeRunIn, session: SessionDep, temporal: TemporalDep
+    project_id: uuid.UUID, body: ForgeRunIn, session: SessionDep, scheduler: SchedulerDep
 ) -> ForgeRunOut:
     project = await get_project(session, project_id)
     analysis = analyze(ForgeGraph.model_validate(project.graph or EMPTY))
@@ -474,17 +457,16 @@ async def start_run(
     )
     session.add(run)
     await session.flush()
-    job = await create_job(
+    job = await scheduler.enqueue(
         session,
         kind="forge.train",
         title=f"Train {project.name} for {settings.steps:,} steps",
         params={"run_id": str(run.id), "project_id": str(project.id)},
+        priority="train",
+        queue="gpu",
     )
     run.job_id = job.id
     await publish_run(session, run)
-    await start_workflow(
-        session, temporal, job, ForgeTrainWorkflow.run, [str(run.id)], run_timeout=TRAIN_TIMEOUT
-    )
     return _run_out(run)
 
 
@@ -518,33 +500,31 @@ async def one_run(run_id: uuid.UUID, session: SessionDep) -> ForgeRunDetailOut:
 
 
 async def _signal(
-    session: AsyncSession, temporal: TemporalGateway, run_id: uuid.UUID, signal: str
+    session: AsyncSession, scheduler: JobScheduler, run_id: uuid.UUID, signal: str
 ) -> ForgeRunOut:
     run = await get_run(session, run_id, for_update=True)
     if run.state not in (JobState.queued, JobState.running) or run.job_id is None:
         raise AppError("forge.not_running", "This run has already finished.", status=409)
     if signal in ("pause", "resume"):
         run.paused = signal == "pause"
+    elif signal == "stop":
+        run.state = JobState.cancelled
+        await scheduler.cancel(session, run.job_id)
     await publish_run(session, run)
-    await session.commit()
-    client = await temporal.client()
-    try:
-        await client.get_workflow_handle(f"job-{run.job_id}").signal(signal)
-    except Exception as exc:
-        raise AppError("temporal.unavailable", "The job engine didn't take the request.", status=503) from exc
+    scheduler.schedule_wake(session)
     return _run_out(run)
 
 
 @router.post(
     "/runs/{run_id}/pause", response_model=ForgeRunOut, summary="Pause training (saves a checkpoint)"
 )
-async def pause_run(run_id: uuid.UUID, session: SessionDep, temporal: TemporalDep) -> ForgeRunOut:
-    return await _signal(session, temporal, run_id, "pause")
+async def pause_run(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> ForgeRunOut:
+    return await _signal(session, scheduler, run_id, "pause")
 
 
 @router.post("/runs/{run_id}/resume", response_model=ForgeRunOut, summary="Carry on training")
-async def resume_run(run_id: uuid.UUID, session: SessionDep, temporal: TemporalDep) -> ForgeRunOut:
-    return await _signal(session, temporal, run_id, "resume")
+async def resume_run(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> ForgeRunOut:
+    return await _signal(session, scheduler, run_id, "resume")
 
 
 @router.post(
@@ -552,8 +532,8 @@ async def resume_run(run_id: uuid.UUID, session: SessionDep, temporal: TemporalD
     response_model=ForgeRunOut,
     summary="Finish now, keeping the best checkpoint so far",
 )
-async def stop_run(run_id: uuid.UUID, session: SessionDep, temporal: TemporalDep) -> ForgeRunOut:
-    return await _signal(session, temporal, run_id, "stop")
+async def stop_run(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> ForgeRunOut:
+    return await _signal(session, scheduler, run_id, "stop")
 
 
 @router.get(
@@ -594,7 +574,7 @@ async def run_weights(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
         "`GET /runs/{run_id}/onnx` once the job succeeds."
     ),
 )
-async def export_run_onnx(run_id: uuid.UUID, session: SessionDep, temporal: TemporalDep) -> ForgeExportOut:
+async def export_run_onnx(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> ForgeExportOut:
     run = await get_run(session, run_id)
     if not best_weights(run.id).exists():
         raise AppError(
@@ -603,13 +583,13 @@ async def export_run_onnx(run_id: uuid.UUID, session: SessionDep, temporal: Temp
             status=409,
             fix="Let it train past its first validation, then export.",
         )
-    job = await create_job(
+    job = await scheduler.enqueue(
         session,
         kind="forge.export",
         title=f"Export {run.project_name} to ONNX",
         params={"run_id": str(run.id)},
+        queue="gpu",
     )
-    await start_workflow(session, temporal, job, ForgeExportWorkflow.run, [str(job.id), str(run.id)])
     return ForgeExportOut(job=JobOut.model_validate(job_to_dict(job)))
 
 
@@ -637,7 +617,7 @@ async def run_onnx(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
     summary="Score the best checkpoint and add it to AI Lab",
 )
 async def publish_to_lab(
-    run_id: uuid.UUID, body: ForgePublishIn, session: SessionDep, temporal: TemporalDep
+    run_id: uuid.UUID, body: ForgePublishIn, session: SessionDep, scheduler: SchedulerDep
 ) -> ForgePublishOut:
     run = await get_run(session, run_id)
     if not best_weights(run.id).exists():
@@ -647,19 +627,13 @@ async def publish_to_lab(
             status=409,
             fix="Let it train past its first validation, then publish.",
         )
-    job = await create_job(
+    name = body.name.strip()
+    job = await scheduler.enqueue(
         session,
         kind="forge.publish",
-        title=f"Publish {body.name} to AI Lab",
-        params={"run_id": str(run.id)},
-    )
-    await start_workflow(
-        session,
-        temporal,
-        job,
-        ForgePublishWorkflow.run,
-        [str(job.id), str(run.id), body.name.strip(), body.summary],
-        run_timeout=timedelta(hours=13),
+        title=f"Publish {name} to AI Lab",
+        params={"run_id": str(run.id), "name": name, "summary": body.summary},
+        queue="gpu",
     )
     return ForgePublishOut(job=JobOut.model_validate(job_to_dict(job)))
 

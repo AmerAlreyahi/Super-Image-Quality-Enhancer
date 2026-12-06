@@ -8,10 +8,50 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.core.errors import NotFoundError
 from siqe.db.base import utcnow
-from siqe.db.models import Job, JobState
+from siqe.db.models import Job, JobEvent, JobState
 from siqe.events.bus import publish
 
 JOB_EVENT = "job.updated"
+
+
+async def create_job(
+    session: AsyncSession,
+    *,
+    kind: str,
+    title: str,
+    params: dict[str, Any],
+    priority: str = "interactive",
+    queue: str = "cpu",
+    client_ref: str | None = None,
+    key_id: uuid.UUID | None = None,
+    max_attempts: int = 3,
+) -> Job:
+    """Create a queued Job row with its initial JobEvent and emit ``job.updated``."""
+    job = Job(
+        kind=kind,
+        title=title[:200],
+        params=params,
+        state=JobState.queued,
+        progress=0.0,
+        message="",
+        priority=priority,
+        queue=queue,
+        max_attempts=max(1, max_attempts),
+        client_ref=client_ref,
+        key_id=key_id,
+    )
+    session.add(job)
+    await session.flush()
+    job.workflow_id = f"job-{job.id}"
+    session.add(
+        JobEvent(
+            job_id=job.id,
+            event="queued",
+            detail={"priority": priority, "queue": queue},
+        )
+    )
+    await publish(session, JOB_EVENT, job_to_dict(job))
+    return job
 
 
 def job_to_dict(job: Job) -> dict[str, Any]:

@@ -1,8 +1,11 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import FileResponse
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from siqe.api.routes import (
     access,
@@ -22,25 +25,67 @@ from siqe.auth.middleware import ApiKeyAuth
 from siqe.core.config import get_settings
 from siqe.core.errors import register_error_handlers
 from siqe.core.logging import configure_logging, get_logger
-from siqe.db.session import dispose_engine
+from siqe.db.session import dispose_engine, get_engine, init_sqlite_schema, is_sqlite_url
 from siqe.events.bus import EventHub
+from siqe.jobs.handlers import register_all_handlers
+from siqe.jobs.scheduler import JobScheduler
 from siqe.library import embedder
-from siqe.orchestration.client import TemporalGateway
+from siqe.storage.store import get_store
+from siqe.workers.gpu_proc import GpuWorkerClient
 
 log = get_logger(__name__)
+
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Apply baseline security headers across API responses and strict CSP on the SPA."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if not request.url.path.startswith("/api/"):
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Content-Security-Policy", _CSP)
+        return response
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = app.state.settings
+    for sub in ("media", "models", "checkpoints", "tmp"):
+        (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
+    if is_sqlite_url(settings.resolved_database_url):
+        await init_sqlite_schema(get_engine())
+    removed = await asyncio.to_thread(get_store().clean_tmp)
+    if removed:
+        log.info("server.tmp_cleaned", removed=removed)
+
     hub: EventHub = app.state.events
+    scheduler: JobScheduler = app.state.scheduler
+    gpu: GpuWorkerClient = app.state.gpu
     await hub.start()
+    await scheduler.start()
     warm = asyncio.create_task(_warm_search())
     log.info("api.started", version=settings.version, environment=settings.environment)
     try:
         yield
     finally:
         warm.cancel()
+        await scheduler.stop()
+        await gpu.close()
         await hub.stop()
         await dispose_engine()
 
@@ -53,6 +98,31 @@ async def _warm_search() -> None:
             log.info("library.search_ready")
     except Exception as exc:
         log.warning("library.search_warmup_failed", error=str(exc))
+
+
+def _mount_spa(app: FastAPI, static_dir: Path | None) -> None:
+    if static_dir is None:
+        return
+    root = static_dir.resolve()
+    index_file = root / "index.html"
+    if not index_file.is_file():
+        return
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(full_path: str) -> Response:
+        if full_path == "api" or full_path.startswith("api/"):
+            from siqe.core.errors import NotFoundError
+
+            raise NotFoundError("request.not_found", f"No endpoint at /{full_path}.")
+        candidate = (root / full_path).resolve() if full_path else index_file
+        if full_path and root in candidate.parents and candidate.is_file():
+            headers = (
+                {"Cache-Control": "public, max-age=31536000, immutable"}
+                if full_path.startswith("assets/")
+                else {"Cache-Control": "no-cache"}
+            )
+            return FileResponse(candidate, headers=headers)
+        return FileResponse(index_file, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 def create_app() -> FastAPI:
@@ -68,8 +138,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.temporal = TemporalGateway(settings)
-    app.state.events = EventHub(settings.sync_database_dsn)
+    app.state.events = EventHub(in_process=True)
+    app.state.gpu = GpuWorkerClient(idle_exit_seconds=settings.gpu_idle_exit_minutes * 60.0)
+    app.state.scheduler = JobScheduler(
+        cpu_concurrency=settings.cpu_concurrency or None,
+        gpu_concurrency=1,
+    )
+    register_all_handlers(app.state.scheduler, app.state.gpu)
     register_error_handlers(app)
 
     api = APIRouter(prefix="/api")
@@ -77,5 +152,7 @@ def create_app() -> FastAPI:
         api.include_router(module.router)
     api.include_router(v1_router)
     app.include_router(api)
+    _mount_spa(app, settings.static_dir)
     app.add_middleware(ApiKeyAuth, enabled=settings.api_auth == "keys")
+    app.add_middleware(SecurityHeadersMiddleware)
     return app

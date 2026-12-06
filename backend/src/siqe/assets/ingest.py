@@ -20,7 +20,7 @@ from siqe.assets.records import publish_asset
 from siqe.core.logging import get_logger
 from siqe.db.models import Asset, AssetStatus, Job
 from siqe.imaging.io import inspect
-from siqe.jobs.start import create_job
+from siqe.jobs.records import create_job
 from siqe.storage.store import StagedUpload, get_store
 
 log = get_logger(__name__)
@@ -47,6 +47,7 @@ async def _ingest_job(session: AsyncSession, asset: Asset) -> Job:
         kind="asset.ingest",
         title=f"Prepare {asset.original_name}",
         params={"asset_id": str(asset.id)},
+        queue="cpu",
     )
 
 

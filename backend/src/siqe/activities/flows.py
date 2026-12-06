@@ -14,8 +14,6 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select, text, update
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 from siqe.activities.threaded import run_threaded
 from siqe.ai.manifest import ModelSpec
@@ -69,8 +67,8 @@ class ItemFinish:
     error: dict[str, Any] | None = None
 
 
-def _fail(code: str, message: str, fix: str | None = None) -> ApplicationError:
-    return ApplicationError(message, {"code": code, "fix": fix}, type=code, non_retryable=True)
+def _fail(code: str, message: str, fix: str | None = None) -> AppError:
+    return AppError(code, message, status=422, fix=fix, retryable=False)
 
 
 def _item_dir(run_id: str, item_id: str) -> Path:
@@ -139,7 +137,6 @@ def _step(call: StepCall, started: float, note: str = "") -> dict[str, Any]:
 # ----------------------------------------------------------------------------- run
 
 
-@activity.defn
 async def flow_run_start(run_id: str) -> dict[str, Any]:
     async with session_scope() as session:
         run = await get_run(session, uuid.UUID(run_id), for_update=True)
@@ -171,7 +168,6 @@ def _with_queues(document: dict[str, Any]) -> dict[str, Any]:
     return {**document, "nodes": nodes}
 
 
-@activity.defn
 async def flow_next_items(run_id: str, limit: int) -> list[str]:
     """Claim up to ``limit`` waiting images, in order. Claimed images are never handed out twice."""
     async with session_scope() as session:
@@ -214,7 +210,6 @@ async def flow_next_items(run_id: str, limit: int) -> list[str]:
         return [str(item.id) for item in selected]
 
 
-@activity.defn
 async def flow_run_finish(run_id: str, cancelled: bool) -> dict[str, Any]:
     async with session_scope() as session:
         run = await get_run(session, uuid.UUID(run_id), for_update=True)
@@ -261,7 +256,6 @@ async def flow_run_finish(run_id: str, cancelled: bool) -> dict[str, Any]:
 # ---------------------------------------------------------------------------- item
 
 
-@activity.defn
 async def flow_item_start(run_id: str, item_id: str) -> dict[str, Any]:
     asset = await _asset_for(item_id)
     if asset.status.value != "ready":
@@ -281,7 +275,6 @@ async def flow_item_start(run_id: str, item_id: str) -> dict[str, Any]:
     }
 
 
-@activity.defn
 async def flow_item_finish(finish: ItemFinish) -> None:
     async with session_scope() as session:
         item = await session.get(FlowRunItem, uuid.UUID(finish.item_id))
@@ -327,7 +320,6 @@ def _facts(asset: Asset, width: int, height: int) -> dict[str, Any]:
     }
 
 
-@activity.defn
 async def flow_condition(call: StepCall) -> dict[str, Any]:
     started = asyncio.get_running_loop().time()
     asset = await _asset_for(call.item_id)
@@ -340,7 +332,6 @@ async def flow_condition(call: StepCall) -> dict[str, Any]:
 # ------------------------------------------------------------------- edit and AI
 
 
-@activity.defn
 async def flow_edit(call: StepCall) -> dict[str, Any]:
     started = asyncio.get_running_loop().time()
     asset = await _asset_for(call.item_id)
@@ -416,12 +407,10 @@ async def _ai(call: StepCall) -> dict[str, Any]:
     return {"path": str(out), "width": result["width"], "height": result["height"]}
 
 
-@activity.defn
 async def flow_ai_gpu(call: StepCall) -> dict[str, Any]:
     return await _ai(call)
 
 
-@activity.defn
 async def flow_ai_cpu(call: StepCall) -> dict[str, Any]:
     return await _ai(call)
 
@@ -500,7 +489,6 @@ async def _export(call: StepCall, asset: Asset, run: FlowRun, position: int) -> 
     }
 
 
-@activity.defn
 async def flow_output(call: StepCall) -> dict[str, Any]:
     started = asyncio.get_running_loop().time()
     previous = await _existing_output(call.item_id, call.node_id, call.key)

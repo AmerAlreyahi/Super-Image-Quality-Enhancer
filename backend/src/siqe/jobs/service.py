@@ -1,10 +1,6 @@
-"""Thin job service layer used by /api/v1 routes.
+"""Thin job service layer used by /api/v1 routes."""
 
-Keeping orchestration calls behind these functions allows S3 (Option D) to replace Temporal
-without changing the /api/v1 HTTP surface.
-"""
-
-import contextlib
+import dataclasses
 import hashlib
 import json
 import shutil
@@ -14,18 +10,14 @@ from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from temporalio.service import RPCError
 
 from siqe.core.config import Settings
 from siqe.core.errors import AppError
 from siqe.db.base import utcnow
 from siqe.db.models import Job, JobState, V1Idempotency
-from siqe.events.bus import publish
-from siqe.jobs.records import JOB_EVENT, get_job, job_to_dict
-from siqe.jobs.start import start_workflow
-from siqe.orchestration.client import TemporalGateway
+from siqe.jobs.records import get_job
+from siqe.jobs.scheduler import JobScheduler
 from siqe.storage.v1 import v1_output_dir
-from siqe.workflows.v1 import V1AiRunWorkflow
 
 
 def request_digest(payload: dict[str, Any]) -> str:
@@ -68,7 +60,7 @@ async def check_idempotency(
 
 async def create_v1_ai_job(
     session: AsyncSession,
-    temporal: TemporalGateway,
+    scheduler: JobScheduler,
     settings: Settings,
     *,
     title: str,
@@ -91,20 +83,23 @@ async def create_v1_ai_job(
             retryable=True,
         )
 
-    job = Job(
+    req_dict = (
+        dataclasses.asdict(request)
+        if dataclasses.is_dataclass(request) and not isinstance(request, type)
+        else dict(request)
+    )
+    queue = "cpu" if req_dict.get("on_cpu") else "gpu"
+    merged_params = {**params, "request": req_dict}
+    job = await scheduler.enqueue(
+        session,
         kind="v1.ai",
         title=title[:200],
-        params=params,
-        state=JobState.queued,
-        progress=0.0,
-        message="",
+        params=merged_params,
         priority=priority,
+        queue=queue,
         client_ref=client_ref,
         key_id=key_id,
     )
-    session.add(job)
-    await session.flush()
-    job.workflow_id = f"job-{job.id}"
     if idem_key is not None and req_hash is not None:
         session.add(
             V1Idempotency(
@@ -115,8 +110,6 @@ async def create_v1_ai_job(
                 expires_at=utcnow() + timedelta(hours=24),
             )
         )
-    await publish(session, JOB_EVENT, job_to_dict(job))
-    await start_workflow(session, temporal, job, V1AiRunWorkflow.run, [str(job.id), request])
     return job
 
 
@@ -140,24 +133,20 @@ async def list_v1_jobs(
 
 
 async def cancel_v1_job(
-    session: AsyncSession, temporal: TemporalGateway, job_id: uuid.UUID, *, key_id: uuid.UUID | None
+    session: AsyncSession, scheduler: JobScheduler, job_id: uuid.UUID, *, key_id: uuid.UUID | None
 ) -> tuple[Job, bool]:
     job = await get_job(session, job_id)
     if key_id is not None and job.key_id not in (None, key_id):
         raise AppError("job.not_found", f"No job with id {job_id}.", status=404, title="Job not found")
     if job.state.is_final:
         return job, False
-    try:
-        client = await temporal.client()
-        await client.get_workflow_handle(job.workflow_id or f"job-{job.id}").cancel()
-    except RPCError as exc:
-        raise AppError("job.cancel_failed", f"Could not cancel job: {exc}", status=409) from exc
-    return job, True
+    updated = await scheduler.cancel(session, job_id)
+    return updated, True
 
 
 async def delete_v1_job(
     session: AsyncSession,
-    temporal: TemporalGateway,
+    scheduler: JobScheduler,
     settings: Settings,
     job_id: uuid.UUID,
     *,
@@ -167,9 +156,7 @@ async def delete_v1_job(
     if key_id is not None and job.key_id not in (None, key_id):
         raise AppError("job.not_found", f"No job with id {job_id}.", status=404, title="Job not found")
     if not job.state.is_final:
-        with contextlib.suppress(AppError, RPCError):
-            client = await temporal.client()
-            await client.get_workflow_handle(job.workflow_id or f"job-{job.id}").cancel()
+        await scheduler.cancel(session, job_id)
     shutil.rmtree(v1_output_dir(settings.data_dir, job_id), ignore_errors=True)
     await session.delete(job)
     await session.commit()

@@ -6,15 +6,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from siqe.core.config import Settings
 from siqe.db.session import get_session
 from siqe.events.bus import EventHub
-from siqe.orchestration.client import TemporalGateway
+from siqe.jobs.scheduler import JobScheduler
+from siqe.workers.gpu_proc import GpuWorkerClient
 
 
 def settings_dep(request: Request) -> Settings:
     return request.app.state.settings  # type: ignore[no-any-return]
 
 
-def temporal_dep(request: Request) -> TemporalGateway:
-    return request.app.state.temporal  # type: ignore[no-any-return]
+def scheduler_dep(request: Request) -> JobScheduler:
+    return request.app.state.scheduler  # type: ignore[no-any-return]
+
+
+def gpu_dep(request: Request) -> GpuWorkerClient:
+    return request.app.state.gpu  # type: ignore[no-any-return]
 
 
 def events_dep(request: Request) -> EventHub:
@@ -25,5 +30,6 @@ def events_dep(request: Request) -> EventHub:
 # always sees its change, and a failed commit is an error response instead of a lost write.
 SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 SettingsDep = Annotated[Settings, Depends(settings_dep)]
-TemporalDep = Annotated[TemporalGateway, Depends(temporal_dep)]
+SchedulerDep = Annotated[JobScheduler, Depends(scheduler_dep)]
+GpuDep = Annotated[GpuWorkerClient, Depends(gpu_dep)]
 EventsDep = Annotated[EventHub, Depends(events_dep)]

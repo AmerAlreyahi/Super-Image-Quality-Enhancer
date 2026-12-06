@@ -21,7 +21,7 @@ from siqe.db.models import Job, JobEvent, JobState
 from siqe.db.session import get_sessionmaker
 from siqe.events.bus import get_local_hub, publish
 from siqe.jobs.context import reset_current_job_context, set_current_job_context
-from siqe.jobs.records import JOB_EVENT, apply_update, get_job, job_to_dict
+from siqe.jobs.records import JOB_EVENT, apply_update, create_job, get_job, job_to_dict
 
 log = get_logger(__name__)
 
@@ -233,6 +233,16 @@ class JobScheduler:
     def wake(self) -> None:
         self._wake_event.set()
 
+    @property
+    def is_running(self) -> bool:
+        return self._loop_task is not None and not self._loop_task.done()
+
+    def schedule_wake(self, session: AsyncSession) -> None:
+        """Wake the scheduler once ``session`` commits."""
+        callbacks = session.info.setdefault("_after_commit", [])
+        if isinstance(callbacks, list):
+            callbacks.append(self.wake)
+
     async def enqueue(
         self,
         session: AsyncSession,
@@ -250,31 +260,18 @@ class JobScheduler:
         spec = self._handlers.get(kind)
         resolved_queue = queue or (spec.queue if spec else "cpu")
         resolved_attempts = max_attempts if max_attempts is not None else (spec.max_attempts if spec else 3)
-        job = Job(
+        job = await create_job(
+            session,
             kind=kind,
-            title=title[:200],
+            title=title,
             params=params,
-            state=JobState.queued,
             priority=priority,
             queue=resolved_queue,
-            max_attempts=max(1, resolved_attempts),
             client_ref=client_ref,
             key_id=key_id,
+            max_attempts=resolved_attempts,
         )
-        session.add(job)
-        await session.flush()
-        job.workflow_id = f"job-{job.id}"
-        session.add(
-            JobEvent(
-                job_id=job.id,
-                event="queued",
-                detail={"priority": priority, "queue": resolved_queue},
-            )
-        )
-        await publish(session, JOB_EVENT, job_to_dict(job))
-        callbacks = session.info.setdefault("_after_commit", [])
-        if isinstance(callbacks, list):
-            callbacks.append(self.wake)
+        self.schedule_wake(session)
         return job
 
     async def cancel(self, session: AsyncSession, job_id: uuid.UUID) -> Job:

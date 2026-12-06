@@ -14,9 +14,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
-
 from siqe.activities.threaded import ThreadProgress, run_threaded
 from siqe.ai.governor import Calibration, choose_settings, cpu_settings
 from siqe.ai.manifest import FACE_MODEL_ID, ModelSpec
@@ -78,8 +75,8 @@ def _paths(job_id: str) -> tuple[Path, Path]:
     return tmp / f"ai-{job_id}.raw", tmp / f"ai-{job_id}.png"
 
 
-def _non_retryable(code: str, message: str, fix: str | None = None) -> ApplicationError:
-    return ApplicationError(message, {"code": code, "fix": fix}, type=code, non_retryable=True)
+def _non_retryable(code: str, message: str, fix: str | None = None) -> AppError:
+    return AppError(code, message, status=422, fix=fix, retryable=False)
 
 
 async def _source(request: AiRunRequest) -> tuple[ModelSpec, Path, int | None, int, int, dict[str, Any]]:
@@ -159,10 +156,6 @@ async def _faces_installed() -> None:
 
 
 def _resume_details() -> dict[str, Any] | None:
-    if activity.in_activity():
-        details = activity.info().heartbeat_details
-        last = details[-1] if details else None
-        return last if isinstance(last, dict) and last.get("done") else None
     from siqe.jobs.context import get_current_job_context
 
     ctx = get_current_job_context()
@@ -184,7 +177,6 @@ async def _save_model_stats(
         row.runs = (row.runs or 0) + 1
 
 
-@activity.defn
 async def run_model(job_id: str, request: AiRunRequest) -> dict[str, Any]:
     spec, src, limit, width, height, calibrations = await _source(request)
     reporter = ProgressReporter(job_id, start=0.0, span=0.85)
@@ -362,7 +354,6 @@ async def _run_faces(
 # --------------------------------------------------------------------- CPU worker
 
 
-@activity.defn
 async def run_background(job_id: str, request: AiRunRequest) -> dict[str, Any]:
     """Models that run on the CPU worker (ONNX Runtime): background removal, deblur, erase."""
     spec, src, limit, _, _, _ = await _source(request)
@@ -583,7 +574,6 @@ def _hash(path: Path) -> tuple[str, int]:
     return digest.hexdigest(), size
 
 
-@activity.defn
 async def register_result(job_id: str, request: AiRunRequest, result: dict[str, Any]) -> str:
     """Store the result as a new image linked to its source. Returns the new asset id."""
     from sqlalchemy import select
@@ -627,7 +617,6 @@ async def register_result(job_id: str, request: AiRunRequest, result: dict[str, 
         return str(asset.id)
 
 
-@activity.defn
 async def discard_run_files(job_id: str) -> None:
     for path in _paths(job_id):
         await asyncio.to_thread(path.unlink, missing_ok=True)
@@ -714,7 +703,6 @@ async def _finalize_v1(
     }
 
 
-@activity.defn
 async def run_v1_model(job_id: str, request: V1AiRunRequest) -> dict[str, Any]:
     spec, src, limit, width, height, calibrations = await _v1_source(request)
     reporter = ProgressReporter(job_id, start=0.0, span=0.98)
@@ -737,7 +725,6 @@ async def run_v1_model(job_id: str, request: V1AiRunRequest) -> dict[str, Any]:
         await asyncio.to_thread(canvas.unlink, missing_ok=True)
 
 
-@activity.defn
 async def run_v1_background(job_id: str, request: V1AiRunRequest) -> dict[str, Any]:
     spec, src, limit, _, _, _ = await _v1_source(request)
     _, out_png = _paths(job_id)
@@ -746,7 +733,6 @@ async def run_v1_background(job_id: str, request: V1AiRunRequest) -> dict[str, A
     return await _finalize_v1(job_id, spec, request, raw)
 
 
-@activity.defn
 async def discard_v1_outputs(job_id: str) -> None:
     for path in _paths(job_id):
         await asyncio.to_thread(path.unlink, missing_ok=True)

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep, SettingsDep
 from siqe.api.schemas import (
     FlowFileIO,
     FlowIn,
@@ -29,7 +29,7 @@ from siqe.assets.ingest import add_file
 from siqe.core.config import Settings
 from siqe.core.errors import AppError, NotFoundError
 from siqe.db.base import utcnow
-from siqe.db.models import Asset, Flow, FlowRun, FlowRunItem, JobState, RunKind
+from siqe.db.models import Asset, Flow, FlowRun, FlowRunItem, RunKind
 from siqe.flows.catalog import NODES_BY_TYPE, catalog
 from siqe.flows.document import FlowDocument, check
 from siqe.flows.recipes import RECIPES, RECIPES_BY_ID, validated
@@ -40,15 +40,12 @@ from siqe.flows.records import (
     item_to_dict,
     outputs_root,
     publish_flow,
-    publish_run,
     run_to_dict,
 )
-from siqe.flows.start import MAX_ITEMS, RUN_TIMEOUT, create_run, workflow_args
+from siqe.flows.start import MAX_ITEMS, create_run
 from siqe.forge.datasets import collect_folder_images
-from siqe.jobs.start import start_workflow
 from siqe.storage.store import get_store
 from siqe.storage.v1 import resolve_allowed_dir
-from siqe.workflows.flows import FlowRunWorkflow
 
 router = APIRouter(prefix="/flows", tags=["flows"])
 
@@ -282,7 +279,7 @@ async def _images(
 
 async def _start(
     session: AsyncSession,
-    temporal: Any,
+    scheduler: Any,
     flow: Flow,
     ids: list[uuid.UUID],
     *,
@@ -290,17 +287,8 @@ async def _start(
     dry_run: bool,
     source: dict[str, Any],
 ) -> FlowRun:
-    run, job = await create_run(session, flow, ids, kind=kind, dry_run=dry_run, source=source)
-    try:
-        await start_workflow(
-            session, temporal, job, FlowRunWorkflow.run, workflow_args(run), run_timeout=RUN_TIMEOUT
-        )
-    except AppError:
-        run.state = JobState.failed
-        run.finished_at = utcnow()
-        await publish_run(session, run)
-        await session.commit()
-        raise
+    run, _job = await create_run(session, flow, ids, kind=kind, dry_run=dry_run, source=source)
+    scheduler.schedule_wake(session)
     return run
 
 
@@ -308,7 +296,7 @@ async def _start(
     "/{flow_id}/runs", response_model=FlowRunOut, status_code=status.HTTP_201_CREATED, summary="Run a flow"
 )
 async def run_flow(
-    flow_id: uuid.UUID, body: FlowRunIn, session: SessionDep, temporal: TemporalDep, settings: SettingsDep
+    flow_id: uuid.UUID, body: FlowRunIn, session: SessionDep, scheduler: SchedulerDep, settings: SettingsDep
 ) -> FlowRunOut:
     flow = await get_flow(session, flow_id)
     ids, described = await _images(session, body, settings)
@@ -316,7 +304,7 @@ async def run_flow(
     if limit:
         ids = ids[:limit]
     run = await _start(
-        session, temporal, flow, ids, kind=RunKind.manual, dry_run=body.dry_run, source=described
+        session, scheduler, flow, ids, kind=RunKind.manual, dry_run=body.dry_run, source=described
     )
     return FlowRunOut.model_validate(run_to_dict(run))
 

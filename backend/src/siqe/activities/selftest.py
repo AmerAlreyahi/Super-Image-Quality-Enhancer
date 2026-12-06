@@ -10,8 +10,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from temporalio import activity
-
 from siqe.ai.devices import nvml_devices, torch_runtime
 from siqe.ai.oom import InsufficientMemoryError, release_gpu_memory, run_with_halving
 from siqe.core.config import get_settings
@@ -34,7 +32,6 @@ def _libvips_benchmark(size: int = 4096) -> dict[str, Any]:
     }
 
 
-@activity.defn
 async def cpu_probe(job_id: str) -> dict[str, Any]:
     reporter = ProgressReporter(job_id, start=0.0, span=0.4)
     settings = get_settings()
@@ -73,7 +70,6 @@ def _matmul_tflops(size: int, device: str, dtype_name: str, repeats: int = 8) ->
     return 2 * size**3 * repeats / elapsed / 1e12
 
 
-@activity.defn
 async def gpu_probe(job_id: str) -> dict[str, Any]:
     reporter = ProgressReporter(job_id, start=0.4, span=0.6)
     await reporter.report(0.0, "Detecting GPU", force=True)

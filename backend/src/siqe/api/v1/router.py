@@ -24,7 +24,7 @@ from siqe.ai.governor import Calibration
 from siqe.ai.manifest import CLIP_MODEL_ID, FACE_MODEL_ID, MODELS, MODELS_BY_ID, ModelSpec
 from siqe.ai.plan import current_device, plan_run
 from siqe.ai.registry import get_spec, require_installed
-from siqe.api.deps import EventsDep, SessionDep, SettingsDep, TemporalDep
+from siqe.api.deps import EventsDep, SchedulerDep, SessionDep, SettingsDep
 from siqe.api.v1.schemas import (
     V1AnalyzeItemOut,
     V1AnalyzeOut,
@@ -71,7 +71,7 @@ from siqe.library.embedder import clip_pixels
 from siqe.library.faces import detector_ready
 from siqe.storage.store import get_store
 from siqe.storage.v1 import parse_path_roots, resolve_shared_path, v1_input_path, v1_output_file
-from siqe.system.resources import snapshot
+from siqe.system.resources import gpu_devices, snapshot
 
 router = APIRouter(prefix="/v1", tags=["v1"])
 
@@ -168,30 +168,43 @@ async def v1_capabilities(
     session: SessionDep,
     settings: SettingsDep,
 ) -> V1CapabilitiesOut | Response:
-    cutoff = utcnow() - timedelta(seconds=settings.worker_heartbeat_seconds * 3)
-    workers = list((await session.execute(select(WorkerHeartbeat))).scalars())
-    online_gpu = next(
-        (
-            w
-            for w in workers
-            if w.kind == "gpu" and w.last_seen >= cutoff and (w.info.get("torch") or {}).get("cuda")
-        ),
-        None,
-    )
     devices: list[V1DeviceInfo] = []
-    if online_gpu is not None:
-        gpus = online_gpu.info.get("gpus") or []
-        if gpus:
-            g0 = gpus[0]
-            devices.append(
-                V1DeviceInfo(
-                    id="cuda:0",
-                    kind="gpu",
-                    name=str(g0.get("name", "GPU")),
-                    vram_mb=int(g0.get("memory_total_bytes", 0)) // (1024 * 1024) or None,
-                    vram_free_mb=int(g0.get("memory_free_bytes", 0)) // (1024 * 1024) or None,
-                )
+    local_gpus = await asyncio.to_thread(gpu_devices)
+    if local_gpus:
+        g0 = local_gpus[0]
+        devices.append(
+            V1DeviceInfo(
+                id="cuda:0",
+                kind="gpu",
+                name=str(g0.get("name", "GPU")),
+                vram_mb=int(g0.get("memory_total_bytes", 0)) // (1024 * 1024) or None,
+                vram_free_mb=int(g0.get("memory_free_bytes", 0)) // (1024 * 1024) or None,
             )
+        )
+    else:
+        cutoff = utcnow() - timedelta(seconds=settings.worker_heartbeat_seconds * 3)
+        workers = list((await session.execute(select(WorkerHeartbeat))).scalars())
+        online_gpu = next(
+            (
+                w
+                for w in workers
+                if w.kind == "gpu" and w.last_seen >= cutoff and (w.info.get("torch") or {}).get("cuda")
+            ),
+            None,
+        )
+        if online_gpu is not None:
+            gpus = online_gpu.info.get("gpus") or []
+            if gpus:
+                g0 = gpus[0]
+                devices.append(
+                    V1DeviceInfo(
+                        id="cuda:0",
+                        kind="gpu",
+                        name=str(g0.get("name", "GPU")),
+                        vram_mb=int(g0.get("memory_total_bytes", 0)) // (1024 * 1024) or None,
+                        vram_free_mb=int(g0.get("memory_free_bytes", 0)) // (1024 * 1024) or None,
+                    )
+                )
     sys_info = await asyncio.to_thread(snapshot, settings.data_dir)
     devices.append(
         V1DeviceInfo(
@@ -442,7 +455,7 @@ async def v1_create_job(
     response: Response,
     session: SessionDep,
     settings: SettingsDep,
-    temporal: TemporalDep,
+    scheduler: SchedulerDep,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> V1JobOut | JSONResponse:
     key_id = _caller_key_id(request)
@@ -536,7 +549,7 @@ async def v1_create_job(
     )
     job = await create_v1_ai_job(
         session,
-        temporal,
+        scheduler,
         settings,
         title=f"v1 {body.task} with {spec.name}",
         params={
@@ -614,9 +627,9 @@ async def v1_cancel_job(
     request: Request,
     session: SessionDep,
     settings: SettingsDep,
-    temporal: TemporalDep,
+    scheduler: SchedulerDep,
 ) -> JSONResponse:
-    job, cancelling = await cancel_v1_job(session, temporal, job_id, key_id=_caller_key_id(request))
+    job, cancelling = await cancel_v1_job(session, scheduler, job_id, key_id=_caller_key_id(request))
     return JSONResponse(
         _job_to_v1(job, settings).model_dump(mode="json"),
         status_code=status.HTTP_202_ACCEPTED if cancelling else status.HTTP_200_OK,
@@ -634,9 +647,9 @@ async def v1_delete_job(
     request: Request,
     session: SessionDep,
     settings: SettingsDep,
-    temporal: TemporalDep,
+    scheduler: SchedulerDep,
 ) -> Response:
-    await delete_v1_job(session, temporal, settings, job_id, key_id=_caller_key_id(request))
+    await delete_v1_job(session, scheduler, settings, job_id, key_id=_caller_key_id(request))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

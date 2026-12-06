@@ -14,8 +14,6 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 from siqe.activities.threaded import ThreadProgress, consume, run_threaded
 from siqe.ai.registry import FORGE_FILE, FORGE_WEIGHTS, get_spec, models_root, publish_model
@@ -28,6 +26,7 @@ from siqe.events.bus import publish
 from siqe.forge import datasets
 from siqe.forge.records import METRIC_EVENT, get_dataset, get_run, publish_dataset, publish_run
 from siqe.forge.training import CHUNK_SECONDS, TrainSettings, best_weights, last_checkpoint, onnx_path
+from siqe.jobs.context import get_current_job_context
 from siqe.jobs.progress import ProgressReporter
 from siqe.jobs.records import apply_update
 from siqe.storage.v1 import resolve_allowed_dir
@@ -36,14 +35,13 @@ log = get_logger(__name__)
 MAX_NOTES = 20
 
 
-def _fail(code: str, message: str, fix: str | None = None) -> ApplicationError:
-    return ApplicationError(message, {"code": code, "fix": fix}, type=code, non_retryable=True)
+def _fail(code: str, message: str, fix: str | None = None) -> AppError:
+    return AppError(code, message, status=422, fix=fix, retryable=False)
 
 
 # ------------------------------------------------------------------------------ datasets
 
 
-@activity.defn
 async def forge_build_dataset(dataset_id: str) -> dict[str, Any]:
     async with session_scope() as session:
         dataset = await get_dataset(session, uuid.UUID(dataset_id))
@@ -131,7 +129,6 @@ async def forge_build_dataset(dataset_id: str) -> dict[str, Any]:
     }
 
 
-@activity.defn
 async def forge_dataset_failed(dataset_id: str, error: dict[str, Any]) -> None:
     async with session_scope() as session:
         dataset = await get_dataset(session, uuid.UUID(dataset_id))
@@ -145,7 +142,6 @@ async def forge_dataset_failed(dataset_id: str, error: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------------- runs
 
 
-@activity.defn
 async def forge_run_start(run_id: str) -> dict[str, Any]:
     async with session_scope() as session:
         run = await get_run(session, uuid.UUID(run_id), for_update=True)
@@ -179,8 +175,9 @@ class _RunReporter:
     ) -> None:
         if self.job is not None:
             await self.job.report(fraction, message, force=force, details=details)
-        elif activity.in_activity():
-            activity.heartbeat(details or {})
+        elif (ctx := get_current_job_context()) is not None:
+            ctx.raise_if_cancelled()
+            await ctx.report(fraction, message, force=force, checkpoint=details)
         now = time.monotonic()
         if force or now - self._last_flush > 1.0:
             self._last_flush = now
@@ -281,7 +278,6 @@ async def _has_waiting_interactive_job() -> bool:
         return row is not None
 
 
-@activity.defn
 async def forge_train_chunk(run_id: str) -> dict[str, Any]:
     """Train for up to CHUNK_SECONDS. Cancelling it (pause, stop) saves a checkpoint first."""
     from siqe.ai import runtime
@@ -354,7 +350,6 @@ async def _record_chunk(run_id: str, result: Any, device_name: str, reporter: _R
         await session.commit()
 
 
-@activity.defn
 async def forge_run_finish(run_id: str, state: str, error: dict[str, Any] | None = None) -> dict[str, Any]:
     async with session_scope() as session:
         run = await get_run(session, uuid.UUID(run_id), for_update=True)
@@ -401,7 +396,6 @@ def _next_model_id(name: str) -> str:
     return f"forge-{slug}-v{version}"
 
 
-@activity.defn
 async def forge_publish(run_id: str, name: str, summary: str = "") -> dict[str, Any]:
     """Benchmark a run's best checkpoint and add it to AI Lab as a new model version."""
     from siqe.ai import runtime
@@ -421,8 +415,6 @@ async def forge_publish(run_id: str, name: str, summary: str = "") -> dict[str, 
             "Let it train past its first validation, then publish.",
         )
     device = runtime.pick_device("auto")
-    if activity.in_activity():
-        activity.heartbeat("benchmarking")
     scores = await asyncio.to_thread(benchmark, spec, weights, device)
     model_id = _next_model_id(name)
     folder = models_root() / model_id
@@ -466,7 +458,6 @@ async def forge_publish(run_id: str, name: str, summary: str = "") -> dict[str, 
     return {"model_id": model_id, "name": info["name"], **scores}
 
 
-@activity.defn
 async def forge_export_onnx(job_id: str, run_id: str) -> dict[str, Any]:
     """Export a run's best checkpoint to ONNX and check it against PyTorch."""
     from siqe.forge.graph import ForgeGraph, analyze

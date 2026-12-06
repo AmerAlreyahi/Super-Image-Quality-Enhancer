@@ -1,16 +1,12 @@
 import uuid
-from datetime import timedelta
 
 from fastapi import APIRouter, Query, status
-from temporalio.service import RPCError
 
-from siqe.api.deps import SessionDep, TemporalDep
+from siqe.api.deps import SchedulerDep, SessionDep
 from siqe.api.schemas import JobOut
 from siqe.core.errors import AppError
 from siqe.db.models import Job
-from siqe.jobs.records import apply_update, get_job, job_to_dict, list_jobs
-from siqe.jobs.start import create_job, start_workflow
-from siqe.workflows.selftest import SelfTestWorkflow
+from siqe.jobs.records import get_job, job_to_dict, list_jobs
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -35,10 +31,9 @@ async def one_job(job_id: uuid.UUID, session: SessionDep) -> JobOut:
     status_code=status.HTTP_201_CREATED,
     summary="Run the system self-test (CPU and GPU workers)",
 )
-async def start_self_test(session: SessionDep, temporal: TemporalDep) -> JobOut:
-    job = await create_job(session, kind="system.self_test", title="System self-test", params={})
-    await start_workflow(
-        session, temporal, job, SelfTestWorkflow.run, [str(job.id)], run_timeout=timedelta(minutes=30)
+async def start_self_test(session: SessionDep, scheduler: SchedulerDep) -> JobOut:
+    job = await scheduler.enqueue(
+        session, kind="system.self_test", title="System self-test", params={}, queue="cpu"
     )
     return _out(job)
 
@@ -49,15 +44,9 @@ async def start_self_test(session: SessionDep, temporal: TemporalDep) -> JobOut:
     status_code=status.HTTP_202_ACCEPTED,
     summary="Ask a running job to stop",
 )
-async def cancel_job(job_id: uuid.UUID, session: SessionDep, temporal: TemporalDep) -> JobOut:
+async def cancel_job(job_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> JobOut:
     job = await get_job(session, job_id)
     if job.state.is_final:
         raise AppError("job.already_finished", "This job has already finished.", status=409)
-    if job.workflow_id:
-        client = await temporal.client()
-        try:
-            await client.get_workflow_handle(job.workflow_id).cancel()
-        except RPCError as exc:
-            raise AppError("job.cancel_failed", f"Couldn't cancel: {exc.message}", status=409) from exc
-    await apply_update(session, job.id, message="Cancelling…")
-    return _out(job)
+    updated = await scheduler.cancel(session, job_id)
+    return _out(updated)

@@ -13,7 +13,7 @@ MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 def alembic_config(database_url: str | None = None) -> Config:
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    cfg.set_main_option("sqlalchemy.url", database_url or get_settings().database_url)
+    cfg.set_main_option("sqlalchemy.url", database_url or get_settings().resolved_database_url)
     return cfg
 
 

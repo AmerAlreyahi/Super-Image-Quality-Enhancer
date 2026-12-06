@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The API process is running */
+        /** The server process is running */
         get: operations["live_api_health_live_get"];
         put?: never;
         post?: never;
@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Database and job engine are reachable */
+        /** Database and job scheduler are ready */
         get: operations["ready_api_health_ready_get"];
         put?: never;
         post?: never;
@@ -1044,6 +1044,26 @@ export interface paths {
         };
         /** Running version, newer releases and their notes */
         get: operations["update_status_api_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server-Sent Events stream for UI live updates
+         * @description Live events over SSE (`events.hello`, `job.updated`, `flow.run`, `forge.*`, `model.updated`).
+         */
+        get: operations["events_stream_api_events_stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5466,6 +5486,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_stream_api_events_stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from siqe.activities import forge as forge_activities
-from siqe.workflows.forge import ForgeTrainWorkflow
+from siqe.jobs import handlers
+from siqe.jobs.scheduler import JobYielded
 
 
 class _FakeAsyncSession:
@@ -91,50 +92,34 @@ async def test_forge_train_chunk_yields_when_interactive_waiting(
     assert result == {"step": 42, "done": False, "yielded": True}
 
 
-async def test_forge_train_workflow_sleeps_when_chunk_yielded(monkeypatch: pytest.MonkeyPatch) -> None:
-    from siqe.workflows import forge as forge_wf
+async def test_forge_train_handler_yields_when_chunk_yielded(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_start(_run_id: str) -> dict[str, Any]:
+        return {"paused": False}
 
-    sleeps: list[float] = []
-    chunks = iter(
-        [{"step": 10, "done": False, "yielded": True}, {"step": 20, "done": True, "yielded": False}]
+    async def fake_flags(_run_id: str) -> tuple[bool, bool]:
+        return False, False
+
+    async def fake_finish(_run_id: str, state: str) -> dict[str, Any]:
+        return {"state": state}
+
+    class FakeScheduler:
+        async def has_waiting_interactive(self, _queue: str) -> bool:
+            return False
+
+    class FakeGpu:
+        async def run(self, fn: str, _args: Any, *, ctx: Any = None) -> dict[str, Any]:
+            assert fn == "forge_train_chunk"
+            return {"step": 10, "done": False, "yielded": True}
+
+    ctx = SimpleNamespace(
+        params={"run_id": "r1"},
+        is_cancelled=lambda: False,
+        raise_if_cancelled=lambda: None,
     )
 
-    class FakeHandle:
-        def __init__(self, res: dict[str, Any]) -> None:
-            self._res = res
+    monkeypatch.setattr(handlers, "forge_run_start", fake_start)
+    monkeypatch.setattr(handlers, "_forge_run_flags", fake_flags)
+    monkeypatch.setattr(handlers, "forge_run_finish", fake_finish)
 
-        def done(self) -> bool:
-            return True
-
-        def __await__(self) -> Any:
-            async def _ret() -> dict[str, Any]:
-                return self._res
-
-            return _ret().__await__()
-
-    async def fake_exec(fn: Any, *args: Any, **kwargs: Any) -> Any:
-        if fn is forge_wf.forge_run_start:
-            return {"paused": False}
-        if fn is forge_wf.forge_run_finish:
-            return {"state": args[1] if len(args) > 1 else kwargs.get("args", [None, "succeeded"])[1]}
-        return {}
-
-    def fake_start(fn: Any, *_args: Any, **_kwargs: Any) -> FakeHandle:
-        assert fn is forge_wf.forge_train_chunk
-        return FakeHandle(next(chunks))
-
-    async def fake_wait_condition(cond: Any) -> None:
-        assert cond() is True
-
-    async def fake_sleep(seconds: float) -> None:
-        sleeps.append(seconds)
-
-    monkeypatch.setattr(forge_wf.workflow, "execute_activity", fake_exec)
-    monkeypatch.setattr(forge_wf.workflow, "start_activity", fake_start)
-    monkeypatch.setattr(forge_wf.workflow, "wait_condition", fake_wait_condition)
-    monkeypatch.setattr(forge_wf.workflow, "sleep", fake_sleep)
-
-    wf = ForgeTrainWorkflow()
-    out = await wf.run("r1")
-    assert out == {"state": "succeeded"}
-    assert sleeps == [2]
+    with pytest.raises(JobYielded):
+        await handlers.handle_forge_train(ctx, FakeGpu(), FakeScheduler())  # type: ignore[arg-type]

@@ -45,8 +45,6 @@ def configure_logging(settings: Settings) -> None:
     # libvips reports every thread pool and deprecation through pyvips at INFO.
     for noisy in (
         "uvicorn.access",
-        "temporalio.activity",
-        "temporalio.workflow",
         "pyvips",
         "pyvips.voperation",
     ):

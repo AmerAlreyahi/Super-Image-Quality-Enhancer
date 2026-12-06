@@ -114,6 +114,41 @@ def cpu_info(root: Path = CGROUP_ROOT) -> CpuInfo:
     return CpuInfo(logical, round(usable, 2), psutil.cpu_percent(interval=None))
 
 
+def gpu_devices() -> list[dict[str, Any]]:
+    """Return available NVIDIA GPU info via pynvml without loading torch."""
+    try:
+        import pynvml
+    except Exception:
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        pynvml.nvmlInit()
+        try:
+            count = pynvml.nvmlDeviceGetCount()
+            for idx in range(count):
+                handle = pynvml.nvmlDeviceGetHandleByIndex(idx)
+                raw_name = pynvml.nvmlDeviceGetName(handle)
+                name = (
+                    raw_name.decode("utf-8", errors="replace")
+                    if isinstance(raw_name, bytes)
+                    else str(raw_name)
+                )
+                mem = pynvml.nvmlDeviceGetMemoryInfo(handle)
+                out.append(
+                    {
+                        "index": idx,
+                        "name": name,
+                        "memory_total_bytes": int(mem.total),
+                        "memory_free_bytes": int(mem.free),
+                    }
+                )
+        finally:
+            pynvml.nvmlShutdown()
+    except Exception:
+        return []
+    return out
+
+
 def snapshot(data_dir: Path) -> dict[str, Any]:
     disk = disk_info(data_dir)
     return {

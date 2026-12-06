@@ -11,7 +11,7 @@ target_metadata = Base.metadata
 
 
 def _url() -> str:
-    return context.config.get_main_option("sqlalchemy.url") or get_settings().database_url
+    return context.config.get_main_option("sqlalchemy.url") or get_settings().resolved_database_url
 
 
 def run_migrations_offline() -> None:
@@ -21,10 +21,15 @@ def run_migrations_offline() -> None:
 
 
 def _run_sync(connection) -> None:  # type: ignore[no-untyped-def]
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        render_as_batch=connection.dialect.name == "sqlite",
+    )
     with context.begin_transaction():
-        # Serialise concurrent `siqe init` runs (two containers starting at once).
-        connection.exec_driver_sql("SELECT pg_advisory_xact_lock(7363213)")
+        if connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("SELECT pg_advisory_xact_lock(7363213)")
         context.run_migrations()
 
 

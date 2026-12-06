@@ -159,11 +159,11 @@ export function applyEvent(client: QueryClient, event: ServerEvent): void {
 }
 
 /**
- * One WebSocket for the whole app. Reconnects with backoff; while it is down the queries
- * fall back to polling (see useFallbackInterval), so nothing on screen goes stale.
+ * One Server-Sent Events stream for the whole app. Reconnects with backoff; while it is down
+ * queries fall back to polling (see useFallbackInterval), so nothing on screen goes stale.
  */
 export function connectEvents(client: QueryClient): () => void {
-  let socket: WebSocket | null = null;
+  let source: EventSource | null = null;
   let retry = 1000;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
@@ -172,22 +172,23 @@ export function connectEvents(client: QueryClient): () => void {
   const open = () => {
     if (stopped) return;
     set("connecting");
-    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    socket = new WebSocket(`${scheme}://${window.location.host}/api/events`);
-    socket.onopen = () => {
+    source = new EventSource("/api/events/stream");
+    source.onopen = () => {
       retry = 1000;
       set("open");
       void client.invalidateQueries();
     };
-    socket.onmessage = (message) => {
+    source.onmessage = (message) => {
       try {
         applyEvent(client, JSON.parse(String(message.data)) as ServerEvent);
       } catch {
         // Ignore malformed frames; the next resync repairs state.
       }
     };
-    socket.onclose = () => {
+    source.onerror = () => {
       set("closed");
+      source?.close();
+      source = null;
       if (stopped) return;
       timer = setTimeout(open, retry);
       retry = Math.min(retry * 2, 15_000);
@@ -198,6 +199,6 @@ export function connectEvents(client: QueryClient): () => void {
   return () => {
     stopped = true;
     clearTimeout(timer);
-    socket?.close();
+    source?.close();
   };
 }

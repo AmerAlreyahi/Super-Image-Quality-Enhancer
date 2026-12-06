@@ -1,22 +1,19 @@
-"""Creating a flow run and its items, and starting its workflow."""
+"""Creating a flow run and its items."""
 
 import uuid
-from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from temporalio.client import Client
 
-from siqe.core.config import CPU_TASK_QUEUE, get_settings
+from siqe.core.config import get_settings
 from siqe.core.errors import AppError
 from siqe.db.base import utcnow
 from siqe.db.models import Asset, Flow, FlowRun, FlowRunItem, ItemState, Job, JobState, RunKind
 from siqe.flows.document import FlowDocument, check
 from siqe.flows.records import publish_run, run_folder
-from siqe.jobs.start import create_job
+from siqe.jobs.records import create_job
 
-RUN_TIMEOUT = timedelta(days=30)
 MAX_ITEMS = 20_000
 
 
@@ -63,7 +60,7 @@ async def create_run(
     dry_run: bool,
     source: dict[str, Any],
 ) -> tuple[FlowRun, Job]:
-    """Rows for a new run, its items and its job. The caller commits and starts the workflow."""
+    """Rows for a new run, its items and its job. The caller wakes the scheduler on commit."""
     document = runnable_document(flow)
     await require_models(session, document)
     if len(asset_ids) > MAX_ITEMS:
@@ -107,24 +104,15 @@ async def create_run(
         session,
         kind="flow.run",
         title=f"{label} {flow.name} on {count} image{'s' if count != 1 else ''}",
-        params={"flow_id": str(flow.id), "run_id": str(run.id), "dry_run": dry_run},
+        params={
+            "flow_id": str(flow.id),
+            "run_id": str(run.id),
+            "dry_run": dry_run,
+            "concurrency": get_settings().flow_concurrency,
+        },
+        priority="batch",
+        queue="cpu",
     )
     run.job_id = job.id
     await publish_run(session, run)
     return run, job
-
-
-def workflow_args(run: FlowRun) -> list[Any]:
-    return [str(run.id), 0, get_settings().flow_concurrency]
-
-
-async def start_run(client: Client, run: FlowRun, job: Job) -> None:
-    from siqe.workflows.flows import FlowRunWorkflow
-
-    await client.start_workflow(
-        FlowRunWorkflow.run,
-        args=workflow_args(run),
-        id=job.workflow_id or f"job-{job.id}",
-        task_queue=CPU_TASK_QUEUE,
-        execution_timeout=RUN_TIMEOUT,
-    )

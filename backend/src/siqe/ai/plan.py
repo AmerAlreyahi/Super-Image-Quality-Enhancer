@@ -17,6 +17,7 @@ from siqe.ai.manifest import CPU_ARCHS, TILED_ARCHS, ModelSpec
 from siqe.db.base import utcnow
 from siqe.db.models import WorkerHeartbeat
 from siqe.imaging.formats import OUTPUT_FORMATS
+from siqe.system.resources import gpu_devices
 
 DevicePreference = Literal["auto", "cpu"]
 
@@ -40,7 +41,14 @@ def device_key(kind: str, name: str) -> str:
 async def current_device(
     session: AsyncSession, preference: DevicePreference, heartbeat_s: float
 ) -> DeviceInfo:
-    """What the GPU worker last reported. CPU when there is no usable GPU or it was asked for."""
+    """Detect the active compute device (preferring NVML/CUDA in-process in Option D)."""
+    if preference == "cpu":
+        return DeviceInfo("cpu", "CPU", None, True)
+    gpus = gpu_devices()
+    if gpus:
+        g0 = gpus[0]
+        return DeviceInfo("cuda", str(g0.get("name", "GPU")), float(g0.get("memory_free_bytes", 0)), True)
+
     cutoff = utcnow() - timedelta(seconds=heartbeat_s * 3)
     rows = (
         await session.execute(
@@ -50,13 +58,12 @@ async def current_device(
         )
     ).scalars()
     worker = next((w for w in rows if w.last_seen >= cutoff), None)
-    online = worker is not None
-    if preference == "cpu" or worker is None or not (worker.info.get("torch") or {}).get("cuda"):
-        return DeviceInfo("cpu", "CPU", None, online)
-    gpus = worker.info.get("gpus") or []
-    name = gpus[0]["name"] if gpus else "GPU"
-    free = float(gpus[0]["memory_free_bytes"]) if gpus else None
-    return DeviceInfo("cuda", name, free, online)
+    if worker is not None and (worker.info.get("torch") or {}).get("cuda"):
+        worker_gpus = worker.info.get("gpus") or []
+        name = worker_gpus[0]["name"] if worker_gpus else "GPU"
+        free = float(worker_gpus[0]["memory_free_bytes"]) if worker_gpus else None
+        return DeviceInfo("cuda", name, free, True)
+    return DeviceInfo("cpu", "CPU", None, True)
 
 
 def output_size(spec: ModelSpec, width: int, height: int) -> tuple[int, int]:

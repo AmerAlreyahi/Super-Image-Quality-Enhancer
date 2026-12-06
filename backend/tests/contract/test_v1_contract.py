@@ -14,7 +14,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from siqe.api.deps import events_dep, settings_dep, temporal_dep
+from siqe.api.deps import events_dep, scheduler_dep, settings_dep
 from siqe.api.v1 import router as v1_router_mod
 from siqe.api.v1.router import _sse_format
 from siqe.auth import middleware
@@ -124,33 +124,47 @@ class _FakeSession:
         return _FakeScalarResult([])
 
 
-class _FakeHandle:
-    def __init__(self) -> None:
-        self.cancelled = False
-
-    async def cancel(self) -> None:
-        self.cancelled = True
-
-
-class _FakeTemporalClient:
-    def __init__(self) -> None:
+class _FakeScheduler:
+    def __init__(self, db: _FakeSession) -> None:
+        self._db = db
         self.started: list[str] = []
-        self.handles: dict[str, _FakeHandle] = {}
+        self.cancelled: list[uuid.UUID] = []
 
-    async def start_workflow(self, _wf: Any, *, id: str, **_kwargs: Any) -> None:
-        self.started.append(id)
-        self.handles[id] = _FakeHandle()
+    async def enqueue(
+        self,
+        session: Any,
+        *,
+        kind: str,
+        title: str,
+        params: dict[str, Any],
+        priority: str = "interactive",
+        queue: str = "cpu",
+        client_ref: str | None = None,
+        key_id: uuid.UUID | None = None,
+        max_attempts: int = 3,
+    ) -> Job:
+        job = Job(
+            id=uuid.uuid4(),
+            kind=kind,
+            title=title[:200],
+            params=params,
+            state=JobState.queued,
+            progress=0.0,
+            message="",
+            priority=priority,
+            queue=queue,
+            max_attempts=max_attempts,
+            client_ref=client_ref,
+            key_id=key_id,
+        )
+        job.workflow_id = f"job-{job.id}"
+        session.add(job)
+        self.started.append(job.workflow_id)
+        return job
 
-    def get_workflow_handle(self, wid: str) -> _FakeHandle:
-        return self.handles.setdefault(wid, _FakeHandle())
-
-
-class _FakeTemporalGateway:
-    def __init__(self) -> None:
-        self.fake = _FakeTemporalClient()
-
-    async def client(self) -> _FakeTemporalClient:
-        return self.fake
+    async def cancel(self, _session: Any, job_id: uuid.UUID) -> Job:
+        self.cancelled.append(job_id)
+        return self._db.jobs[job_id]
 
 
 def _png_bytes(width: int = 32, height: int = 24) -> bytes:
@@ -164,8 +178,8 @@ def v1_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient,
     db = _FakeSession()
     settings = Settings(_env_file=None, data_dir=tmp_path, api_auth="keys")
     store = MediaStore(tmp_path)
-    hub = EventHub("postgresql://unused")
-    temporal = _FakeTemporalGateway()
+    hub = EventHub(in_process=True)
+    scheduler = _FakeScheduler(db)
 
     run_key = "siqe_" + "r" * 43
     full_key = "siqe_" + "a" * 43
@@ -195,9 +209,6 @@ def v1_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient,
         return db.models[spec.id]
 
     monkeypatch.setattr(v1_router_mod, "require_installed", fake_require_installed)
-    monkeypatch.setattr("siqe.jobs.service.publish", lambda *_a, **_kw: _noop())
-    monkeypatch.setattr("siqe.jobs.start.publish", lambda *_a, **_kw: _noop())
-    monkeypatch.setattr("siqe.jobs.service.start_workflow", _fake_start_workflow(temporal))
 
     monkeypatch.setattr(v1_router_mod.embedder, "installed", lambda: True)
     monkeypatch.setattr(
@@ -233,24 +244,12 @@ def v1_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient,
 
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[settings_dep] = lambda: settings
-    app.dependency_overrides[temporal_dep] = lambda: temporal
+    app.dependency_overrides[scheduler_dep] = lambda: scheduler
     app.dependency_overrides[events_dep] = lambda: hub
 
     client = TestClient(app)
     client.headers["Authorization"] = f"Bearer {full_key}"
     return client, db, settings
-
-
-async def _noop() -> None:
-    return None
-
-
-def _fake_start_workflow(temporal: _FakeTemporalGateway) -> Any:
-    async def _start(session: Any, _temporal: Any, job: Job, _wf: Any, _args: Any) -> None:
-        await temporal.fake.start_workflow(_wf, id=job.workflow_id or f"job-{job.id}")
-        await session.commit()
-
-    return _start
 
 
 def test_v1_health_and_capabilities_etag(v1_env: tuple[TestClient, _FakeSession, Settings]) -> None:

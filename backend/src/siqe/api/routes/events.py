@@ -1,29 +1,58 @@
 import asyncio
+import json
+from collections.abc import AsyncIterator
+from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 
-from siqe.events.bus import EventHub
+from siqe.api.deps import EventsDep, SettingsDep
 
 router = APIRouter(tags=["events"])
 
-PING_SECONDS = 25
+KEEPALIVE_SECONDS = 15
 
 
-@router.websocket("/events")
-async def events_socket(ws: WebSocket) -> None:
-    """Live events: ``job.updated``, ``worker.heartbeat``, ``events.resync`` and ``ping``."""
-    hub: EventHub = ws.app.state.events
-    await ws.accept()
-    queue = hub.subscribe()
-    try:
-        await ws.send_json({"type": "events.hello", "data": {"version": ws.app.state.settings.version}})
-        while True:
-            try:
-                event = await asyncio.wait_for(queue.get(), timeout=PING_SECONDS)
-            except TimeoutError:
-                event = {"type": "ping", "data": {}}
-            await ws.send_json(event)
-    except (WebSocketDisconnect, RuntimeError):
-        pass
-    finally:
-        hub.unsubscribe(queue)
+def _sse_frame(event_name: str, data: dict[str, Any], event_id: int | None = None) -> str:
+    lines: list[str] = [f"event: {event_name}"]
+    if event_id is not None:
+        lines.append(f"id: {event_id}")
+    lines.append(f"data: {json.dumps(data, default=str, separators=(',', ':'))}")
+    return "\n".join(lines) + "\n\n"
+
+
+@router.get("/events/stream", summary="Server-Sent Events stream for UI live updates")
+async def events_stream(request: Request, hub: EventsDep, settings: SettingsDep) -> StreamingResponse:
+    """Live events over SSE (`events.hello`, `job.updated`, `flow.run`, `forge.*`, `model.updated`)."""
+    last_id_hdr = request.headers.get("last-event-id")
+    last_id = int(last_id_hdr) if last_id_hdr and last_id_hdr.isdigit() else None
+
+    async def generate() -> AsyncIterator[str]:
+        queue: asyncio.Queue[dict[str, Any]] = hub.subscribe()
+        try:
+            yield _sse_frame("message", {"type": "events.hello", "data": {"version": settings.version}})
+            if last_id is not None:
+                for eid, ev in hub.replay_since(last_id):
+                    yield _sse_frame("message", {"type": ev.get("type"), "data": ev.get("data", {})}, eid)
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    ev = await asyncio.wait_for(queue.get(), timeout=KEEPALIVE_SECONDS)
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                ev_id = ev.get("_event_id")
+                yield _sse_frame(
+                    "message",
+                    {"type": ev.get("type"), "data": ev.get("data", {})},
+                    int(ev_id) if isinstance(ev_id, int) else None,
+                )
+        finally:
+            hub.unsubscribe(queue)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

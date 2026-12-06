@@ -1,14 +1,8 @@
-"""Progress reporting from inside activities.
-
-Writes are throttled so a fast loop (one call per tile) can't flood the database, and every
-report doubles as a Temporal heartbeat so a stuck activity is detected and retried.
-"""
+"""Progress reporting from inside job handlers and worker subprocesses."""
 
 import time
 import uuid
 from typing import Any
-
-from temporalio import activity
 
 from siqe.db.models import JobState
 from siqe.db.session import session_scope
@@ -24,10 +18,6 @@ class ProgressReporter:
         self.min_interval = min_interval
         self._last_write = 0.0
 
-    def _heartbeat(self, details: Any) -> None:
-        if activity.in_activity():
-            activity.heartbeat(details)
-
     async def report(
         self,
         fraction: float,
@@ -36,15 +26,13 @@ class ProgressReporter:
         force: bool = False,
         details: dict[str, Any] | None = None,
     ) -> None:
-        """``details`` ride along in the heartbeat; a retried activity reads them to resume."""
+        """Report throttled progress and persist checkpoints through the active JobContext."""
         overall = self.start + self.span * max(0.0, min(1.0, fraction))
-        if not activity.in_activity():
-            ctx = get_current_job_context()
-            if ctx is not None:
-                ctx.raise_if_cancelled()
-                await ctx.report(overall, message, force=force, checkpoint=details)
-                return
-        self._heartbeat({"progress": overall, "message": message, **(details or {})})
+        ctx = get_current_job_context()
+        if ctx is not None:
+            ctx.raise_if_cancelled()
+            await ctx.report(overall, message, force=force, checkpoint=details)
+            return
         now = time.monotonic()
         if not force and now - self._last_write < self.min_interval:
             return
@@ -58,7 +46,7 @@ class ProgressReporter:
 
 
 class HeartbeatOnly:
-    """Same interface as ProgressReporter, for steps inside a larger job: heartbeats, no writes."""
+    """Checks cooperative cancellation during long CPU/flow steps without writing progress rows."""
 
     async def report(
         self,
@@ -68,9 +56,6 @@ class HeartbeatOnly:
         force: bool = False,
         details: dict[str, Any] | None = None,
     ) -> None:
-        if activity.in_activity():
-            activity.heartbeat({"progress": fraction, "message": message, **(details or {})})
-            return
         ctx = get_current_job_context()
         if ctx is not None:
             ctx.raise_if_cancelled()

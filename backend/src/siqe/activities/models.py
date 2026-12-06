@@ -9,8 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 from siqe.activities.threaded import ThreadProgress, run_threaded
 from siqe.ai.registry import (
@@ -33,7 +31,6 @@ from siqe.jobs.progress import ProgressReporter
 RETRYABLE = frozenset({"model.download_failed"})
 
 
-@activity.defn
 async def install_model(job_id: str, model_id: str) -> dict[str, Any]:
     spec = get_spec(model_id)
     reporter = ProgressReporter(job_id)
@@ -54,11 +51,12 @@ async def install_model(job_id: str, model_id: str) -> dict[str, Any]:
     try:
         path = await run_threaded(work, reporter)
     except AppError as exc:
-        raise ApplicationError(
+        raise AppError(
+            exc.code,
             exc.detail,
-            {"code": exc.code, "fix": exc.fix},
-            type=exc.code,
-            non_retryable=exc.code not in RETRYABLE,
+            status=exc.status,
+            fix=exc.fix,
+            retryable=exc.code in RETRYABLE,
         ) from exc
 
     async with session_scope() as session:
@@ -79,7 +77,6 @@ class ModelFailure:
     message: str
 
 
-@activity.defn
 async def mark_model_failed(failure: ModelFailure) -> None:
     spec = get_spec(failure.model_id)
     async with session_scope() as session:
@@ -147,7 +144,6 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-@activity.defn
 async def import_onnx(req: OnnxImport) -> dict[str, Any]:
     """Check an uploaded ONNX file by running it, then install it as a model."""
     from siqe.ai.onnx_import import probe, speed_label, task_for
@@ -174,9 +170,7 @@ async def import_onnx(req: OnnxImport) -> dict[str, Any]:
         try:
             await run_threaded(work, reporter)
         except AppError as exc:
-            raise ApplicationError(
-                exc.detail, {"code": exc.code, "fix": exc.fix}, type=exc.code, non_retryable=True
-            ) from exc
+            raise AppError(exc.code, exc.detail, status=422, fix=exc.fix, retryable=False) from exc
 
     spec = get_spec(req.model_id)
     async with session_scope() as session:
@@ -203,7 +197,6 @@ def _discard(req: OnnxImport) -> None:
     shutil.rmtree(user_staging(req.model_id), ignore_errors=True)
 
 
-@activity.defn
 async def discard_onnx_upload(req: OnnxImport) -> None:
     """Remove the upload and the reserved folder of an import that failed (idempotent)."""
     await asyncio.to_thread(_discard, req)
