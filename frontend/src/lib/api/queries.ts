@@ -5,14 +5,22 @@ import { keys, upsertJob } from "./keys";
 
 export { keys, upsertJob };
 
-/** Poll faster while the live event stream is down, so the UI never freezes. */
-function useFallbackInterval(liveMs: number | false, fallbackMs: number) {
-  const connected = useEventsStore((s) => s.status === "open");
+export function resolveFallbackInterval(
+  connected: boolean,
+  liveMs: number | false,
+  fallbackMs: number,
+): number | false {
   return connected ? liveMs : fallbackMs;
 }
 
+/** Poll faster while the live event stream is down, so the UI never freezes. */
+function useFallbackInterval(liveMs: number | false, fallbackMs: number) {
+  const connected = useEventsStore((s) => s.status === "open");
+  return resolveFallbackInterval(connected, liveMs, fallbackMs);
+}
+
 export function useSystem() {
-  const refetchInterval = useFallbackInterval(15_000, 5_000);
+  const refetchInterval = useFallbackInterval(false, 5_000);
   return useQuery({
     queryKey: keys.system,
     queryFn: async () => unwrap(await api.GET("/api/system")),
