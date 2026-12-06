@@ -98,3 +98,14 @@ Re-measured on 2026-12-06 13:08:31 UTC after three idle-waste changes (`3267a49`
 Per-container idle snapshot after the fixes (`db`: 4.33% CPU / 131.1 MiB; `temporal`: 3.28% CPU / 120.7 MiB; `api`: 0.17% CPU / 110.4 MiB; `web`: 0.00% / 13.6 MiB; `worker`: 0.00% / 106.4 MiB; `worker-gpu`: 0.00% / 364.4 MiB).
 
 **Takeaway:** Cutting worker heartbeats (10 s → 60 s) and turning off the unused import-folder schedule cut `siqe` DB commits nearly in half (48.2%) and `temporal_visibility` commits by 80.4%, removing 198 DB commits/min. However, **93.6% of the remaining idle commits (430.4/min)** come from Temporal server's own internal background polling/shard loops against PostgreSQL—confirming why S3 Option D (replacing Temporal + PostgreSQL with one `siqe serve` process + SQLite) is required to reach ~0% idle CPU and zero idle DB writes.
+
+## 8. S1 Forge Yield Contention (Before → After)
+
+Re-measured on 2026-12-06 13:39:53 UTC after `63eb608` (Forge training chunks check every 1 s for waiting interactive AI jobs and yield at the next step boundary with a checkpoint saved, pausing 2 s before re-queuing):
+
+| Metric | Before (S0 baseline) | After (S1 Forge yield) | Change | Ratio |
+|---|---|---|---|---|
+| AI Lab 160×120 click → first progress while Forge trains (CPU) | 186.49 s | 30.19 s | **83.8% faster** | **6.18×** |
+| AI Lab 160×120 total time while Forge trains (CPU) | 186.75 s | 31.52 s | **83.1% faster** | **5.92×** |
+
+Note: `worker-gpu` logged `forge.yield_for_interactive` at `13:39:22.218Z` (within ~1 s of the AI Lab job arriving); most of the remaining `30.19 s` was CPU cold-loading and running the first tile of Real-ESRGAN x4plus (`67 MB` RRDBNet) on CPU. RTX 3090 GPU contention timing remains **unverified** until `make up-gpu` is available.

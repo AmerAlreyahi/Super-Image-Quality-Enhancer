@@ -62,6 +62,8 @@ User-facing changes to SIQE Studio. The format follows [Keep a Changelog](https:
 
 ### Changed
 
+- **Interactive AI jobs no longer wait behind Forge training:** active Forge training chunks yield at the next step boundary (saving their checkpoint) whenever an interactive AI job is waiting, cutting CPU contention wait from 186.5 s to 30.2 s (6.2× faster, mostly CPU model load).
+- **Scoped API keys & bind guard:** `siqe keys create` accepts `--scope run,embed,admin`, and the server refuses to start on a non-loopback `SIQE_BIND` with `SIQE_API_AUTH=off`.
 - **Lower idle background work:** the web app no longer polls `/api/system` while the live WebSocket stream is open, worker heartbeats default to every 60 seconds (`SIQE_WORKER_HEARTBEAT_SECONDS=60`, down from 10 s), and automatic import-folder polling defaults to off (`SIQE_IMPORT_SCAN_SECONDS=0`; "Check now" still works, or set e.g. `60` to re-enable periodic scans).
 - The app shows the SIQE crystal logo at the top left and on the sign-in screen.
 - Big AVIF exports are about three times faster (an 8K image: 18 seconds instead of 52), for files about 15% larger. Exports with a target size on large images are quicker too.
