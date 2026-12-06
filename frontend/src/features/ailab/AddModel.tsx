@@ -6,9 +6,9 @@ import { Chip } from "@/components/ui/Chip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import type { Job } from "@/lib/api/client";
 import { keys, upsertJob } from "@/lib/api/keys";
+import { useJob } from "@/lib/api/shared";
+import { uploadModel } from "@/lib/api/uploads";
 import { formatBytes } from "@/lib/format";
-import { useJob } from "../studio/api";
-import { uploadModel } from "../studio/uploads";
 
 const INPUT =
   "h-8 rounded-md border border-line-2 bg-panel-2 px-2 text-[12.5px] text-fg outline-none focus:border-cyan";

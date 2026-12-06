@@ -10,22 +10,13 @@ import {
   unwrapEmpty,
 } from "@/lib/api/client";
 import { keys, removeById, upsertById, upsertJob } from "@/lib/api/keys";
-import { useCatalog, useJob } from "@/lib/api/shared";
+import { useAssets, useCatalog, useJob } from "@/lib/api/shared";
 import { useEventsStore } from "@/lib/events";
 
-export { useCatalog, useJob };
+export { useAssets, useCatalog, useJob };
 
 function useFallback(ms: number): number | false {
   return useEventsStore((s) => s.status === "open") ? false : ms;
-}
-
-export function useAssets() {
-  const refetchInterval = useFallback(4_000);
-  return useQuery({
-    queryKey: keys.assets,
-    queryFn: async () => unwrap(await api.GET("/api/assets", { params: { query: { limit: 500 } } })),
-    refetchInterval,
-  });
 }
 
 export function useEdits(assetId: string | undefined) {

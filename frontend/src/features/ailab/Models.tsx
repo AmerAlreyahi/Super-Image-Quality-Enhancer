@@ -16,8 +16,8 @@ import { ForgeIcon } from "@/components/ui/Logo";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { errorMessage, type Model, type ModelTask } from "@/lib/api/client";
 import { useCancelJob } from "@/lib/api/queries";
+import { useJob } from "@/lib/api/shared";
 import { formatBytes } from "@/lib/format";
-import { useJob } from "../studio/api";
 import { AddModel } from "./AddModel";
 import { useInstallModel, useRemoveModel } from "./api";
 

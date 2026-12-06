@@ -1,4 +1,7 @@
 import type { OpParam, OpSpec } from "@/lib/api/client";
+import { formatDimensions } from "@/lib/format";
+
+export { formatDimensions };
 
 /** Display a parameter value: signed for ranges that cross zero, with its unit. */
 export function formatParam(param: OpParam, value: number): string {
@@ -12,14 +15,6 @@ export function formatParam(param: OpParam, value: number): string {
 export function summarizeOp(spec: OpSpec, params: Record<string, number>): string {
   if (spec.params.length === 0) return "On";
   return spec.params.map((p) => formatParam(p, params[p.name] ?? p.default)).join(" · ");
-}
-
-export function formatDimensions(
-  width: number | null | undefined,
-  height: number | null | undefined,
-): string {
-  if (!width || !height) return "–";
-  return `${width.toLocaleString()} × ${height.toLocaleString()}`;
 }
 
 export function megapixels(width: number, height: number): string {

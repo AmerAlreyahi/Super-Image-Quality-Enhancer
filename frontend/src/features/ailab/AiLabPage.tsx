@@ -11,13 +11,13 @@ import {
   SplitSquareHorizontal,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Filmstrip } from "@/components/Filmstrip";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import type { Asset } from "@/lib/api/client";
-import { useAssets } from "../studio/api";
-import { Filmstrip } from "../studio/components/Filmstrip";
-import { formatDimensions } from "../studio/format";
-import { useUploader } from "../studio/useUploader";
+import { useAssets } from "@/lib/api/shared";
+import { formatDimensions } from "@/lib/format";
+import { useUploader } from "@/lib/useUploader";
 import { useChildren, useModels } from "./api";
 import { type CompareMode, DeepCompare } from "./DeepCompare";
 import { EraseCanvas } from "./EraseCanvas";

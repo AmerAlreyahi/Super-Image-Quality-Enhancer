@@ -41,6 +41,14 @@ export function formatDate(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+export function formatDimensions(
+  width: number | null | undefined,
+  height: number | null | undefined,
+): string {
+  if (!width || !height) return "–";
+  return `${width.toLocaleString()} × ${height.toLocaleString()}`;
+}
+
 /** Severity of a usage fraction, used by meters: under 70% is fine, 70–90% warn, above 90% critical. */
 export function usageSeverity(fraction: number): "ok" | "warn" | "err" {
   if (fraction >= 0.9) return "err";

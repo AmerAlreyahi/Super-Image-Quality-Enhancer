@@ -11,6 +11,15 @@ export function useCatalog() {
   });
 }
 
+export function useAssets() {
+  const refetchInterval = useFallbackInterval(false, 4_000);
+  return useQuery({
+    queryKey: keys.assets,
+    queryFn: async () => unwrap(await api.GET("/api/assets", { params: { query: { limit: 500 } } })),
+    refetchInterval,
+  });
+}
+
 export function useJob(id: string | null | undefined) {
   const refetchInterval = useFallbackInterval(false, 2_000);
   const client = useQueryClient();
