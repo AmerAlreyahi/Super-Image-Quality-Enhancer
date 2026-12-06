@@ -3967,6 +3967,719 @@
           }
         }
       }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Liveness check (no auth required)",
+        "operationId": "v1_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1HealthOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Server devices, tasks, installed models, path roots and limits",
+        "operationId": "v1_capabilities_api_v1_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1CapabilitiesOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inputs/{input_id}": {
+      "head": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Check whether a content-addressed input already exists on the server",
+        "operationId": "v1_head_input_api_v1_inputs__input_id__head",
+        "parameters": [
+          {
+            "name": "input_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Input Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Upload raw image bytes keyed by SHA-256 (no previews or indexing)",
+        "operationId": "v1_put_input_api_v1_inputs__input_id__put",
+        "parameters": [
+          {
+            "name": "input_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Input Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InputOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Create a /api/v1 AI job (supports Idempotency-Key and dry_run)",
+        "operationId": "v1_create_job_api_v1_jobs_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1JobCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "List /api/v1 jobs for the caller key",
+        "operationId": "v1_list_jobs_api_v1_jobs_get",
+        "parameters": [
+          {
+            "name": "client_ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client Ref"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1JobListOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Get /api/v1 job status and outputs",
+        "operationId": "v1_get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Delete a /api/v1 job and its output files",
+        "operationId": "v1_delete_job_api_v1_jobs__job_id__delete",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Cancel a /api/v1 job (202 if cancelling, 200 if already finished)",
+        "operationId": "v1_cancel_job_api_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/outputs/{name}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Stream a /api/v1 output file with ETag and Range support",
+        "operationId": "v1_download_output_api_v1_jobs__job_id__outputs__name__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Server-Sent Events stream for /api/v1 jobs",
+        "operationId": "v1_events_api_v1_events_get",
+        "parameters": [
+          {
+            "name": "jobs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated job IDs to filter.",
+              "title": "Jobs"
+            },
+            "description": "Comma-separated job IDs to filter."
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Server-Sent Events stream for a single /api/v1 job",
+        "operationId": "v1_job_events_api_v1_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/embeddings/text": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Embed one or more search text queries using CLIP",
+        "operationId": "v1_embed_text_api_v1_embeddings_text_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1TextEmbedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1EmbeddingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/embeddings/models/{model_id}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Return embedding model metadata and text_bias vector",
+        "operationId": "v1_embed_model_info_api_v1_embeddings_models__model_id__get",
+        "parameters": [
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1EmbedModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/embeddings/image": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Embed a batch of image thumbnails (\u2264 64 files, \u2264 512 px)",
+        "operationId": "v1_embed_images_api_v1_embeddings_image_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_v1_embed_images_api_v1_embeddings_image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1EmbeddingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analyze": {
+      "post": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Return zero-shot CLIP tags and/or face detections for uploaded thumbnails",
+        "operationId": "v1_analyze_api_v1_analyze_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_v1_analyze_api_v1_analyze_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1AnalyzeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4861,6 +5574,55 @@
           "signed_in"
         ],
         "title": "AuthStatusOut"
+      },
+      "Body_v1_analyze_api_v1_analyze_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "want": {
+            "type": "string",
+            "title": "Want",
+            "default": "tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_v1_analyze_api_v1_analyze_post"
+      },
+      "Body_v1_embed_images_api_v1_embeddings_image_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "clip-vit-b32"
+          },
+          "encoding": {
+            "type": "string",
+            "title": "Encoding",
+            "default": "f32"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_v1_embed_images_api_v1_embeddings_image_post"
       },
       "CatalogOut": {
         "properties": {
@@ -7772,6 +8534,17 @@
         ],
         "title": "JobOut"
       },
+      "JobState": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled"
+        ],
+        "title": "JobState"
+      },
       "LibraryCountsOut": {
         "properties": {
           "all": {
@@ -9030,6 +9803,1103 @@
           "job"
         ],
         "title": "UploadOut"
+      },
+      "V1AnalyzeItemOut": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/V1TagScoreOut"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/V1FaceOut"
+            },
+            "type": "array",
+            "title": "Faces"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "title": "V1AnalyzeItemOut"
+      },
+      "V1AnalyzeOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/V1AnalyzeItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "V1AnalyzeOut"
+      },
+      "V1CapabilitiesOut": {
+        "properties": {
+          "server": {
+            "$ref": "#/components/schemas/V1ServerInfo"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/V1DeviceInfo"
+            },
+            "type": "array",
+            "title": "Devices"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/V1TaskInfo"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "analyze": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Analyze"
+          },
+          "input_modes": {
+            "$ref": "#/components/schemas/V1InputModes"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/V1LimitsOut"
+          },
+          "events": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Events"
+          },
+          "retention": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Retention"
+          }
+        },
+        "type": "object",
+        "required": [
+          "server",
+          "devices",
+          "tasks",
+          "analyze",
+          "input_modes",
+          "limits",
+          "retention"
+        ],
+        "title": "V1CapabilitiesOut"
+      },
+      "V1ClientMeta": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "type": "object",
+        "title": "V1ClientMeta"
+      },
+      "V1DeviceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gpu",
+              "cpu"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "vram_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Mb"
+          },
+          "vram_free_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Free Mb"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "ram_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ram Mb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "title": "V1DeviceInfo"
+      },
+      "V1EmbedItemOut": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "title": "V1EmbedItemOut"
+      },
+      "V1EmbedModelOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "dims": {
+            "type": "integer",
+            "title": "Dims"
+          },
+          "input_px": {
+            "type": "integer",
+            "title": "Input Px"
+          },
+          "text_bias": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Text Bias"
+          },
+          "score_formula": {
+            "type": "string",
+            "title": "Score Formula",
+            "default": "dot(image_vector, text_vector - text_bias)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "model_version",
+          "dims",
+          "input_px",
+          "text_bias"
+        ],
+        "title": "V1EmbedModelOut"
+      },
+      "V1EmbeddingsOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "dims": {
+            "type": "integer",
+            "title": "Dims"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "f32",
+              "f16-b64"
+            ],
+            "title": "Encoding"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/V1EmbedItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "model_version",
+          "dims",
+          "encoding",
+          "items"
+        ],
+        "title": "V1EmbeddingsOut"
+      },
+      "V1FaceOut": {
+        "properties": {
+          "box": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Box"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "landmarks": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Landmarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "box",
+          "score",
+          "landmarks"
+        ],
+        "title": "V1FaceOut"
+      },
+      "V1HealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "api": {
+            "type": "string",
+            "const": "v1",
+            "title": "Api",
+            "default": "v1"
+          }
+        },
+        "type": "object",
+        "title": "V1HealthOut"
+      },
+      "V1InputModes": {
+        "properties": {
+          "upload": {
+            "type": "boolean",
+            "title": "Upload",
+            "default": true
+          },
+          "path_roots": {
+            "items": {
+              "$ref": "#/components/schemas/V1PathRootInfo"
+            },
+            "type": "array",
+            "title": "Path Roots"
+          }
+        },
+        "type": "object",
+        "title": "V1InputModes"
+      },
+      "V1InputOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "width",
+          "height",
+          "format",
+          "bytes",
+          "expires_at"
+        ],
+        "title": "V1InputOut"
+      },
+      "V1InputRef": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/V1PathRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "V1InputRef"
+      },
+      "V1JobCreateIn": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "upscale",
+              "denoise",
+              "deblur",
+              "colorize",
+              "erase",
+              "background",
+              "face_restore",
+              "embed"
+            ],
+            "title": "Task"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "auto"
+          },
+          "input": {
+            "$ref": "#/components/schemas/V1InputRef"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "output": {
+            "$ref": "#/components/schemas/V1OutputSpec"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "interactive",
+              "batch"
+            ],
+            "title": "Priority",
+            "default": "interactive"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/V1ClientMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "input"
+        ],
+        "title": "V1JobCreateIn"
+      },
+      "V1JobLinksOut": {
+        "properties": {
+          "self": {
+            "type": "string",
+            "title": "Self"
+          },
+          "events": {
+            "type": "string",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "self",
+          "events"
+        ],
+        "title": "V1JobLinksOut"
+      },
+      "V1JobListOut": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/V1JobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs"
+        ],
+        "title": "V1JobListOut"
+      },
+      "V1JobOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress",
+            "default": 0.0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/V1PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
+          "links": {
+            "$ref": "#/components/schemas/V1JobLinksOut"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/V1OutputFileOut"
+            },
+            "type": "array",
+            "title": "Outputs"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "task",
+          "model",
+          "links"
+        ],
+        "title": "V1JobOut"
+      },
+      "V1LimitsOut": {
+        "properties": {
+          "max_upload_mb": {
+            "type": "integer",
+            "title": "Max Upload Mb"
+          },
+          "max_input_megapixels": {
+            "type": "integer",
+            "title": "Max Input Megapixels"
+          },
+          "max_output_megapixels": {
+            "type": "integer",
+            "title": "Max Output Megapixels"
+          },
+          "max_active_jobs_per_key": {
+            "type": "integer",
+            "title": "Max Active Jobs Per Key"
+          },
+          "embed_batch_max": {
+            "type": "integer",
+            "title": "Embed Batch Max",
+            "default": 64
+          },
+          "embed_max_side_px": {
+            "type": "integer",
+            "title": "Embed Max Side Px",
+            "default": 512
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_upload_mb",
+          "max_input_megapixels",
+          "max_output_megapixels",
+          "max_active_jobs_per_key"
+        ],
+        "title": "V1LimitsOut"
+      },
+      "V1ModelInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "scale": {
+            "type": "integer",
+            "title": "Scale"
+          },
+          "installed": {
+            "type": "boolean",
+            "title": "Installed"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Devices"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "dims": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dims"
+          },
+          "input_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Px"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "scale",
+          "installed",
+          "devices",
+          "license",
+          "source"
+        ],
+        "title": "V1ModelInfo"
+      },
+      "V1OutputFileOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "href": {
+            "type": "string",
+            "title": "Href"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "media_type",
+          "bytes",
+          "sha256",
+          "width",
+          "height",
+          "href"
+        ],
+        "title": "V1OutputFileOut"
+      },
+      "V1OutputSpec": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "png",
+              "jpeg",
+              "webp",
+              "avif",
+              "tiff"
+            ],
+            "title": "Format",
+            "default": "png"
+          },
+          "strip_metadata": {
+            "type": "boolean",
+            "title": "Strip Metadata",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "V1OutputSpec"
+      },
+      "V1PathRef": {
+        "properties": {
+          "root": {
+            "type": "string",
+            "title": "Root"
+          },
+          "rel": {
+            "type": "string",
+            "title": "Rel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "root",
+          "rel"
+        ],
+        "title": "V1PathRef"
+      },
+      "V1PathRootInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "V1PathRootInfo"
+      },
+      "V1PlanOut": {
+        "properties": {
+          "output_width": {
+            "type": "integer",
+            "title": "Output Width"
+          },
+          "output_height": {
+            "type": "integer",
+            "title": "Output Height"
+          },
+          "output_megapixels": {
+            "type": "number",
+            "title": "Output Megapixels"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "tiles": {
+            "type": "integer",
+            "title": "Tiles"
+          },
+          "estimated_seconds": {
+            "type": "number",
+            "title": "Estimated Seconds"
+          },
+          "disk_bytes": {
+            "type": "integer",
+            "title": "Disk Bytes"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "output_width",
+          "output_height",
+          "output_megapixels",
+          "device",
+          "tiles",
+          "estimated_seconds",
+          "disk_bytes"
+        ],
+        "title": "V1PlanOut"
+      },
+      "V1ServerInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "SIQE"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "api_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Api Versions",
+            "default": [
+              "v1"
+            ]
+          },
+          "instance_id": {
+            "type": "string",
+            "title": "Instance Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "instance_id"
+        ],
+        "title": "V1ServerInfo"
+      },
+      "V1TagScoreOut": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "score"
+        ],
+        "title": "V1TagScoreOut"
+      },
+      "V1TaskInfo": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inputs"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/V1ModelInfo"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "default_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "models"
+        ],
+        "title": "V1TaskInfo"
+      },
+      "V1TextEmbedIn": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "clip-vit-b32"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Texts"
+          },
+          "normalize": {
+            "type": "boolean",
+            "title": "Normalize",
+            "default": true
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "f32",
+              "f16-b64"
+            ],
+            "title": "Encoding",
+            "default": "f32"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texts"
+        ],
+        "title": "V1TextEmbedIn"
       },
       "ValidationError": {
         "properties": {

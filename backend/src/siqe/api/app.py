@@ -18,6 +18,7 @@ from siqe.api.routes import (
     system,
     updates,
 )
+from siqe.api.v1.router import router as v1_router
 from siqe.auth.middleware import ApiKeyAuth
 from siqe.core.config import get_settings
 from siqe.core.errors import register_error_handlers
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     api = APIRouter(prefix="/api")
     for module in (health, access, system, jobs, assets, library, flows, forge, models, ai, updates, events):
         api.include_router(module.router)
+    api.include_router(v1_router)
     app.include_router(api)
     app.add_middleware(ApiKeyAuth, enabled=settings.api_auth == "keys")
     return app

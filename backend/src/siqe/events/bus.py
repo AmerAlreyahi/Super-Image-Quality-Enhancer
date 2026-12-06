@@ -9,6 +9,7 @@ events instead of growing memory without limit.
 import asyncio
 import contextlib
 import json
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -50,6 +51,8 @@ class EventHub:
         self._dsn = dsn
         self._connect = connect
         self._subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
+        self._history: deque[tuple[int, dict[str, Any]]] = deque(maxlen=SUBSCRIBER_QUEUE_SIZE)
+        self._seq = 0
         self._task: asyncio.Task[None] | None = None
         self._stopping = asyncio.Event()
         self.connected = False
@@ -63,11 +66,18 @@ class EventHub:
         self._subscribers.discard(queue)
 
     def dispatch(self, event: dict[str, Any]) -> None:
+        self._seq += 1
+        stamped = {**event, "_event_id": self._seq}
+        self._history.append((self._seq, stamped))
         for queue in list(self._subscribers):
             if queue.full():
                 with contextlib.suppress(asyncio.QueueEmpty):
                     queue.get_nowait()
-            queue.put_nowait(event)
+            queue.put_nowait(stamped)
+
+    def replay_since(self, last_id: int) -> list[tuple[int, dict[str, Any]]]:
+        """Return buffered events with id > ``last_id`` in emission order."""
+        return [(eid, ev) for eid, ev in self._history if eid > last_id]
 
     def _on_notify(self, _conn: object, _pid: int, _channel: str, payload: str) -> None:
         try:

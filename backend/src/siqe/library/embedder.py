@@ -99,19 +99,35 @@ def _tag_vectors() -> np.ndarray:
     return m.tag_vectors
 
 
-def choose_tags(vectors: np.ndarray, tag_vectors: np.ndarray, names: list[str]) -> list[list[str]]:
-    """Zero-shot tags per image: softmax at CLIP's temperature, best first."""
+def _scored_tags(
+    vectors: np.ndarray, tag_vectors: np.ndarray, names: list[str]
+) -> list[list[tuple[str, float]]]:
+    """Zero-shot tags and softmax scores per image, best first."""
     sims = vectors @ tag_vectors.T
     lift = sims - sims.mean(1, keepdims=True)
     logits = 100.0 * sims
     p = np.exp(logits - logits.max(1, keepdims=True))
     p /= p.sum(1, keepdims=True)
-    out: list[list[str]] = []
+    out: list[list[tuple[str, float]]] = []
     for row, gain in zip(p, lift, strict=True):
         order = row.argsort()[::-1][:MAX_TAGS]
-        out.append([names[i] for i in order if row[i] >= MIN_SHARE and gain[i] >= MIN_LIFT])
+        out.append([(names[i], float(row[i])) for i in order if row[i] >= MIN_SHARE and gain[i] >= MIN_LIFT])
     return out
+
+
+def choose_tags(vectors: np.ndarray, tag_vectors: np.ndarray, names: list[str]) -> list[list[str]]:
+    """Zero-shot tags per image: softmax at CLIP's temperature, best first."""
+    return [[name for name, _score in row] for row in _scored_tags(vectors, tag_vectors, names)]
 
 
 def tags_for(vectors: np.ndarray) -> list[list[str]]:
     return choose_tags(vectors, _tag_vectors(), list(TAGS))
+
+
+def tags_with_scores(vectors: np.ndarray) -> list[list[tuple[str, float]]]:
+    return _scored_tags(vectors, _tag_vectors(), list(TAGS))
+
+
+def text_bias() -> np.ndarray:
+    """Mean tag phrase vector subtracted from text queries for ranking."""
+    return np.asarray(_tag_vectors().mean(0), dtype=np.float32)

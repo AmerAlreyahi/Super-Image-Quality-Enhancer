@@ -30,6 +30,7 @@ dependencies = [
   "safetensors>=0.8",
   "onnxruntime>=1.30",
   "pgvector>=0.4",
+  "python-multipart>=0.0.34",
 ]
 
 [project.optional-dependencies]

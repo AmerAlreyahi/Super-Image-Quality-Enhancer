@@ -1401,6 +1401,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liveness check (no auth required) */
+        get: operations["v1_health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server devices, tasks, installed models, path roots and limits */
+        get: operations["v1_capabilities_api_v1_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inputs/{input_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload raw image bytes keyed by SHA-256 (no previews or indexing) */
+        put: operations["v1_put_input_api_v1_inputs__input_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        /** Check whether a content-addressed input already exists on the server */
+        head: operations["v1_head_input_api_v1_inputs__input_id__head"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /api/v1 jobs for the caller key */
+        get: operations["v1_list_jobs_api_v1_jobs_get"];
+        put?: never;
+        /** Create a /api/v1 AI job (supports Idempotency-Key and dry_run) */
+        post: operations["v1_create_job_api_v1_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get /api/v1 job status and outputs */
+        get: operations["v1_get_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a /api/v1 job and its output files */
+        delete: operations["v1_delete_job_api_v1_jobs__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a /api/v1 job (202 if cancelling, 200 if already finished) */
+        post: operations["v1_cancel_job_api_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/outputs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream a /api/v1 output file with ETag and Range support */
+        get: operations["v1_download_output_api_v1_jobs__job_id__outputs__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server-Sent Events stream for /api/v1 jobs */
+        get: operations["v1_events_api_v1_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server-Sent Events stream for a single /api/v1 job */
+        get: operations["v1_job_events_api_v1_jobs__job_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/embeddings/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Embed one or more search text queries using CLIP */
+        post: operations["v1_embed_text_api_v1_embeddings_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/embeddings/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return embedding model metadata and text_bias vector */
+        get: operations["v1_embed_model_info_api_v1_embeddings_models__model_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/embeddings/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Embed a batch of image thumbnails (≤ 64 files, ≤ 512 px) */
+        post: operations["v1_embed_images_api_v1_embeddings_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return zero-shot CLIP tags and/or face detections for uploaded thumbnails */
+        post: operations["v1_analyze_api_v1_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1741,6 +1965,31 @@ export interface components {
             signed_in: boolean;
             /** Key Name */
             key_name?: string | null;
+        };
+        /** Body_v1_analyze_api_v1_analyze_post */
+        Body_v1_analyze_api_v1_analyze_post: {
+            /** Files */
+            files: string[];
+            /**
+             * Want
+             * @default tags
+             */
+            want: string;
+        };
+        /** Body_v1_embed_images_api_v1_embeddings_image_post */
+        Body_v1_embed_images_api_v1_embeddings_image_post: {
+            /** Files */
+            files: string[];
+            /**
+             * Model
+             * @default clip-vit-b32
+             */
+            model: string;
+            /**
+             * Encoding
+             * @default f32
+             */
+            encoding: string;
         };
         /** CatalogOut */
         CatalogOut: {
@@ -2850,6 +3099,11 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /**
+         * JobState
+         * @enum {string}
+         */
+        JobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /** LibraryCountsOut */
         LibraryCountsOut: {
             /** All */
@@ -3329,6 +3583,435 @@ export interface components {
              */
             duplicate: boolean;
             job: components["schemas"]["JobOut"] | null;
+        };
+        /** V1AnalyzeItemOut */
+        V1AnalyzeItemOut: {
+            /** Ref */
+            ref: string;
+            /** Tags */
+            tags?: components["schemas"]["V1TagScoreOut"][];
+            /** Faces */
+            faces?: components["schemas"]["V1FaceOut"][];
+            /** Error */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** V1AnalyzeOut */
+        V1AnalyzeOut: {
+            /** Items */
+            items: components["schemas"]["V1AnalyzeItemOut"][];
+        };
+        /** V1CapabilitiesOut */
+        V1CapabilitiesOut: {
+            server: components["schemas"]["V1ServerInfo"];
+            /** Devices */
+            devices: components["schemas"]["V1DeviceInfo"][];
+            /** Tasks */
+            tasks: components["schemas"]["V1TaskInfo"][];
+            /** Analyze */
+            analyze: string[];
+            input_modes: components["schemas"]["V1InputModes"];
+            limits: components["schemas"]["V1LimitsOut"];
+            /** Events */
+            events?: {
+                [key: string]: boolean;
+            };
+            /** Retention */
+            retention: {
+                [key: string]: number;
+            };
+        };
+        /** V1ClientMeta */
+        V1ClientMeta: {
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Ref */
+            ref?: string | null;
+        };
+        /** V1DeviceInfo */
+        V1DeviceInfo: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gpu" | "cpu";
+            /** Name */
+            name: string;
+            /** Vram Mb */
+            vram_mb?: number | null;
+            /** Vram Free Mb */
+            vram_free_mb?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Ram Mb */
+            ram_mb?: number | null;
+        };
+        /** V1EmbedItemOut */
+        V1EmbedItemOut: {
+            /** Ref */
+            ref: string;
+            /** Vector */
+            vector?: number[] | string | null;
+            /** Error */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** V1EmbedModelOut */
+        V1EmbedModelOut: {
+            /** Model */
+            model: string;
+            /** Model Version */
+            model_version: string;
+            /** Dims */
+            dims: number;
+            /** Input Px */
+            input_px: number;
+            /** Text Bias */
+            text_bias: number[];
+            /**
+             * Score Formula
+             * @default dot(image_vector, text_vector - text_bias)
+             */
+            score_formula: string;
+        };
+        /** V1EmbeddingsOut */
+        V1EmbeddingsOut: {
+            /** Model */
+            model: string;
+            /** Model Version */
+            model_version: string;
+            /** Dims */
+            dims: number;
+            /**
+             * Encoding
+             * @enum {string}
+             */
+            encoding: "f32" | "f16-b64";
+            /** Items */
+            items: components["schemas"]["V1EmbedItemOut"][];
+        };
+        /** V1FaceOut */
+        V1FaceOut: {
+            /** Box */
+            box: number[];
+            /** Score */
+            score: number;
+            /** Landmarks */
+            landmarks: number[][];
+        };
+        /** V1HealthOut */
+        V1HealthOut: {
+            /**
+             * Status
+             * @default ok
+             * @constant
+             */
+            status: "ok";
+            /**
+             * Api
+             * @default v1
+             * @constant
+             */
+            api: "v1";
+        };
+        /** V1InputModes */
+        V1InputModes: {
+            /**
+             * Upload
+             * @default true
+             */
+            upload: boolean;
+            /** Path Roots */
+            path_roots?: components["schemas"]["V1PathRootInfo"][];
+        };
+        /** V1InputOut */
+        V1InputOut: {
+            /** Id */
+            id: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Format */
+            format: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** V1InputRef */
+        V1InputRef: {
+            /** Id */
+            id?: string | null;
+            path?: components["schemas"]["V1PathRef"] | null;
+        };
+        /** V1JobCreateIn */
+        V1JobCreateIn: {
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "upscale" | "denoise" | "deblur" | "colorize" | "erase" | "background" | "face_restore" | "embed";
+            /**
+             * Model
+             * @default auto
+             */
+            model: string;
+            input: components["schemas"]["V1InputRef"];
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            output?: components["schemas"]["V1OutputSpec"];
+            /**
+             * Priority
+             * @default interactive
+             * @enum {string}
+             */
+            priority: "interactive" | "batch";
+            client?: components["schemas"]["V1ClientMeta"] | null;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+        };
+        /** V1JobLinksOut */
+        V1JobLinksOut: {
+            /** Self */
+            self: string;
+            /** Events */
+            events: string;
+        };
+        /** V1JobListOut */
+        V1JobListOut: {
+            /** Jobs */
+            jobs: components["schemas"]["V1JobOut"][];
+        };
+        /** V1JobOut */
+        V1JobOut: {
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+            /** Task */
+            task: string;
+            /** Model */
+            model: string;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            plan?: components["schemas"]["V1PlanOut"] | null;
+            /** Queue Position */
+            queue_position?: number | null;
+            links: components["schemas"]["V1JobLinksOut"];
+            /** Outputs */
+            outputs?: components["schemas"]["V1OutputFileOut"][];
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            } | null;
+            /** Client */
+            client?: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
+        /** V1LimitsOut */
+        V1LimitsOut: {
+            /** Max Upload Mb */
+            max_upload_mb: number;
+            /** Max Input Megapixels */
+            max_input_megapixels: number;
+            /** Max Output Megapixels */
+            max_output_megapixels: number;
+            /** Max Active Jobs Per Key */
+            max_active_jobs_per_key: number;
+            /**
+             * Embed Batch Max
+             * @default 64
+             */
+            embed_batch_max: number;
+            /**
+             * Embed Max Side Px
+             * @default 512
+             */
+            embed_max_side_px: number;
+        };
+        /** V1ModelInfo */
+        V1ModelInfo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Scale */
+            scale: number;
+            /** Installed */
+            installed: boolean;
+            /** Devices */
+            devices: string[];
+            /** License */
+            license: string;
+            /** Source */
+            source: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Dims */
+            dims?: number | null;
+            /** Input Px */
+            input_px?: number | null;
+        };
+        /** V1OutputFileOut */
+        V1OutputFileOut: {
+            /** Name */
+            name: string;
+            /** Media Type */
+            media_type: string;
+            /** Bytes */
+            bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Href */
+            href: string;
+        };
+        /** V1OutputSpec */
+        V1OutputSpec: {
+            /**
+             * Format
+             * @default png
+             * @enum {string}
+             */
+            format: "png" | "jpeg" | "webp" | "avif" | "tiff";
+            /**
+             * Strip Metadata
+             * @default false
+             */
+            strip_metadata: boolean;
+        };
+        /** V1PathRef */
+        V1PathRef: {
+            /** Root */
+            root: string;
+            /** Rel */
+            rel: string;
+        };
+        /** V1PathRootInfo */
+        V1PathRootInfo: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Read Only
+             * @default true
+             */
+            read_only: boolean;
+        };
+        /** V1PlanOut */
+        V1PlanOut: {
+            /** Output Width */
+            output_width: number;
+            /** Output Height */
+            output_height: number;
+            /** Output Megapixels */
+            output_megapixels: number;
+            /** Device */
+            device: string;
+            /** Tiles */
+            tiles: number;
+            /** Estimated Seconds */
+            estimated_seconds: number;
+            /** Disk Bytes */
+            disk_bytes: number;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** V1ServerInfo */
+        V1ServerInfo: {
+            /**
+             * Name
+             * @default SIQE
+             */
+            name: string;
+            /** Version */
+            version: string;
+            /**
+             * Api Versions
+             * @default [
+             *       "v1"
+             *     ]
+             */
+            api_versions: string[];
+            /** Instance Id */
+            instance_id: string;
+        };
+        /** V1TagScoreOut */
+        V1TagScoreOut: {
+            /** Tag */
+            tag: string;
+            /** Score */
+            score: number;
+        };
+        /** V1TaskInfo */
+        V1TaskInfo: {
+            /** Task */
+            task: string;
+            /** Inputs */
+            inputs?: string[];
+            /** Models */
+            models: components["schemas"]["V1ModelInfo"][];
+            /** Default Model */
+            default_model?: string | null;
+        };
+        /** V1TextEmbedIn */
+        V1TextEmbedIn: {
+            /**
+             * Model
+             * @default clip-vit-b32
+             */
+            model: string;
+            /** Texts */
+            texts: string[];
+            /**
+             * Normalize
+             * @default true
+             */
+            normalize: boolean;
+            /**
+             * Encoding
+             * @default f32
+             * @enum {string}
+             */
+            encoding: "f32" | "f16-b64";
         };
         /** ValidationError */
         ValidationError: {
@@ -6196,6 +6879,496 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_health_api_v1_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1HealthOut"];
+                };
+            };
+        };
+    };
+    v1_capabilities_api_v1_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1CapabilitiesOut"];
+                };
+            };
+        };
+    };
+    v1_put_input_api_v1_inputs__input_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                input_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_head_input_api_v1_inputs__input_id__head: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                input_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_list_jobs_api_v1_jobs_get: {
+        parameters: {
+            query?: {
+                client_ref?: string | null;
+                state?: components["schemas"]["JobState"] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1JobListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_create_job_api_v1_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1JobCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_get_job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_delete_job_api_v1_jobs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_cancel_job_api_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_download_output_api_v1_jobs__job_id__outputs__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_events_api_v1_events_get: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated job IDs to filter. */
+                jobs?: string | null;
+            };
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_job_events_api_v1_jobs__job_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_embed_text_api_v1_embeddings_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1TextEmbedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EmbeddingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_embed_model_info_api_v1_embeddings_models__model_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EmbedModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_embed_images_api_v1_embeddings_image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_v1_embed_images_api_v1_embeddings_image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EmbeddingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    v1_analyze_api_v1_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_v1_analyze_api_v1_analyze_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1AnalyzeOut"];
                 };
             };
             /** @description Validation Error */
