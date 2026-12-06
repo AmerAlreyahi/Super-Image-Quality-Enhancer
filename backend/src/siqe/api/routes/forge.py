@@ -297,8 +297,6 @@ async def upload_dataset_zip(file: UploadFile) -> ForgeZipUploadOut:
 async def create_dataset(
     body: ForgeDatasetIn, session: SessionDep, temporal: TemporalDep, settings: SettingsDep
 ) -> ForgeDatasetOut:
-    if body.source.kind == "rules" and (body.source.rules is None or not body.source.rules.rules):
-        raise AppError("forge.no_images", "Add some filters to choose images.", status=422)
     if body.source.kind == "folder":
         resolve_allowed_dir(body.source.folder or "", settings)
     elif body.source.kind == "zip":

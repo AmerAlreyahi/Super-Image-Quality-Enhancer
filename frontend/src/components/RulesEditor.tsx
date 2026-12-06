@@ -1,7 +1,15 @@
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import type { Rule, RuleSet } from "@/lib/api/client";
-import { defaultRule, describeRule, FIELDS, OP_LABELS, type RuleField, type RuleOp } from "@/lib/rules";
+import {
+  defaultRule,
+  describeRule,
+  FIELDS,
+  OP_LABELS,
+  type Rule,
+  type RuleField,
+  type RuleOp,
+  type RuleSet,
+} from "@/lib/rules";
 
 export const INPUT =
   "h-8 rounded-xl border border-line-2 bg-panel-2 px-2.5 text-[12.5px] text-fg outline-none focus:border-cyan";

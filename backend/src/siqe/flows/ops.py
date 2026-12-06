@@ -13,7 +13,7 @@ from typing import Any
 import pyvips
 
 from siqe.core.errors import AppError
-from siqe.imaging.edits import EditDocument, parse_document
+from siqe.imaging.edits import EditDocument
 from siqe.imaging.io import open_image
 from siqe.imaging.pipeline import render_working, resize_to
 from siqe.imaging.working import Working, from_working, to_working
@@ -49,10 +49,6 @@ def _map(work: Working, fn: Any) -> Working:
 
 def adjust(work: Working, ops: list[dict[str, Any]]) -> Working:
     return render_working(work, EditDocument.model_validate({"ops": ops}))
-
-
-def studio_edits(work: Working, edits: dict[str, Any]) -> Working:
-    return render_working(work, parse_document(edits))
 
 
 def resize(work: Working, mode: str, size: int, upscale: bool) -> Working:
@@ -180,13 +176,9 @@ def watermark(work: Working, text: str, position: str, size: float, opacity: int
     return Working(rgb=rgb.cast("float"), alpha=work.alpha, depth=work.depth)
 
 
-def apply(
-    node_type: str, params: dict[str, Any], work: Working, *, edits: dict[str, Any] | None = None
-) -> Working:
+def apply(node_type: str, params: dict[str, Any], work: Working) -> Working:
     if node_type == "adjust":
         return adjust(work, params["ops"])
-    if node_type == "studio_edits":
-        return studio_edits(work, edits or {})
     if node_type == "resize":
         return resize(work, params["mode"], params["size"], params["upscale"])
     if node_type == "crop":
@@ -210,8 +202,7 @@ def run_step(
     src: Path,
     out: Path,
     *,
-    edits: dict[str, Any] | None = None,
     max_megapixels: int | None = None,
 ) -> tuple[int, int]:
     """Blocking: one edit step from file to file. Returns the new size."""
-    return save(apply(node_type, params, load(src, max_megapixels), edits=edits), out)
+    return save(apply(node_type, params, load(src, max_megapixels)), out)

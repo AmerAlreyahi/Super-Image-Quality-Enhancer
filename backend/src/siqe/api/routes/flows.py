@@ -29,7 +29,7 @@ from siqe.assets.ingest import add_file
 from siqe.core.config import Settings
 from siqe.core.errors import AppError, NotFoundError
 from siqe.db.base import utcnow
-from siqe.db.models import Flow, FlowRun, FlowRunItem, JobState, RunKind
+from siqe.db.models import Asset, Flow, FlowRun, FlowRunItem, JobState, RunKind
 from siqe.flows.catalog import NODES_BY_TYPE, catalog
 from siqe.flows.document import FlowDocument, check
 from siqe.flows.recipes import RECIPES, RECIPES_BY_ID, validated
@@ -46,7 +46,6 @@ from siqe.flows.records import (
 from siqe.flows.start import MAX_ITEMS, RUN_TIMEOUT, create_run, workflow_args
 from siqe.forge.datasets import collect_folder_images
 from siqe.jobs.start import start_workflow
-from siqe.library.selection import select_images
 from siqe.storage.store import get_store
 from siqe.storage.v1 import resolve_allowed_dir
 from siqe.workflows.flows import FlowRunWorkflow
@@ -273,14 +272,12 @@ async def _images(
             )
             asset_ids.append(added.asset.id)
         return asset_ids, {"kind": "folder", "folder": str(folder)}
-    return await select_images(
-        session,
-        source.kind,
-        asset_ids=source.asset_ids,
-        album_id=source.album_id,
-        rules=source.rules,
-        empty_code="flow.no_images",
-    )
+    parsed_ids = [_uuid(raw) for raw in dict.fromkeys(source.asset_ids)]
+    found = set((await session.execute(select(Asset.id).where(Asset.id.in_(parsed_ids)))).scalars().all())
+    ids = [aid for aid in parsed_ids if aid in found]
+    if not ids:
+        raise AppError("flow.no_images", "There are no images to run the flow on.", status=422)
+    return ids, {"kind": "assets", "asset_ids": [str(i) for i in ids]}
 
 
 async def _start(

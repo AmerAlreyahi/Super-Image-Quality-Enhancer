@@ -1,7 +1,44 @@
-import type { Rule, RuleSet } from "@/lib/api/client";
+export type RuleField =
+  | "orientation"
+  | "width"
+  | "height"
+  | "megapixels"
+  | "aspect"
+  | "format"
+  | "color"
+  | "tag"
+  | "sharpness"
+  | "has_gps"
+  | "ai_result"
+  | "duplicate"
+  | "taken"
+  | "added_days"
+  | "name"
+  | "folder"
+  | "faces";
 
-export type RuleField = Rule["field"];
-export type RuleOp = Rule["op"];
+export type RuleOp =
+  | "is"
+  | "is_not"
+  | "gte"
+  | "lte"
+  | "approx"
+  | "has"
+  | "after"
+  | "before"
+  | "contains"
+  | "starts_with";
+
+export interface Rule {
+  field: RuleField;
+  op: RuleOp;
+  value: string | number | boolean;
+}
+
+export interface RuleSet {
+  match: "all" | "any";
+  rules?: Rule[];
+}
 
 interface FieldSpec {
   label: string;

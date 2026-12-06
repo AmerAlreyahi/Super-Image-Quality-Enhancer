@@ -1,4 +1,4 @@
-"""Activities for assets: preparing previews after upload, and exporting edited renditions."""
+"""Activities for assets: preparing previews after upload."""
 
 import shutil
 import uuid
@@ -11,17 +11,13 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from siqe.activities.threaded import ThreadProgress, run_threaded
-from siqe.assets.records import get_asset, get_rendition, megapixel_limit, publish_asset, publish_rendition
-from siqe.core.config import get_settings
+from siqe.assets.records import get_asset, megapixel_limit, publish_asset
 from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
 from siqe.db.base import utcnow
-from siqe.db.models import AssetStatus, RenditionStatus
+from siqe.db.models import AssetStatus
 from siqe.db.session import session_scope
-from siqe.imaging.edits import parse_document
-from siqe.imaging.export import ExportOptions, ExportResult, encode
 from siqe.imaging.io import open_image
-from siqe.imaging.pipeline import render_working, resize_to
 from siqe.imaging.working import from_working, to_working
 from siqe.jobs.progress import ProgressReporter
 from siqe.storage.store import get_store
@@ -34,9 +30,6 @@ THUMB_SIDE = 320
 
 def _non_retryable(exc: AppError) -> ApplicationError:
     return ApplicationError(exc.detail, {"code": exc.code, "fix": exc.fix}, type=exc.code, non_retryable=True)
-
-
-# ------------------------------------------------------------------------- prepare
 
 
 def _attach_progress(
@@ -97,8 +90,6 @@ async def prepare_asset(job_id: str, asset_id: str, start: float = 0.0, span: fl
         try:
             sizes = await run_threaded(lambda state: _prepare(src, out_dir, state, limit), reporter)
         except pyvips.Error as exc:
-            # The header was fine at upload, but the pixels aren't: usually a file cut off by an
-            # interrupted copy or download.
             log.warning("asset.unreadable", asset_id=asset_id, error=str(exc).splitlines()[-1:])
             raise AppError(
                 "image.unreadable",
@@ -138,75 +129,3 @@ class AssetFailure:
 @activity.defn
 async def mark_asset_failed(failure: AssetFailure) -> None:
     await _mark_asset_failed(failure.asset_id, {"code": failure.code, "message": failure.message})
-
-
-# -------------------------------------------------------------------------- export
-
-
-def _export(
-    src: Path,
-    edits: dict[str, Any],
-    options: ExportOptions,
-    out: Path,
-    tmp: Path,
-    state: ThreadProgress,
-    limit: int | None = None,
-) -> ExportResult:
-    doc = parse_document(edits)
-    state.update(0.02, "Rendering edits")
-    work = resize_to(render_working(to_working(open_image(src, max_megapixels=limit)), doc), options.max_side)
-
-    def progress(fraction: float) -> None:
-        state.update(fraction, "Rendering edits" if fraction < 0.8 else "Encoding")
-
-    return encode(work, options, out, tmp, progress=progress)
-
-
-@activity.defn
-async def export_rendition(job_id: str, rendition_id: str) -> dict[str, Any]:
-    store = get_store()
-    settings = get_settings()
-    reporter = ProgressReporter(job_id)
-    async with session_scope() as session:
-        rendition = await get_rendition(session, uuid.UUID(rendition_id))
-        asset = await get_asset(session, rendition.asset_id)
-        src = store.original(asset.sha256, asset.extension)
-        options = ExportOptions.model_validate(rendition.options)
-        edits = dict(rendition.edits)
-        out = store.rendition(asset.id, rendition.id, Path(rendition.filename).suffix)
-        limit = megapixel_limit(asset)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = settings.data_dir / "tmp"
-    try:
-        result = await run_threaded(
-            lambda state: _export(src, edits, options, out, tmp, state, limit), reporter
-        )
-    except AppError as exc:
-        await _finish_rendition(rendition_id, failed=True)
-        raise _non_retryable(exc) from exc
-    async with session_scope() as session:
-        rendition = await get_rendition(session, uuid.UUID(rendition_id))
-        rendition.status = RenditionStatus.ready
-        rendition.width = result.width
-        rendition.height = result.height
-        rendition.size_bytes = result.size_bytes
-        rendition.quality = result.quality
-        await publish_rendition(session, rendition)
-    return {
-        "width": result.width,
-        "height": result.height,
-        "size_bytes": result.size_bytes,
-        "quality": result.quality,
-    }
-
-
-async def _finish_rendition(rendition_id: str, *, failed: bool) -> None:
-    async with session_scope() as session:
-        rendition = await get_rendition(session, uuid.UUID(rendition_id))
-        rendition.status = RenditionStatus.failed if failed else RenditionStatus.ready
-        await publish_rendition(session, rendition)
-
-
-@activity.defn
-async def mark_rendition_failed(rendition_id: str) -> None:
-    await _finish_rendition(rendition_id, failed=True)

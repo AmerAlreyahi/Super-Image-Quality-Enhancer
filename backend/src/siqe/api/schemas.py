@@ -11,7 +11,6 @@ from siqe.forge.datasets import DatasetSettings
 from siqe.forge.degrade import Degradation
 from siqe.forge.graph import ForgeAnalysis, ForgeGraph
 from siqe.forge.training import TrainSettings
-from siqe.library.rules import RuleSet
 
 JobStateName = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 
@@ -102,7 +101,6 @@ class AssetOut(BaseModel):
     has_gps: bool
     preview_width: int | None
     preview_height: int | None
-    edits: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime | None
     thumb_url: str | None
     preview_url: str | None
@@ -110,57 +108,14 @@ class AssetOut(BaseModel):
     original_url: str
     parent_id: str | None = Field(default=None, description="The image this one was made from by an AI run.")
     derivation: dict[str, Any] | None = Field(default=None, description="How an AI result was made.")
-    tags: list[str] = Field(description="Tags you added.")
-    auto_tags: list[str] = Field(description="Tags CLIP chose (Library search).")
-    analysed: bool
-    sharpness: float | None = Field(default=None, description="0 (blurred) to 1 (crisp).")
-    faces: int | None = Field(
-        default=None, description="Faces found; null until counted, -1 if the image couldn't be checked."
-    )
-    color: str | None = Field(default=None, description="Main colour family, or 'neutral'.")
-    color_hex: str | None = None
-    taken_at: datetime | None = Field(default=None, description="When the photo was taken (EXIF).")
     gps: list[float] | None = Field(default=None, description="Latitude and longitude, if recorded.")
-    duplicate_group: str | None = Field(default=None, description="Near-duplicates share a group.")
-    duplicate_rank: int | None = Field(default=None, description="0 is the copy worth keeping.")
-    quarantined_at: datetime | None = None
-    quarantine_reason: str | None = None
     source: dict[str, Any] | None = Field(default=None, description="Where the file came from.")
-    score: float | None = Field(default=None, description="Search or similarity score, when searching.")
 
 
 class UploadOut(BaseModel):
     asset: AssetOut
-    duplicate: bool = Field(description="True when this exact file was already in the library.")
+    duplicate: bool = Field(description="True when this exact file is already stored.")
     job: JobOut | None
-
-
-class CropIn(BaseModel):
-    x: float
-    y: float
-    w: float
-    h: float
-
-
-class GeometryIn(BaseModel):
-    rotate: Literal[0, 90, 180, 270] = 0
-    flip_h: bool = False
-    flip_v: bool = False
-    crop: CropIn | None = None
-
-
-class OpEntryIn(BaseModel):
-    id: str
-    enabled: bool = True
-    params: dict[str, float] = Field(default_factory=dict)
-
-
-class EditDocumentIn(BaseModel):
-    """Validated against the operation catalog on save; see GET /api/ops."""
-
-    version: Literal[1] = 1
-    geometry: GeometryIn = Field(default_factory=GeometryIn)
-    ops: list[OpEntryIn] = Field(default_factory=list)
 
 
 class OpParamOut(BaseModel):
@@ -197,38 +152,6 @@ class CatalogOut(BaseModel):
     max_input_megapixels: int
     max_upload_mb: int
     accepted_extensions: str
-
-
-class ExportIn(BaseModel):
-    format: Literal["jpeg", "png", "webp", "avif", "tiff"] = "jpeg"
-    quality: int = Field(default=90, ge=1, le=100)
-    max_side: int | None = Field(default=None, ge=16, le=200_000)
-    target_kb: int | None = Field(default=None, ge=10, le=2_000_000)
-    strip_metadata: bool = True
-
-
-RenditionStatusName = Literal["pending", "ready", "failed"]
-
-
-class RenditionOut(BaseModel):
-    id: str
-    asset_id: str
-    job_id: str | None
-    status: RenditionStatusName
-    format: str
-    filename: str
-    options: dict[str, Any]
-    width: int | None
-    height: int | None
-    size_bytes: int | None
-    quality: int | None
-    created_at: datetime | None
-    download_url: str | None
-
-
-class ExportStartOut(BaseModel):
-    job: JobOut
-    rendition: RenditionOut
 
 
 ModelStatusName = Literal["available", "downloading", "installed", "failed"]
@@ -321,113 +244,6 @@ class AiPlanOut(BaseModel):
 class AiRunStartOut(BaseModel):
     job: JobOut
     plan: AiPlanOut
-
-
-# ------------------------------------------------------------------------------ library
-
-
-class LibraryPageOut(BaseModel):
-    items: list[AssetOut]
-    total: int
-    offset: int
-    limit: int
-    mode: Literal["browse", "text", "name", "similar"] = Field(
-        description="How the list was made: browsing, search by description, by name only, or similar."
-    )
-
-
-class AlbumOut(BaseModel):
-    id: str
-    name: str
-    kind: Literal["manual", "smart"]
-    rules: RuleSet
-    count: int
-    position: int
-
-
-class AlbumIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    kind: Literal["manual", "smart"] = "smart"
-    rules: RuleSet = Field(default_factory=RuleSet)
-
-
-class AlbumPatchIn(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    rules: RuleSet | None = None
-    position: int | None = None
-
-
-class AssetIdsIn(BaseModel):
-    asset_ids: list[str] = Field(min_length=1, max_length=1000)
-
-
-class QuarantineIn(AssetIdsIn):
-    reason: str | None = Field(default=None, max_length=200)
-
-
-class TagsIn(AssetIdsIn):
-    add: list[str] = Field(default_factory=list, max_length=30)
-    remove: list[str] = Field(default_factory=list, max_length=30)
-
-
-class AlbumMembersIn(AssetIdsIn):
-    action: Literal["add", "remove"] = "add"
-
-
-class DuplicatesResolveIn(BaseModel):
-    groups: list[str] | None = Field(
-        default=None, description="Groups to resolve; leave out to resolve every group."
-    )
-
-
-class ChangedOut(BaseModel):
-    changed: int
-
-
-class TagCountOut(BaseModel):
-    tag: str
-    count: int
-
-
-class LibraryCountsOut(BaseModel):
-    all: int
-    duplicates: int
-    duplicate_groups: int
-    quarantine: int
-
-
-class LibraryStatusOut(BaseModel):
-    counts: LibraryCountsOut
-    pending: int = Field(description="Images waiting to be analysed.")
-    search_model: ModelStatusName = Field(description="Install state of the CLIP model behind search.")
-    search_model_id: str
-    faces_ready: bool = Field(
-        description="Whether the face detector (part of the face restoration model) is installed."
-    )
-    faces_pending: int = Field(description="Images whose faces haven't been counted yet.")
-    faces_model_id: str
-    indexing: bool
-    tags: list[TagCountOut]
-
-
-class ImportFailureOut(BaseModel):
-    path: str
-    code: str
-    message: str
-
-
-class ImportStatusOut(BaseModel):
-    enabled: bool = Field(description="Whether the folder is checked on a schedule.")
-    available: bool | None = Field(description="Whether the folder was found at the last check.")
-    folder: str = Field(description="The folder on your computer (SIQE_IMPORT_PATH).")
-    every_seconds: int
-    last_scan: datetime | None
-    files: int | None = Field(description="Image files found at the last check.")
-    imported: int
-    duplicates: int
-    waiting: int
-    failed: int
-    failures: list[ImportFailureOut]
 
 
 # -------------------------------------------------------------------------------- flows
@@ -568,18 +384,14 @@ class FlowFileIO(BaseModel):
 
 
 class FlowSourceIn(BaseModel):
-    kind: Literal["assets", "album", "rules", "all", "folder"] = "assets"
+    kind: Literal["assets", "folder"] = "folder"
     asset_ids: list[str] = Field(default_factory=list, max_length=20_000)
-    album_id: str | None = None
-    rules: RuleSet | None = None
     folder: str | None = None
 
 
 class FlowRunIn(BaseModel):
     source: FlowSourceIn
-    dry_run: bool = Field(
-        default=False, description="Try it on the first images without changing the Library."
-    )
+    dry_run: bool = Field(default=False, description="Try it on the first images.")
     limit: int | None = Field(default=None, ge=1, le=20_000)
 
 
@@ -730,10 +542,7 @@ class ForgeCodeOut(BaseModel):
 
 
 class ForgeImageSourceIn(BaseModel):
-    kind: Literal["assets", "album", "rules", "all", "folder", "zip"] = "all"
-    asset_ids: list[str] = Field(default_factory=list, max_length=20_000)
-    album_id: str | None = None
-    rules: RuleSet | None = None
+    kind: Literal["folder", "zip"] = "folder"
     folder: str | None = None
     zip_key: str | None = None
 

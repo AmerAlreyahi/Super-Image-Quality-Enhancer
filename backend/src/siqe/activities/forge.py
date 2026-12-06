@@ -22,7 +22,7 @@ from siqe.ai.registry import FORGE_FILE, FORGE_WEIGHTS, get_spec, models_root, p
 from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
 from siqe.db.base import utcnow
-from siqe.db.models import AiModel, Asset, ForgeMetric, Job, JobState, ModelStatus
+from siqe.db.models import AiModel, ForgeMetric, Job, JobState, ModelStatus
 from siqe.db.session import session_scope
 from siqe.events.bus import publish
 from siqe.forge import datasets
@@ -30,9 +30,6 @@ from siqe.forge.records import METRIC_EVENT, get_dataset, get_run, publish_datas
 from siqe.forge.training import CHUNK_SECONDS, TrainSettings, best_weights, last_checkpoint, onnx_path
 from siqe.jobs.progress import ProgressReporter
 from siqe.jobs.records import apply_update
-from siqe.library.rules import RuleSet
-from siqe.library.selection import select_images
-from siqe.storage.store import get_store
 from siqe.storage.v1 import resolve_allowed_dir
 
 log = get_logger(__name__)
@@ -57,7 +54,7 @@ async def forge_build_dataset(dataset_id: str) -> dict[str, Any]:
         source = dict(dataset.source or {})
         settings = datasets.DatasetSettings.model_validate(dataset.settings or {})
         job_id = str(dataset.job_id) if dataset.job_id else None
-        source_kind = source.get("kind", "all")
+        source_kind = source.get("kind", "folder")
         images: list[tuple[uuid.UUID, Path]] = []
         zip_archive: Path | None = None
         if source_kind == "folder":
@@ -74,21 +71,10 @@ async def forge_build_dataset(dataset_id: str) -> dict[str, Any]:
             if not zip_archive.is_file():
                 raise _fail("forge.zip_not_found", "Uploaded zip archive not found.")
         else:
-            ids, _ = await select_images(
-                session,
-                source_kind,
-                asset_ids=source.get("asset_ids"),
-                album_id=source.get("album_id"),
-                rules=RuleSet.model_validate(source["rules"]) if source.get("rules") else None,
-                empty_code="forge.no_images",
+            raise _fail(
+                "forge.no_images",
+                "Library dataset sources were removed in 0.4. Create a folder or zip dataset instead.",
             )
-            rows = (
-                await session.execute(
-                    select(Asset.id, Asset.sha256, Asset.extension).where(Asset.id.in_(ids))
-                )
-            ).tuples()
-            store = get_store()
-            images = [(asset_id, store.original(sha, ext)) for asset_id, sha, ext in rows]
     if zip_archive is None and not images:
         raise _fail(
             "forge.no_images", "There are no images to build the dataset from.", "Choose some images."

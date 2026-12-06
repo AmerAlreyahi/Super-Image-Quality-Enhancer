@@ -2,12 +2,10 @@
 
 Every step reads one working file and writes the next under ``tmp/flows/<run>/<item>/``, named
 after the step's position in the flow, so a retried step overwrites its own output and never
-another's. Outputs that leave the run (an export, a new Library image) are recorded on the
-item first, which makes those steps safe to retry too.
+another's. Outputs are recorded on the item first, which makes those steps safe to retry too.
 """
 
 import asyncio
-import hashlib
 import shutil
 import uuid
 from dataclasses import dataclass
@@ -22,16 +20,12 @@ from temporalio.exceptions import ApplicationError
 from siqe.activities.threaded import run_threaded
 from siqe.ai.manifest import ModelSpec
 from siqe.ai.registry import get_row, get_spec, require_installed
-from siqe.assets.ingest import add_file
-from siqe.assets.records import get_asset, megapixel_limit, publish_asset
-from siqe.core.config import CPU_TASK_QUEUE, get_settings
+from siqe.assets.records import get_asset, megapixel_limit
+from siqe.core.config import get_settings
 from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
 from siqe.db.base import utcnow
 from siqe.db.models import (
-    Album,
-    AlbumAsset,
-    AlbumKind,
     Asset,
     FlowRun,
     FlowRunItem,
@@ -47,7 +41,7 @@ from siqe.imaging.pipeline import resize_to
 from siqe.jobs.progress import HeartbeatOnly
 from siqe.jobs.records import apply_update
 from siqe.library.rules import RuleSet, matches
-from siqe.storage.store import StagedUpload, get_store
+from siqe.storage.store import get_store
 
 log = get_logger(__name__)
 
@@ -91,10 +85,7 @@ async def _asset_for(item_id: str) -> Asset:
         try:
             asset = await get_asset(session, item.asset_id)
         except AppError as exc:
-            raise _fail(
-                "flow.image_missing", "The image was removed from the Library during the run."
-            ) from exc
-        await session.refresh(asset, ["embedding"])
+            raise _fail("flow.image_missing", "The image was removed during the run.") from exc
         session.expunge(asset)
         return asset
 
@@ -302,17 +293,17 @@ def _facts(asset: Asset, width: int, height: int) -> dict[str, Any]:
         "width": width,
         "height": height,
         "format": asset.format,
-        "color": asset.color,
-        "tags": [*(asset.tags or []), *(asset.auto_tags or [])],
-        "sharpness": asset.sharpness,
+        "color": None,
+        "tags": [],
+        "sharpness": None,
         "has_gps": asset.has_gps,
         "ai_result": asset.parent_id is not None,
-        "duplicate": asset.duplicate_group is not None,
-        "taken_at": asset.taken_at,
+        "duplicate": False,
+        "taken_at": None,
         "created_at": asset.created_at,
         "name": asset.original_name,
         "folder": folder,
-        "faces": asset.faces,
+        "faces": None,
     }
 
 
@@ -320,11 +311,6 @@ def _facts(asset: Asset, width: int, height: int) -> dict[str, Any]:
 async def flow_condition(call: StepCall) -> dict[str, Any]:
     started = asyncio.get_running_loop().time()
     asset = await _asset_for(call.item_id)
-    if call.node_type == "skip_duplicates":
-        keeper = asset.duplicate_group is None or (asset.duplicate_rank or 0) == 0
-        note = "" if keeper else "A better copy of this image is in the Library; skipped"
-        await _record(call.item_id, _step(call, started, note))
-        return {"port": "out" if keeper else None, "note": note}
     yes = matches(RuleSet.model_validate(call.params["rules"]), _facts(asset, call.width, call.height))
     port = "yes" if yes else "no"
     await _record(call.item_id, _step(call, started, port))
@@ -340,10 +326,9 @@ async def flow_edit(call: StepCall) -> dict[str, Any]:
     asset = await _asset_for(call.item_id)
     src, limit = _input(call, asset)
     out = _item_dir(call.run_id, call.item_id) / f"{call.key}.png"
-    edits = dict(asset.edits or {}) if call.node_type == "studio_edits" else None
     try:
         width, height = await asyncio.to_thread(
-            ops.run_step, call.node_type, call.params, src, out, edits=edits, max_megapixels=limit
+            ops.run_step, call.node_type, call.params, src, out, max_megapixels=limit
         )
     except AppError as exc:
         raise _fail(exc.code, exc.detail, exc.fix) from exc
@@ -495,49 +480,6 @@ async def _export(call: StepCall, asset: Asset, run: FlowRun, position: int) -> 
     }
 
 
-def _hash(path: Path) -> tuple[str, int]:
-    digest = hashlib.sha256()
-    size = 0
-    with path.open("rb") as f:
-        while chunk := f.read(4 * 1024 * 1024):
-            digest.update(chunk)
-            size += len(chunk)
-    return digest.hexdigest(), size
-
-
-async def _save_to_library(call: StepCall, asset: Asset, run: FlowRun) -> dict[str, Any]:
-    from siqe.workflows.assets import IngestAssetWorkflow
-
-    src, _ = _input(call, asset)
-    staging = get_settings().data_dir / "tmp" / f"flow-{uuid.uuid4()}.png"
-    if src.suffix.lower() == ".png":
-        await asyncio.to_thread(shutil.copyfile, src, staging)
-    else:  # the original itself: store a PNG so the result is a real copy
-        await asyncio.to_thread(lambda: ops.save(ops.load(src), staging))
-    sha, size = await asyncio.to_thread(_hash, staging)
-    name = f"{Path(asset.original_name).stem}{call.params.get('suffix') or ''}.png"
-    async with session_scope() as session:
-        added = await add_file(
-            session, StagedUpload(staging, sha, size), name, source={"kind": "flow", "run": call.run_id}
-        )
-        new = added.asset
-        if not added.duplicate:
-            new.parent_id = asset.id
-            new.derivation = {"kind": "flow", "flow": run.flow_name, "run_id": call.run_id}
-            new.tags = list(asset.tags or [])
-            await publish_asset(session, new)
-        job_id = added.job.id if added.job else None
-        new_id = new.id
-    if job_id is not None:
-        await activity.client().start_workflow(
-            IngestAssetWorkflow.run,
-            args=[str(job_id), str(new_id)],
-            id=f"job-{job_id}",
-            task_queue=CPU_TASK_QUEUE,
-        )
-    return {"kind": "asset", "asset_id": str(new_id), "name": name, "duplicate": added.duplicate}
-
-
 @activity.defn
 async def flow_output(call: StepCall) -> dict[str, Any]:
     started = asyncio.get_running_loop().time()
@@ -550,69 +492,10 @@ async def flow_output(call: StepCall) -> dict[str, Any]:
         session.expunge(run)
         item = await session.get(FlowRunItem, uuid.UUID(call.item_id))
         position = (item.position + 1) if item else 1
-    spec = NODES_BY_TYPE[call.node_type]
-    output: dict[str, Any]
-    if call.node_type == "export":
-        output = await _export(call, asset, run, position)
-        note = f"{output['path']} · {output['size_bytes'] / 1024:,.0f} KB"
-    elif call.dry_run and spec.writes_library:
-        output = {"kind": "dry_run", "would": call.label}
-        note = f"Dry run: would {call.label.lower()}"
-    elif call.node_type == "save_to_library":
-        output = await _save_to_library(call, asset, run)
-        note = f"Added {output['name']}"
-    elif call.node_type == "tag":
-        tags = list(call.params["tags"])
-        async with session_scope() as session:
-            row = await get_asset(session, asset.id, for_update=True)
-            row.tags = [*(row.tags or []), *(t for t in tags if t not in (row.tags or []))][:30]
-            await publish_asset(session, row)
-        output = {"kind": "tag", "tags": tags}
-        note = ", ".join(tags)
-    elif call.node_type == "add_to_album":
-        async with session_scope() as session:
-            album = await session.get(Album, uuid.UUID(call.params["album"]))
-            if album is None or album.kind != AlbumKind.manual:
-                raise _fail(
-                    "flow.album_missing", "The album this flow adds to is gone.", "Pick another album."
-                )
-            exists = await session.get(AlbumAsset, (album.id, asset.id))
-            if exists is None:
-                session.add(AlbumAsset(album_id=album.id, asset_id=asset.id))
-            output = {"kind": "album", "album_id": str(album.id), "album": album.name}
-            note = album.name
-    elif call.node_type == "quarantine":
-        async with session_scope() as session:
-            row = await get_asset(session, asset.id, for_update=True)
-            if row.quarantined_at is None:
-                row.quarantined_at = utcnow()
-                row.quarantine_reason = str(call.params.get("reason") or "Sorted out by a flow")[:200]
-                row.duplicate_group = None
-                row.duplicate_rank = None
-                await publish_asset(session, row)
-        output = {"kind": "quarantine"}
-        note = "Moved to quarantine"
-    else:
+    if call.node_type not in NODES_BY_TYPE or call.node_type != "export":
         raise _fail("flow.unknown_step", f"No output called {call.node_type}.")
+    output = await _export(call, asset, run, position)
+    note = f"{output['path']} · {output['size_bytes'] / 1024:,.0f} KB"
     output = {"node": call.node_id, "key": call.key, **output}
     await _record(call.item_id, _step(call, started, note), output)
     return {"output": output}
-
-
-# ------------------------------------------------------------------------ triggers
-
-
-@activity.defn
-async def flow_trigger(asset_ids: list[str]) -> int:
-    """Hand newly imported, analysed images to the flows watching their folder."""
-    from siqe.flows.start import trigger
-
-    client = activity.client()
-    started = 0
-    for raw in asset_ids:
-        async with session_scope() as session:
-            asset = await session.get(Asset, uuid.UUID(raw))
-            if asset is None or asset.quarantined_at is not None:
-                continue
-            started += await trigger(session, client, asset)
-    return started

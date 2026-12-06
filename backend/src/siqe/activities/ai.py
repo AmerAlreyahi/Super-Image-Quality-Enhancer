@@ -605,7 +605,6 @@ async def register_result(job_id: str, request: AiRunRequest, result: dict[str, 
             status=AssetStatus.processing,
             exif={},
             has_gps=False,
-            edits={},
             parent_id=parent.id,
             derivation={
                 "job_id": job_id,

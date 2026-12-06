@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import pytest
@@ -9,11 +8,8 @@ from siqe.imaging import ops
 from siqe.imaging.edits import EditDocument, Geometry, catalog, parse_document
 from siqe.imaging.export import ExportOptions, check_dimensions, encode
 from siqe.imaging.io import inspect, open_image
-from siqe.imaging.parity import render as render_fixture
 from siqe.imaging.pipeline import apply_geometry, output_size, render, render_working, resize_to
 from siqe.imaging.working import from_working, to_working
-
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "ops_parity.json"
 
 
 def save(image: pyvips.Image, path: Path) -> Path:
@@ -100,20 +96,7 @@ def test_catalog_lists_every_op_with_ranges() -> None:
     assert entries["black_white"]["params"] == []
 
 
-# ---------------------------------------------------------------- formulas and parity
-
-
-def test_fixture_is_up_to_date() -> None:
-    assert FIXTURE.read_text() == render_fixture(), "run: uv run python -m siqe.imaging.parity"
-
-
-def test_libvips_path_matches_reference_formulas() -> None:
-    data = json.loads(FIXTURE.read_text())
-    for case in data["cases"]:
-        pixel = pyvips.Image.black(1, 1, bands=3).cast("float") + case["rgb"]
-        out = ops.apply_adjustments(pixel, case["ops"])
-        got = [out[i].avg() for i in range(3)]
-        assert got == pytest.approx(case["expected"], abs=data["tolerance"]), case
+# ---------------------------------------------------------------------------- formulas
 
 
 def test_exposure_one_stop_doubles_linear_light() -> None:

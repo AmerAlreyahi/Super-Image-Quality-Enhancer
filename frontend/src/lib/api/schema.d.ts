@@ -220,12 +220,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Images in the library, newest first */
+        /** Images stored on the server, newest first */
         get: operations["list_assets_api_assets_get"];
         put?: never;
         /**
          * Upload an image (raw request body)
-         * @description Send the file bytes as the request body and its name in `filename`. The body is streamed to disk and hashed, never held in memory. Uploading a file that is already in the library returns the existing image with `duplicate: true` and status 200.
+         * @description Send the file bytes as the request body and its name in `filename`. The body is streamed to disk and hashed, never held in memory. Uploading a file that is already stored returns the existing image with `duplicate: true` and status 200.
          */
         post: operations["upload_asset_api_assets_post"];
         delete?: never;
@@ -314,372 +314,6 @@ export interface paths {
         get: operations["asset_original_api_assets__asset_id__original_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/edits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The image's edit document */
-        get: operations["get_edits_api_assets__asset_id__edits_get"];
-        /** Replace the image's edit document */
-        put: operations["put_edits_api_assets__asset_id__edits_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Render the current edits at full resolution and encode them */
-        post: operations["start_export_api_assets__asset_id__exports_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/renditions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Exports of this image */
-        get: operations["list_renditions_api_assets__asset_id__renditions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/renditions/{rendition_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download an export */
-        get: operations["download_rendition_api_renditions__rendition_id__download_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/renditions/{rendition_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete an export */
-        delete: operations["delete_rendition_api_renditions__rendition_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/assets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Browse, filter and search the library */
-        get: operations["library_assets_api_library_assets_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Counts, indexing state and top tags */
-        get: operations["library_status_api_library_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/reindex": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Analyse new images and regroup duplicates now */
-        post: operations["reindex_api_library_reindex_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/quarantine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Hide images in quarantine (undoable) */
-        post: operations["quarantine_api_library_quarantine_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Bring images back from quarantine */
-        post: operations["restore_api_library_restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Permanently delete quarantined images and their files
-         * @description Only images already in quarantine are deleted; others are left alone.
-         */
-        post: operations["delete_quarantined_api_library_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/remove-location": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Replace images with copies that have no GPS location
-         * @description Pixels and other camera data are kept byte for byte. Each original moves to quarantine, so the change can be undone by restoring it.
-         */
-        post: operations["start_remove_location_api_library_remove_location_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/duplicates/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Keep the best copy of each duplicate group and quarantine the rest */
-        post: operations["resolve_duplicates_api_library_duplicates_resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/duplicates/{group_id}/keep-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** These aren't duplicates: keep every image and stop grouping them */
-        post: operations["keep_all_api_library_duplicates__group_id__keep_all_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add or remove your own tags on images */
-        post: operations["edit_tags_api_library_tags_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/albums": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Albums with their image counts */
-        get: operations["list_albums_api_library_albums_get"];
-        put?: never;
-        /** New album */
-        post: operations["create_album_api_library_albums_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/albums/{album_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete an album (its images stay in the library) */
-        delete: operations["delete_album_api_library_albums__album_id__delete"];
-        options?: never;
-        head?: never;
-        /** Rename an album or change its rules */
-        patch: operations["update_album_api_library_albums__album_id__patch"];
-        trace?: never;
-    };
-    "/api/library/albums/{album_id}/assets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add images to or remove them from an album */
-        post: operations["album_members_api_library_albums__album_id__assets_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/assets/{asset_id}/albums": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Ids of the hand-picked albums an image is in */
-        get: operations["asset_albums_api_library_assets__asset_id__albums_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The import folder and what it has imported */
-        get: operations["import_status_api_library_import_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library/import/scan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check the import folder now */
-        post: operations["scan_now_api_library_import_scan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1725,54 +1359,6 @@ export interface components {
             job: components["schemas"]["JobOut"];
             plan: components["schemas"]["AiPlanOut"];
         };
-        /** AlbumIn */
-        AlbumIn: {
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @default smart
-             * @enum {string}
-             */
-            kind: "manual" | "smart";
-            rules?: components["schemas"]["RuleSet"];
-        };
-        /** AlbumMembersIn */
-        AlbumMembersIn: {
-            /** Asset Ids */
-            asset_ids: string[];
-            /**
-             * Action
-             * @default add
-             * @enum {string}
-             */
-            action: "add" | "remove";
-        };
-        /** AlbumOut */
-        AlbumOut: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "manual" | "smart";
-            rules: components["schemas"]["RuleSet"];
-            /** Count */
-            count: number;
-            /** Position */
-            position: number;
-        };
-        /** AlbumPatchIn */
-        AlbumPatchIn: {
-            /** Name */
-            name?: string | null;
-            rules?: components["schemas"]["RuleSet"] | null;
-            /** Position */
-            position?: number | null;
-        };
         /** ApiKeyCreatedOut */
         ApiKeyCreatedOut: {
             /**
@@ -1831,11 +1417,6 @@ export interface components {
             /** Revoked At */
             revoked_at: string | null;
         };
-        /** AssetIdsIn */
-        AssetIdsIn: {
-            /** Asset Ids */
-            asset_ids: string[];
-        };
         /** AssetOut */
         AssetOut: {
             /** Id */
@@ -1876,10 +1457,6 @@ export interface components {
             preview_width: number | null;
             /** Preview Height */
             preview_height: number | null;
-            /** Edits */
-            edits?: {
-                [key: string]: unknown;
-            };
             /** Created At */
             created_at: string | null;
             /** Thumb Url */
@@ -1903,58 +1480,10 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /**
-             * Tags
-             * @description Tags you added.
-             */
-            tags: string[];
-            /**
-             * Auto Tags
-             * @description Tags CLIP chose (Library search).
-             */
-            auto_tags: string[];
-            /** Analysed */
-            analysed: boolean;
-            /**
-             * Sharpness
-             * @description 0 (blurred) to 1 (crisp).
-             */
-            sharpness?: number | null;
-            /**
-             * Faces
-             * @description Faces found; null until counted, -1 if the image couldn't be checked.
-             */
-            faces?: number | null;
-            /**
-             * Color
-             * @description Main colour family, or 'neutral'.
-             */
-            color?: string | null;
-            /** Color Hex */
-            color_hex?: string | null;
-            /**
-             * Taken At
-             * @description When the photo was taken (EXIF).
-             */
-            taken_at?: string | null;
-            /**
              * Gps
              * @description Latitude and longitude, if recorded.
              */
             gps?: number[] | null;
-            /**
-             * Duplicate Group
-             * @description Near-duplicates share a group.
-             */
-            duplicate_group?: string | null;
-            /**
-             * Duplicate Rank
-             * @description 0 is the copy worth keeping.
-             */
-            duplicate_rank?: number | null;
-            /** Quarantined At */
-            quarantined_at?: string | null;
-            /** Quarantine Reason */
-            quarantine_reason?: string | null;
             /**
              * Source
              * @description Where the file came from.
@@ -1962,11 +1491,6 @@ export interface components {
             source?: {
                 [key: string]: unknown;
             } | null;
-            /**
-             * Score
-             * @description Search or similarity score, when searching.
-             */
-            score?: number | null;
         };
         /** AuthStatusOut */
         AuthStatusOut: {
@@ -2025,22 +1549,6 @@ export interface components {
             max_upload_mb: number;
             /** Accepted Extensions */
             accepted_extensions: string;
-        };
-        /** ChangedOut */
-        ChangedOut: {
-            /** Changed */
-            changed: number;
-        };
-        /** CropIn */
-        CropIn: {
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-            /** W */
-            w: number;
-            /** H */
-            h: number;
         };
         /** DatasetSettings */
         DatasetSettings: {
@@ -2119,57 +1627,6 @@ export interface components {
              * @default 0.6
              */
             jpeg_chance: number;
-        };
-        /** DuplicatesResolveIn */
-        DuplicatesResolveIn: {
-            /**
-             * Groups
-             * @description Groups to resolve; leave out to resolve every group.
-             */
-            groups?: string[] | null;
-        };
-        /**
-         * EditDocumentIn
-         * @description Validated against the operation catalog on save; see GET /api/ops.
-         */
-        EditDocumentIn: {
-            /**
-             * Version
-             * @default 1
-             * @constant
-             */
-            version: 1;
-            geometry?: components["schemas"]["GeometryIn"];
-            /** Ops */
-            ops?: components["schemas"]["OpEntryIn"][];
-        };
-        /** ExportIn */
-        ExportIn: {
-            /**
-             * Format
-             * @default jpeg
-             * @enum {string}
-             */
-            format: "jpeg" | "png" | "webp" | "avif" | "tiff";
-            /**
-             * Quality
-             * @default 90
-             */
-            quality: number;
-            /** Max Side */
-            max_side?: number | null;
-            /** Target Kb */
-            target_kb?: number | null;
-            /**
-             * Strip Metadata
-             * @default true
-             */
-            strip_metadata: boolean;
-        };
-        /** ExportStartOut */
-        ExportStartOut: {
-            job: components["schemas"]["JobOut"];
-            rendition: components["schemas"]["RenditionOut"];
         };
         /** FlowChoiceOut */
         FlowChoiceOut: {
@@ -2395,7 +1852,7 @@ export interface components {
             source: components["schemas"]["FlowSourceIn"];
             /**
              * Dry Run
-             * @description Try it on the first images without changing the Library.
+             * @description Try it on the first images.
              * @default false
              */
             dry_run: boolean;
@@ -2503,15 +1960,12 @@ export interface components {
         FlowSourceIn: {
             /**
              * Kind
-             * @default assets
+             * @default folder
              * @enum {string}
              */
-            kind: "assets" | "album" | "rules" | "all" | "folder";
+            kind: "assets" | "folder";
             /** Asset Ids */
             asset_ids?: string[];
-            /** Album Id */
-            album_id?: string | null;
-            rules?: components["schemas"]["RuleSet"] | null;
             /** Folder */
             folder?: string | null;
         };
@@ -2690,15 +2144,10 @@ export interface components {
         ForgeImageSourceIn: {
             /**
              * Kind
-             * @default all
+             * @default folder
              * @enum {string}
              */
-            kind: "assets" | "album" | "rules" | "all" | "folder" | "zip";
-            /** Asset Ids */
-            asset_ids?: string[];
-            /** Album Id */
-            album_id?: string | null;
-            rules?: components["schemas"]["RuleSet"] | null;
+            kind: "folder" | "zip";
             /** Folder */
             folder?: string | null;
             /** Zip Key */
@@ -3014,26 +2463,6 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
-        /** GeometryIn */
-        GeometryIn: {
-            /**
-             * Rotate
-             * @default 0
-             * @enum {integer}
-             */
-            rotate: 0 | 90 | 180 | 270;
-            /**
-             * Flip H
-             * @default false
-             */
-            flip_h: boolean;
-            /**
-             * Flip V
-             * @default false
-             */
-            flip_v: boolean;
-            crop?: components["schemas"]["CropIn"] | null;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3053,52 +2482,6 @@ export interface components {
             checks: {
                 [key: string]: boolean;
             };
-        };
-        /** ImportFailureOut */
-        ImportFailureOut: {
-            /** Path */
-            path: string;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-        };
-        /** ImportStatusOut */
-        ImportStatusOut: {
-            /**
-             * Enabled
-             * @description Whether the folder is checked on a schedule.
-             */
-            enabled: boolean;
-            /**
-             * Available
-             * @description Whether the folder was found at the last check.
-             */
-            available: boolean | null;
-            /**
-             * Folder
-             * @description The folder on your computer (SIQE_IMPORT_PATH).
-             */
-            folder: string;
-            /** Every Seconds */
-            every_seconds: number;
-            /** Last Scan */
-            last_scan: string | null;
-            /**
-             * Files
-             * @description Image files found at the last check.
-             */
-            files: number | null;
-            /** Imported */
-            imported: number;
-            /** Duplicates */
-            duplicates: number;
-            /** Waiting */
-            waiting: number;
-            /** Failed */
-            failed: number;
-            /** Failures */
-            failures: components["schemas"]["ImportFailureOut"][];
         };
         /** JobOut */
         JobOut: {
@@ -3141,67 +2524,6 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-        /** LibraryCountsOut */
-        LibraryCountsOut: {
-            /** All */
-            all: number;
-            /** Duplicates */
-            duplicates: number;
-            /** Duplicate Groups */
-            duplicate_groups: number;
-            /** Quarantine */
-            quarantine: number;
-        };
-        /** LibraryPageOut */
-        LibraryPageOut: {
-            /** Items */
-            items: components["schemas"]["AssetOut"][];
-            /** Total */
-            total: number;
-            /** Offset */
-            offset: number;
-            /** Limit */
-            limit: number;
-            /**
-             * Mode
-             * @description How the list was made: browsing, search by description, by name only, or similar.
-             * @enum {string}
-             */
-            mode: "browse" | "text" | "name" | "similar";
-        };
-        /** LibraryStatusOut */
-        LibraryStatusOut: {
-            counts: components["schemas"]["LibraryCountsOut"];
-            /**
-             * Pending
-             * @description Images waiting to be analysed.
-             */
-            pending: number;
-            /**
-             * Search Model
-             * @description Install state of the CLIP model behind search.
-             * @enum {string}
-             */
-            search_model: "available" | "downloading" | "installed" | "failed";
-            /** Search Model Id */
-            search_model_id: string;
-            /**
-             * Faces Ready
-             * @description Whether the face detector (part of the face restoration model) is installed.
-             */
-            faces_ready: boolean;
-            /**
-             * Faces Pending
-             * @description Images whose faces haven't been counted yet.
-             */
-            faces_pending: number;
-            /** Faces Model Id */
-            faces_model_id: string;
-            /** Indexing */
-            indexing: boolean;
-            /** Tags */
-            tags: components["schemas"]["TagCountOut"][];
-        };
         /** Mask */
         Mask: {
             /** Strokes */
@@ -3306,20 +2628,6 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /** OpEntryIn */
-        OpEntryIn: {
-            /** Id */
-            id: string;
-            /**
-             * Enabled
-             * @default true
-             */
-            enabled: boolean;
-            /** Params */
-            params?: {
-                [key: string]: number;
-            };
-        };
         /** OpOut */
         OpOut: {
             /** Id */
@@ -3373,13 +2681,6 @@ export interface components {
             /** Sixteen Bit */
             sixteen_bit: boolean;
         };
-        /** QuarantineIn */
-        QuarantineIn: {
-            /** Asset Ids */
-            asset_ids: string[];
-            /** Reason */
-            reason?: string | null;
-        };
         /** Range */
         Range: {
             /** Low */
@@ -3418,66 +2719,6 @@ export interface components {
             published_at: string | null;
             /** Prerelease */
             prerelease: boolean;
-        };
-        /** RenditionOut */
-        RenditionOut: {
-            /** Id */
-            id: string;
-            /** Asset Id */
-            asset_id: string;
-            /** Job Id */
-            job_id: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "ready" | "failed";
-            /** Format */
-            format: string;
-            /** Filename */
-            filename: string;
-            /** Options */
-            options: {
-                [key: string]: unknown;
-            };
-            /** Width */
-            width: number | null;
-            /** Height */
-            height: number | null;
-            /** Size Bytes */
-            size_bytes: number | null;
-            /** Quality */
-            quality: number | null;
-            /** Created At */
-            created_at: string | null;
-            /** Download Url */
-            download_url: string | null;
-        };
-        /** Rule */
-        Rule: {
-            /**
-             * Field
-             * @enum {string}
-             */
-            field: "orientation" | "width" | "height" | "megapixels" | "aspect" | "format" | "color" | "tag" | "sharpness" | "has_gps" | "ai_result" | "duplicate" | "taken" | "added_days" | "name" | "folder" | "faces";
-            /**
-             * Op
-             * @enum {string}
-             */
-            op: "is" | "is_not" | "gte" | "lte" | "approx" | "has" | "after" | "before" | "contains" | "starts_with";
-            /** Value */
-            value: string | number | boolean;
-        };
-        /** RuleSet */
-        RuleSet: {
-            /**
-             * Match
-             * @default all
-             * @enum {string}
-             */
-            match: "all" | "any";
-            /** Rules */
-            rules?: components["schemas"]["Rule"][];
         };
         /** ServicesOut */
         ServicesOut: {
@@ -3524,22 +2765,6 @@ export interface components {
             };
             /** Workers */
             workers: components["schemas"]["WorkerOut"][];
-        };
-        /** TagCountOut */
-        TagCountOut: {
-            /** Tag */
-            tag: string;
-            /** Count */
-            count: number;
-        };
-        /** TagsIn */
-        TagsIn: {
-            /** Asset Ids */
-            asset_ids: string[];
-            /** Add */
-            add?: string[];
-            /** Remove */
-            remove?: string[];
         };
         /** TrainSettings */
         TrainSettings: {
@@ -3621,7 +2846,7 @@ export interface components {
             asset: components["schemas"]["AssetOut"];
             /**
              * Duplicate
-             * @description True when this exact file was already in the library.
+             * @description True when this exact file is already stored.
              */
             duplicate: boolean;
             job: components["schemas"]["JobOut"] | null;
@@ -4468,8 +3693,6 @@ export interface operations {
                 limit?: number;
                 /** @description Only images made from this one by AI runs. */
                 parent_id?: string | null;
-                /** @description Also list images in the Library's quarantine. */
-                include_quarantined?: boolean;
             };
             header?: never;
             path?: never;
@@ -4512,7 +3735,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Already in the library */
+            /** @description Already stored */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4715,726 +3938,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    get_edits_api_assets__asset_id__edits_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditDocumentIn"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_edits_api_assets__asset_id__edits_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EditDocumentIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditDocumentIn"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_export_api_assets__asset_id__exports_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportStartOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_renditions_api_assets__asset_id__renditions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenditionOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_rendition_api_renditions__rendition_id__download_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rendition_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_rendition_api_renditions__rendition_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rendition_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    library_assets_api_library_assets_get: {
-        parameters: {
-            query?: {
-                view?: "all" | "duplicates" | "quarantine" | "album";
-                album_id?: string | null;
-                /** @description Search by description or name. */
-                q?: string | null;
-                /** @description Images that look like this one. */
-                similar_to?: string | null;
-                /** @description Filter rule set as JSON. */
-                rules?: string | null;
-                sort?: "added" | "taken" | "name" | "size" | "resolution" | "sharpness";
-                order?: "asc" | "desc";
-                offset?: number;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryPageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    library_status_api_library_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryStatusOut"];
-                };
-            };
-        };
-    };
-    reindex_api_library_reindex_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    quarantine_api_library_quarantine_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuarantineIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_api_library_restore_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetIdsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_quarantined_api_library_delete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetIdsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_remove_location_api_library_remove_location_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetIdsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_duplicates_api_library_duplicates_resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DuplicatesResolveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    keep_all_api_library_duplicates__group_id__keep_all_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                group_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    edit_tags_api_library_tags_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_albums_api_library_albums_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlbumOut"][];
-                };
-            };
-        };
-    };
-    create_album_api_library_albums_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlbumIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlbumOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_album_api_library_albums__album_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                album_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_album_api_library_albums__album_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                album_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlbumPatchIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlbumOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    album_members_api_library_albums__album_id__assets_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                album_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlbumMembersIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    asset_albums_api_library_assets__asset_id__albums_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_status_api_library_import_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportStatusOut"];
-                };
-            };
-        };
-    };
-    scan_now_api_library_import_scan_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

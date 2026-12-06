@@ -13,7 +13,6 @@ from siqe.api.routes import (
     forge,
     health,
     jobs,
-    library,
     models,
     system,
     updates,
@@ -74,7 +73,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
 
     api = APIRouter(prefix="/api")
-    for module in (health, access, system, jobs, assets, library, flows, forge, models, ai, updates, events):
+    for module in (health, access, system, jobs, assets, flows, forge, models, ai, updates, events):
         api.include_router(module.router)
     api.include_router(v1_router)
     app.include_router(api)

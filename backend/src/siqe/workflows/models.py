@@ -16,9 +16,8 @@ with workflow.unsafe.imports_passed_through():
         install_model,
         mark_model_failed,
     )
-    from siqe.ai.manifest import CLIP_MODEL_ID, FACE_MODEL_ID
     from siqe.core.config import CPU_TASK_QUEUE
-    from siqe.workflows.assets import QUICK, _failure, _update, wake_indexer
+    from siqe.workflows.assets import QUICK, _failure, _update
 
 # A model that takes the worker down (out of memory) is tried once more, not five times.
 IMPORT = RetryPolicy(maximum_attempts=2, initial_interval=timedelta(seconds=5))
@@ -62,8 +61,6 @@ class ModelInstallWorkflow:
         await _update(
             JobUpdate(job_id, state="succeeded", message=f"Installed ({size_mb:,.0f} MB)", result=result)
         )
-        if model_id in (CLIP_MODEL_ID, FACE_MODEL_ID):
-            await wake_indexer()  # embed, tag and count faces in the images already in the library
         return result
 
 

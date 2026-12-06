@@ -114,7 +114,6 @@ async def add_file(
         has_gps=info.has_gps,
         gps_lat=info.gps[0] if info.gps else None,
         gps_lon=info.gps[1] if info.gps else None,
-        edits={},
         source=source,
     )
     session.add(asset)

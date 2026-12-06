@@ -25,8 +25,7 @@ from siqe.activities.ai import (
     run_v1_background,
     run_v1_model,
 )
-from siqe.activities.assets import export_rendition, mark_asset_failed, mark_rendition_failed, prepare_asset
-from siqe.activities.faces import count_faces_batch
+from siqe.activities.assets import mark_asset_failed, prepare_asset
 from siqe.activities.flows import (
     flow_ai_cpu,
     flow_ai_gpu,
@@ -38,7 +37,6 @@ from siqe.activities.flows import (
     flow_output,
     flow_run_finish,
     flow_run_start,
-    flow_trigger,
 )
 from siqe.activities.forge import (
     forge_build_dataset,
@@ -50,26 +48,17 @@ from siqe.activities.forge import (
     forge_train_chunk,
 )
 from siqe.activities.jobs import update_job
-from siqe.activities.library import (
-    group_duplicates,
-    index_batch,
-    remove_location_batch,
-    scan_import_folder,
-    start_indexing,
-)
 from siqe.activities.models import discard_onnx_upload, import_onnx, install_model, mark_model_failed
 from siqe.activities.selftest import cpu_probe, gpu_probe
 from siqe.core.config import CPU_TASK_QUEUE, GPU_TASK_QUEUE, get_settings
 from siqe.core.logging import configure_logging, get_logger
 from siqe.db.session import dispose_engine
-from siqe.library.schedule import ensure_import_schedule
-from siqe.library.trigger import request_index
 from siqe.orchestration.client import connect
 from siqe.storage.store import get_store
 from siqe.system.resources import cpu_info
 from siqe.workers.heartbeat import HeartbeatLoop, WorkerKind
 from siqe.workflows.ai import AiRunWorkflow
-from siqe.workflows.assets import ExportWorkflow, IngestAssetWorkflow
+from siqe.workflows.assets import IngestAssetWorkflow
 from siqe.workflows.flows import FlowItemWorkflow, FlowRunWorkflow
 from siqe.workflows.forge import (
     ForgeDatasetWorkflow,
@@ -77,7 +66,6 @@ from siqe.workflows.forge import (
     ForgePublishWorkflow,
     ForgeTrainWorkflow,
 )
-from siqe.workflows.library import ImportFolderWorkflow, LibraryIndexWorkflow, RemoveLocationWorkflow
 from siqe.workflows.models import ModelImportWorkflow, ModelInstallWorkflow
 from siqe.workflows.selftest import SelfTestWorkflow
 from siqe.workflows.v1 import V1AiRunWorkflow
@@ -87,14 +75,10 @@ log = get_logger(__name__)
 WORKFLOWS = [
     SelfTestWorkflow,
     IngestAssetWorkflow,
-    ExportWorkflow,
     ModelInstallWorkflow,
     ModelImportWorkflow,
     AiRunWorkflow,
     V1AiRunWorkflow,
-    LibraryIndexWorkflow,
-    RemoveLocationWorkflow,
-    ImportFolderWorkflow,
     FlowRunWorkflow,
     FlowItemWorkflow,
     ForgeDatasetWorkflow,
@@ -106,9 +90,7 @@ CPU_ACTIVITIES: list[Callable[..., Any]] = [
     update_job,
     cpu_probe,
     prepare_asset,
-    export_rendition,
     mark_asset_failed,
-    mark_rendition_failed,
     install_model,
     mark_model_failed,
     import_onnx,
@@ -118,11 +100,6 @@ CPU_ACTIVITIES: list[Callable[..., Any]] = [
     register_result,
     discard_run_files,
     discard_v1_outputs,
-    index_batch,
-    group_duplicates,
-    start_indexing,
-    remove_location_batch,
-    scan_import_folder,
     flow_run_start,
     flow_next_items,
     flow_run_finish,
@@ -132,7 +109,6 @@ CPU_ACTIVITIES: list[Callable[..., Any]] = [
     flow_edit,
     flow_ai_cpu,
     flow_output,
-    flow_trigger,
     forge_build_dataset,
     forge_dataset_failed,
     forge_run_start,
@@ -143,7 +119,6 @@ GPU_ACTIVITIES: list[Callable[..., Any]] = [
     run_model,
     run_v1_model,
     flow_ai_gpu,
-    count_faces_batch,
     forge_train_chunk,
     forge_publish,
     forge_export_onnx,
@@ -173,20 +148,6 @@ def build_worker(client: Client, kind: WorkerKind) -> Worker:
     )
 
 
-async def _catch_up(client: Client) -> None:
-    """Index anything added while the worker was down, and keep the import schedule current."""
-    settings = get_settings()
-    if settings.legacy_workspaces == "on":
-        try:
-            await request_index(client)
-        except Exception as exc:
-            log.warning("library.index_not_started", error=str(exc))
-    try:
-        await ensure_import_schedule(client, settings)
-    except Exception as exc:
-        log.warning("library.import_schedule_failed", error=str(exc))
-
-
 async def run_worker(kind: WorkerKind) -> None:
     settings = get_settings()
     configure_logging(settings)
@@ -209,8 +170,6 @@ async def run_worker(kind: WorkerKind) -> None:
     try:
         async with worker:
             log.info("worker.ready", kind=kind, task_queue=worker.task_queue)
-            if kind == "cpu":
-                await _catch_up(client)
             await stop.wait()
             log.info("worker.stopping", kind=kind)
     finally:

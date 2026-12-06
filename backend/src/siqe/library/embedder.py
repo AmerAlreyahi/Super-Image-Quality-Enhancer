@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import pyvips
 from safetensors import safe_open
 
 from siqe.ai import clip
@@ -131,3 +132,20 @@ def tags_with_scores(vectors: np.ndarray) -> list[list[tuple[str, float]]]:
 def text_bias() -> np.ndarray:
     """Mean tag phrase vector subtracted from text queries for ranking."""
     return np.asarray(_tag_vectors().mean(0), dtype=np.float32)
+
+
+def _flatten(image: pyvips.Image) -> pyvips.Image:
+    if image.hasalpha():
+        image = image.flatten(background=[255, 255, 255])
+    if image.bands == 1:
+        image = image.bandjoin([image, image])
+    return image.cast("uchar")
+
+
+def clip_pixels(preview: Path, size: int = 224) -> np.ndarray:
+    """The image resized and centre-cropped to ``size`` square, as float RGB 0..1."""
+    image = pyvips.Image.thumbnail(str(preview), size, height=size, crop="centre", size="both")
+    image = _flatten(image)
+    if image.width != size or image.height != size:
+        image = image.gravity("centre", size, size, extend="copy")
+    return np.asarray(image.numpy(), np.float32)[..., :3] / 255

@@ -5,7 +5,6 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -116,74 +115,15 @@ class Asset(TimestampMixin, Base):
     has_gps: Mapped[bool] = mapped_column(Boolean, default=False)
     preview_width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     preview_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    edits: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    edits_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Set when this image was made from another one by an AI run.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
     derivation: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-
-    # Library analysis (siqe.library.analysis); analysis_version 0 means not analysed yet.
-    analysis_version: Mapped[int] = mapped_column(Integer, default=0)
-    phash: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    dhash: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    sharpness: Mapped[float | None] = mapped_column(Float, nullable=True)
-    color: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    color_hex: Mapped[str | None] = mapped_column(String(7), nullable=True)
-    taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     gps_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     gps_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
-    embedding: Mapped[Any] = mapped_column(Vector(512), nullable=True, deferred=True)
-    embedding_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    tags: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
-    auto_tags: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
-    # Near-duplicates share a group; rank 0 is the copy worth keeping.
-    duplicate_group: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
-    duplicate_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # The user said this image isn't a duplicate of the others it was grouped with.
-    duplicate_ok: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Quarantined images are hidden everywhere except the Quarantine view, until restored or deleted.
-    quarantined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    quarantine_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # Faces found by RetinaFace (GPU queue); None until counted.
-    faces: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Where the file came from, e.g. {"kind": "folder", "path": "Trips/2024/a.jpg"}.
     source: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-
-
-class RenditionStatus(enum.StrEnum):
-    pending = "pending"
-    ready = "ready"
-    failed = "failed"
-
-
-class Rendition(Base):
-    """An exported file: an asset rendered with a snapshot of its edits and export options."""
-
-    __tablename__ = "renditions"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    asset_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE"), index=True
-    )
-    job_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True
-    )
-    status: Mapped[RenditionStatus] = mapped_column(
-        _enum(RenditionStatus, "rendition_status"), default=RenditionStatus.pending
-    )
-    format: Mapped[str] = mapped_column(String(16))
-    filename: Mapped[str] = mapped_column(String(255))
-    options: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    edits: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    quality: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
 
 
 class ModelStatus(enum.StrEnum):
@@ -215,59 +155,6 @@ class AiModel(TimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(16), default="catalog")
     # For Forge models: the ModelSpec fields, the graph's plan and the benchmark.
     spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-
-
-class AlbumKind(enum.StrEnum):
-    manual = "manual"
-    smart = "smart"
-
-
-class Album(TimestampMixin, Base):
-    """A view of the library: hand-picked images, or every image matching rules (no copies)."""
-
-    __tablename__ = "albums"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(120))
-    kind: Mapped[AlbumKind] = mapped_column(_enum(AlbumKind, "album_kind"))
-    rules: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    position: Mapped[int] = mapped_column(Integer, default=0)
-
-
-class AlbumAsset(Base):
-    __tablename__ = "album_assets"
-
-    album_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("albums.id", ondelete="CASCADE"), primary_key=True
-    )
-    asset_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True, index=True
-    )
-    added_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), default=utcnow
-    )
-
-
-class ImportState(enum.StrEnum):
-    waiting = "waiting"  # seen once; imported when its size and time stop changing
-    imported = "imported"
-    duplicate = "duplicate"
-    failed = "failed"
-
-
-class ImportFile(TimestampMixin, Base):
-    """A file seen in the import folder, so each one is imported once and half-copied files wait."""
-
-    __tablename__ = "import_files"
-
-    path: Mapped[str] = mapped_column(Text, primary_key=True)
-    size_bytes: Mapped[int] = mapped_column(BigInteger)
-    mtime: Mapped[float] = mapped_column(Float)
-    state: Mapped[ImportState] = mapped_column(_enum(ImportState, "import_state"))
-    asset_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
-    )
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class Flow(TimestampMixin, Base):

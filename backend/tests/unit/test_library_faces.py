@@ -5,10 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import pyvips
-from sqlalchemy.dialects import postgresql
 
 from siqe.library import faces
-from siqe.library.rules import Rule, RuleSet, compile_rule, matches
+from siqe.library.rules import Rule, RuleSet, matches
 
 
 def _preview(tmp_path: Path, width: int = 2000, height: int = 1000) -> Path:
@@ -68,14 +67,3 @@ def test_small_previews_are_used_as_they_are(tmp_path: Path) -> None:
 def test_faces_rule_in_python(op: str, value: int, count: int | None, expected: bool) -> None:
     rules = RuleSet(rules=[Rule(field="faces", op=op, value=value)])  # type: ignore[arg-type]
     assert matches(rules, {"width": 10, "height": 10, "faces": count}) is expected
-
-
-def test_faces_rule_in_sql_leaves_out_uncounted_images() -> None:
-    sql = str(
-        compile_rule(Rule(field="faces", op="lte", value=0)).compile(
-            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
-        )
-    )
-    assert "assets.faces >= 0" in sql and "assets.faces <= 0" in sql
-    with pytest.raises(ValueError):
-        Rule(field="faces", op="is", value=1)

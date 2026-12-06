@@ -10,8 +10,9 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 - Limits, error codes, fallbacks: [docs/robustness.md](docs/robustness.md)
 - Product plan and UI mockups: [docs/plan/blueprint.html](docs/plan/blueprint.html)
 - **New session on a local machine: read [docs/plan/HANDOVER.md](docs/plan/HANDOVER.md) first** (state, the owner's rules incl. no AI attribution in commits, decisions, first tasks).
-- **Read first: [docs/plan/ai-focus.md](docs/plan/ai-focus.md)** (ADR 0014). SIQE is being refocused into an AI server for [Lucidra](https://github.com/AmerAlreyahi/lucidra): AI Lab, Forge and the Flows engine stay; the Studio editor and the Library move to Lucidra. Then read [docs/plan/NEXT_SESSION.md](docs/plan/NEXT_SESSION.md) and update it at the end of your session.
-- Current phase: **S0 (stabilise and measure)** of that plan. Feature freeze on Studio, Library and the Flows editor: fix bugs there, add nothing. P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) is parked until after S3.
+- **Read first: [docs/plan/ai-focus.md](docs/plan/ai-focus.md)** (ADR 0014). SIQE is refocused into an AI server for [Lucidra](https://github.com/AmerAlreyahi/lucidra): AI Lab, Forge and the Flows engine stay; the Studio editor and Library were removed in S2. Then read [docs/plan/NEXT_SESSION.md](docs/plan/NEXT_SESSION.md) and update it at the end of your session.
+- Current phase: **S3 (simplify infrastructure — Option D)** of that plan. P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) is parked until after S3.
+- **Durable UI decisions (2026-12-06):** floating widgets with soft edges everywhere (`rounded-2xl`/`rounded-xl` corners, separated canvas layout, `--widget-shadow` token); Settings opens as a centered floating modal (`SettingsModal`) with a soft blurred backdrop.
 - The `/api/v1/` contract with Lucidra (section 5 of the plan) changes only additively. Lucidra's side lives in its repository, `docs/integrations/siqe.md`; change both together.
 
 ## Map
@@ -26,18 +27,18 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 | `backend/src/siqe/jobs/` | Job rows and throttled progress reporting |
 | `backend/src/siqe/workers/` | Worker processes (`siqe worker cpu|gpu`) and heartbeats |
 | `backend/src/siqe/events/` | PostgreSQL LISTEN/NOTIFY publisher and WebSocket hub |
-| `backend/src/siqe/imaging/` | Admission (`io.inspect`), working space, edit document, adjustment formulas, export, GPS reading and in-place removal (`metadata`) |
-| `backend/src/siqe/storage/` | Content-addressed media store on the data volume |
-| `backend/src/siqe/assets/` | Asset and rendition rows, their events, and `ingest.add_file` (shared by uploads and the import folder) |
+| `backend/src/siqe/imaging/` | Admission (`io.inspect`), working space, edit/adjustment ops, export, GPS reading and in-place removal (`metadata`) |
+| `backend/src/siqe/storage/` | Content-addressed media store on the data volume (`store.py`, `v1.py`) |
+| `backend/src/siqe/assets/` | Asset rows, events, and `ingest.add_file` |
 | `backend/src/siqe/ai/` | Model catalog (`manifest`), downloads (`registry`), tiling and the OOM ladder (`tiling`), memory planning (`governor`, `plan`), the run pipeline, faces, background removal, ONNX models (`onnx_model`) and checking your own (`onnx_import`), erase (`inpaint`), colorize (`colorize`), torch-free checkpoint reading (`pth`) and CLIP in numpy (`clip`); `runtime` and `archs/` need torch |
-| `backend/src/siqe/library/` | Library: per-image analysis, CLIP embedder and tags, duplicates, smart-album rules (SQL and Python), search, face counts, the import folder and its schedule |
-| `backend/src/siqe/forge/` | Forge: block catalog, graph checks and plan (`graph`, torch-free), code generation (`codegen`), templates, degradation (`degrade`), datasets, training settings, the trainer (`trainer`, torch), benchmark (`publish`) and ONNX export (`onnx_export`, torch), rows and events (`records`) |
-| `backend/src/siqe/flows/` | Flows: block catalog (`catalog`), document checks (`document`), recipes, edit operations (`ops`), run records and starting runs (`start`, also the folder trigger) |
+| `backend/src/siqe/library/` | Remaining AI services used by `/api/v1/` and Flows: CLIP `embedder`, `vocabulary`, RetinaFace `faces` detector, and Python `rules` |
+| `backend/src/siqe/forge/` | Forge: block catalog, graph checks and plan (`graph`, torch-free), code generation (`codegen`), templates, degradation (`degrade`), datasets (`folder`/`zip`), training settings, the trainer (`trainer`, torch), benchmark (`publish`) and ONNX export (`onnx_export`, torch), rows and events (`records`) |
+| `backend/src/siqe/flows/` | Flows: block catalog (`catalog`), document checks (`document`), recipes, edit operations (`ops`), run records and starting runs (`start`) |
 | `backend/src/siqe/auth/` | API keys (`keys`) and the optional sign-in middleware (`middleware`, `SIQE_API_AUTH=keys`) |
 | `backend/src/siqe/system/` | Container-aware CPU, memory and disk readings |
 | `backend/src/siqe/updates/` | GitHub release checks for the Update Center |
-| `frontend/src/app/` | Router, app shell, command palette, Update Center drawer |
-| `frontend/src/features/` | One folder per page or workspace; `studio/gl/` holds the WebGL preview, `ailab/` the model library and compare viewer, `library/` the grid, filters, albums and inspector, `flows/` the editor (React Flow), runs and run dialog, `forge/` the model canvas, datasets, training charts and publishing, `access/` sign-in and API keys |
+| `frontend/src/app/` | Router, floating-widget app shell, command palette, Update Center drawer |
+| `frontend/src/features/` | One folder per page or workspace; `ailab/` the model library and compare viewer, `flows/` the editor (React Flow), runs and run dialog, `forge/` the model canvas, datasets, training charts and publishing, `settings/` floating Settings modal and page fallback, `access/` sign-in and API keys |
 | `frontend/src/components/ui/` | Lattice design-system primitives |
 | `frontend/src/lib/api/` | Generated OpenAPI types (`schema.d.ts`), client, queries |
 | `frontend/e2e/` | Playwright tests; `gallery.spec.ts` captures README screenshots |
@@ -75,10 +76,10 @@ Breaking one of these is a bug, even if tests pass.
 4. **Never load a full-resolution user image naively.** Check user files with `siqe.imaging.io.inspect` (header only) and open them with `siqe.imaging.io.open_image` (libvips, streamed). Don't call `PIL.Image.open` or `cv2.imread` on user files.
 5. **Errors are typed.** Raise `siqe.core.errors.AppError` (or a subclass) with a stable dotted `code` and a `fix` hint. Add new codes to `docs/robustness.md`. Never return ad-hoc error dicts or leak exception text from unexpected errors.
 6. **Schema changes go through Alembic.** Add a new migration in `siqe/db/migrations/versions/`. Never edit a migration that has been released.
-7. **The frontend only talks to the backend through the generated client.** After changing a route or schema, run `make gen-api` and commit `frontend/openapi.json` and `schema.d.ts`. CI fails on drift. The one exception is the uploads in `features/studio/uploads.ts` (images, and ONNX models via `uploadModel`), which use XHR for progress but take their paths and types from the schema.
-8. **Edit formulas live in three places that must agree:** `siqe/imaging/ops.py`, `features/studio/gl/glsl.ts` and `gl/reference.ts`. After changing one, change the others and run `uv run python -m siqe.imaging.parity` to regenerate the shared fixture; the backend, Vitest and Playwright parity tests check all three (ADR 0005).
-9. **Library indexing stays in the background.** New ways of adding images must wake the indexer (`siqe.workflows.assets.wake_indexer` or `siqe.library.trigger.request_index`). If you change how images are measured, bump `siqe.library.analysis.ANALYSIS_VERSION` so existing images are re-analysed. Never delete images directly from Library features: move them to quarantine.
-10. **Flow blocks come from the catalog.** A new block is a `NodeSpec` in `siqe.flows.catalog` (params validated there, which also drives the editor's form) plus its handling in `siqe.flows.ops` (edits) or `siqe.activities.flows` (conditions, AI, finishes). Finish blocks must record their output per step (`_record`) so a retried activity never exports or saves twice, and must honour dry runs. Flow If blocks and smart albums share `siqe.library.rules`: a new rule field needs both `compile_rule` (SQL) and `matches_rule` (Python), and the frontend's `rules.ts`.
+7. **The frontend only talks to the backend through the generated client.** After changing a route or schema, run `make gen-api` and commit `frontend/openapi.json` and `schema.d.ts`. CI fails on drift. The exceptions are progress-tracked uploads in `src/lib/api/uploads.ts` (images and ONNX models) and zip dataset uploads in `src/features/forge/api.ts`, which still take their paths and types from `schema.d.ts`.
+8. *(Retired in S2 — WebGL Studio shader parity removed with `features/studio/`.)*
+9. *(Retired in S2 — background Library indexing removed with Library.)*
+10. **Flow blocks come from the catalog.** A new block is a `NodeSpec` in `siqe.flows.catalog` (params validated there, which also drives the editor's form) plus its handling in `siqe.flows.ops` (edits) or `siqe.activities.flows` (conditions, AI, finishes). Finish blocks must record their output per step (`_record`) so a retried activity never exports twice, and must honour dry runs. Flow If blocks use `siqe.library.rules`: a new rule field needs `matches_rule` (Python) and `frontend/src/lib/rules.ts`.
 11. **No model weights in git.** Models are added to `siqe.ai.manifest` with URL, size, sha256 and license (ADR 0006). Commercial-safe licenses only (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0; no CodeFormer, no non-commercial Depth Anything sizes). The one planned exception (P7, ADR 0010): a package with a personal-use licence, such as Qwen-Image-2.1, may be offered only as opt-in, never installed by default, installed only after the user accepts its licence in the app, and labelled "Personal use only" wherever it is used. Load `.pth` with `weights_only=True` (or, without torch, `siqe.ai.pth`); prefer safetensors or ONNX.
 12. **Gold means AI.** In the UI, gold (`--gold`, `variant="ai"`) marks things that run an AI model. Use cyan for everything else. Colours come from tokens in `frontend/src/styles/tokens.css`; never hard-code hex values in components. Every view must work in dark and light themes and at phone width.
 13. **Status needs more than colour.** States (ok, warning, error) always pair a colour with an icon and a label.

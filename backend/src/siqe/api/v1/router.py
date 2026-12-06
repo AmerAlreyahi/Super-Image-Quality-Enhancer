@@ -67,7 +67,7 @@ from siqe.jobs.service import (
     request_digest,
 )
 from siqe.library import embedder
-from siqe.library.analysis import clip_pixels
+from siqe.library.embedder import clip_pixels
 from siqe.library.faces import detector_ready
 from siqe.storage.store import get_store
 from siqe.storage.v1 import parse_path_roots, resolve_shared_path, v1_input_path, v1_output_file

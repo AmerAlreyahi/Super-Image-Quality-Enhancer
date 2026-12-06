@@ -6,9 +6,8 @@ import type {
   FlowNodeType,
   FlowParam,
   FlowRunItem,
-  RuleSet,
 } from "@/lib/api/client";
-import { describeRule } from "@/lib/rules";
+import { describeRule, type RuleSet } from "@/lib/rules";
 
 /** What a block on the canvas carries: its saved node plus what the editor knows about it. */
 export interface BlockData extends Record<string, unknown> {

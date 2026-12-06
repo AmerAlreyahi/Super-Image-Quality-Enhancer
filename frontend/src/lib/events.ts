@@ -10,7 +10,6 @@ import type {
   ForgeRunDetail,
   Job,
   Model,
-  Rendition,
   SystemStatus,
   Worker,
 } from "./api/client";
@@ -35,17 +34,6 @@ interface ServerEvent {
   data: Record<string, unknown>;
 }
 
-let libraryTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** Library lists are paged queries; refetch them at most a few times a second. */
-function refreshLibrary(client: QueryClient): void {
-  if (libraryTimer) return;
-  libraryTimer = setTimeout(() => {
-    libraryTimer = undefined;
-    void client.invalidateQueries({ queryKey: keys.library });
-  }, 400);
-}
-
 /** Append streamed points, skipping any already loaded (a refetch can race the stream). */
 export function mergeMetrics(current: ForgeMetric[], points: ForgeMetric[]): ForgeMetric[] {
   const seen = new Set(current.map((m) => `${m.kind}:${m.step}`));
@@ -55,9 +43,6 @@ export function mergeMetrics(current: ForgeMetric[], points: ForgeMetric[]): For
 
 export function applyEvent(client: QueryClient, event: ServerEvent): void {
   switch (event.type) {
-    case "library.updated":
-      refreshLibrary(client);
-      return;
     case "job.updated": {
       const job = event.data as unknown as Job & { truncated?: boolean };
       if (job.truncated) {
@@ -83,13 +68,6 @@ export function applyEvent(client: QueryClient, event: ServerEvent): void {
         void client.invalidateQueries({ queryKey: keys.assets, exact: true });
         return;
       }
-      refreshLibrary(client);
-      if (asset.quarantined_at) {
-        // Quarantined images leave Studio and AI Lab until they're restored.
-        client.setQueryData<Asset[]>(keys.assets, (list) => removeById(list, asset.id));
-        return;
-      }
-      // Events leave out the edit document; merge so a cached copy keeps it.
       client.setQueryData<Asset[]>(keys.assets, (list) => upsertById(list, asset, true));
       if (asset.parent_id) {
         client.setQueryData<Asset[]>(keys.children(asset.parent_id), (list) =>
@@ -115,25 +93,8 @@ export function applyEvent(client: QueryClient, event: ServerEvent): void {
       return;
     }
     case "asset.deleted":
-      refreshLibrary(client);
       client.setQueryData<Asset[]>(keys.assets, (list) => removeById(list, String(event.data.id)));
       void client.invalidateQueries({ predicate: (q) => q.queryKey[2] === "children" });
-      return;
-    case "rendition.updated": {
-      const rendition = event.data as unknown as Rendition & { truncated?: boolean };
-      if (rendition.truncated || !rendition.asset_id) {
-        void client.invalidateQueries({ predicate: (q) => q.queryKey[2] === "renditions" });
-        return;
-      }
-      client.setQueryData<Rendition[]>(keys.renditions(rendition.asset_id), (list) =>
-        list ? upsertById(list, rendition, true) : list,
-      );
-      return;
-    }
-    case "rendition.deleted":
-      client.setQueryData<Rendition[]>(keys.renditions(String(event.data.asset_id)), (list) =>
-        removeById(list, String(event.data.id)),
-      );
       return;
     case "flow.updated":
       void client.invalidateQueries({ queryKey: keys.flows });

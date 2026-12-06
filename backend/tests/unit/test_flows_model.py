@@ -25,18 +25,23 @@ def test_catalog_is_complete_and_serialisable() -> None:
     entries = catalog()
     assert {e["type"] for e in entries} == set(NODES_BY_TYPE)
     for node in NODES:
-        if node.type != "add_to_album":  # the album has to be chosen
-            validate_params(node, {})  # defaults are valid on their own
+        validate_params(node, {})  # defaults are valid on their own
     assert all(e["queue"] != "gpu" or e["ai"] for e in entries)
+    assert all(not e["writes_library"] for e in entries)
 
 
-def test_catalog_can_exclude_library_blocks() -> None:
-    filtered = catalog(include_library=False)
-    types = {e["type"] for e in filtered}
-    assert all(not e["writes_library"] for e in filtered)
-    assert "export" in types
-    assert "upscale" in types
-    assert {"save_to_library", "tag", "add_to_album", "quarantine"}.isdisjoint(types)
+def test_removed_library_blocks_report_migration_problem() -> None:
+    removed = (
+        "skip_duplicates",
+        "studio_edits",
+        "save_to_library",
+        "tag",
+        "add_to_album",
+        "quarantine",
+    )
+    for block_type in removed:
+        _, problems = check(_doc([("in", "input", {}), ("old", block_type, {}), ("out", "export", {})], []))
+        assert any("removed in 0.4" in p.message for p in problems), block_type
 
 
 def test_params_are_validated_and_normalised() -> None:
@@ -48,16 +53,14 @@ def test_params_are_validated_and_normalised() -> None:
         validate_params(resize, {"size": 10.5})
     with pytest.raises(ParamError, match="no setting"):
         validate_params(resize, {"colour": 3})
-    tags = validate_params(NODES_BY_TYPE["tag"], {"tags": [" Trip ", "trip", "Beach"]})
-    assert tags["tags"] == ["trip", "beach"]
+    tags = validate_params(NODES_BY_TYPE["export"], {"format": "jpeg", "quality": 85})
+    assert tags["quality"] == 85
     with pytest.raises(ParamError, match="#ffffff"):
         validate_params(NODES_BY_TYPE["canvas"], {"color": "red"})
     with pytest.raises(ParamError, match="lossless"):
         validate_params(NODES_BY_TYPE["export"], {"format": "png", "target_kb": 100})
     with pytest.raises(ParamError, match="Adjustments"):
         validate_params(NODES_BY_TYPE["adjust"], {"ops": [{"id": "nope"}]})
-    with pytest.raises(ParamError, match="Choose album"):
-        validate_params(NODES_BY_TYPE["add_to_album"], {})
 
 
 def test_a_simple_flow_checks_clean() -> None:

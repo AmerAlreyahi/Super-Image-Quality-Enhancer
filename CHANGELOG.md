@@ -4,9 +4,12 @@ User-facing changes to SIQE Studio. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
-> **Deprecation notice (S2):** SIQE Studio is refocusing into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra). Set `SIQE_LEGACY_WORKSPACES=off` to hide the Studio editor and Library and stop background Library indexing/import polling. The upcoming deletion release removes the Library and the Studio editor—their albums, tags and edits will be deleted, so download any AI results you want to keep first.
+> **Breaking change — Library & Studio removal (S2):** This release removes the Library and the Studio editor. Their albums, tags and edits are deleted (`0009` migration), so download any AI results you want to keep before upgrading.
 
 ### Added
+
+- **Floating UI & Settings modal:** updated the web interface with floating widgets, soft rounded edges everywhere, and a centered Settings modal with a soft blurred backdrop.
+- **Folder & `.zip` Forge datasets, folder Flow runs:** Forge datasets now build directly from folders inside `SIQE_PATH_ROOTS` or uploaded `.zip` archives (`POST /api/forge/datasets/upload-zip`); Flows now run directly on `SIQE_PATH_ROOTS` folders and flag legacy Library blocks removed in 0.4.
 
 - **Versioned `/api/v1/` server contract & `siqe enhance` CLI:** added `/api/v1/health`, `ETag`-cached `/api/v1/capabilities`, content-addressed `HEAD`/`PUT /api/v1/inputs/sha256:…` (and `SIQE_PATH_ROOTS` read-only shared paths), idempotent `/api/v1/jobs` with `dry_run`, interactive priority, `Range`-resumable output downloads, coalesced Server-Sent Events (`/api/v1/events`) with `Last-Event-ID` replay, CLIP `/api/v1/embeddings/*` + `/api/v1/analyze`, frozen `backend/openapi-v1.json`, and `siqe enhance <files> --task upscale --download DIR`.
 - **Erase objects:** paint over what you don't want (a post, a passer-by, a sensor spot) in AI Lab and it is filled in from its surroundings. Only the painted areas change. Uses LaMa (Apache-2.0) on the CPU, about 10 seconds per area.

@@ -102,7 +102,7 @@ NODES: tuple[NodeSpec, ...] = (
         "condition",
         "If",
         "condition",
-        "Sends each image one way or the other, using the same rules as smart albums.",
+        "Sends each image one way or the other based on its properties.",
         (
             ParamSpec(
                 "rules",
@@ -113,26 +113,13 @@ NODES: tuple[NodeSpec, ...] = (
         ),
         outputs=("yes", "no"),
     ),
-    NodeSpec(
-        "skip_duplicates",
-        "Skip duplicates",
-        "condition",
-        "Lets through only the best copy of each duplicate group; the other copies stop here.",
-    ),
     # ------------------------------------------------------------------------ edits
     NodeSpec(
         "adjust",
         "Adjust",
         "edit",
-        "Light and colour adjustments, the same as in Studio.",
+        "Light and colour adjustments.",
         (ParamSpec("ops", "Adjustments", "adjustments", [{"id": "contrast", "params": {"amount": 15}}]),),
-        transforms=True,
-    ),
-    NodeSpec(
-        "studio_edits",
-        "Apply Studio edits",
-        "edit",
-        "Applies the edits saved on each image in Studio (crop, rotation and adjustments).",
         transforms=True,
     ),
     NodeSpec(
@@ -322,40 +309,6 @@ NODES: tuple[NodeSpec, ...] = (
             ),
         ),
         outputs=(),
-    ),
-    NodeSpec(
-        "save_to_library",
-        "Save to Library",
-        "output",
-        "Adds the result to the Library as a new image, linked to the original.",
-        (ParamSpec("suffix", "Name ending", "text", " (flow)", optional=True),),
-        outputs=(),
-        writes_library=True,
-    ),
-    NodeSpec(
-        "tag",
-        "Tag the original",
-        "output",
-        "Adds tags to the original image in the Library.",
-        (ParamSpec("tags", "Tags", "tags", ["processed"]),),
-        writes_library=True,
-    ),
-    NodeSpec(
-        "add_to_album",
-        "Add to album",
-        "output",
-        "Adds the original image to a hand-picked album.",
-        (ParamSpec("album", "Album", "album", None),),
-        writes_library=True,
-    ),
-    NodeSpec(
-        "quarantine",
-        "Move to quarantine",
-        "output",
-        "Moves the original to the Library's quarantine (undoable), for example blurry shots.",
-        (ParamSpec("reason", "Reason", "text", "Sorted out by a flow"),),
-        outputs=(),
-        writes_library=True,
     ),
 )
 

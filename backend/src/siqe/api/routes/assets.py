@@ -1,6 +1,5 @@
 import asyncio
 import uuid
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
@@ -8,40 +7,18 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from siqe.api.deps import SessionDep, SettingsDep, TemporalDep
-from siqe.api.schemas import (
-    AssetOut,
-    CatalogOut,
-    EditDocumentIn,
-    ExportIn,
-    ExportStartOut,
-    JobOut,
-    RenditionOut,
-    UploadOut,
-)
+from siqe.api.schemas import AssetOut, CatalogOut, JobOut, UploadOut
 from siqe.assets.ingest import add_file
-from siqe.assets.records import (
-    ASSET_DELETED_EVENT,
-    RENDITION_DELETED_EVENT,
-    asset_to_dict,
-    get_asset,
-    get_rendition,
-    publish_asset,
-    publish_deleted,
-    publish_rendition,
-    rendition_to_dict,
-)
-from siqe.core.errors import AppError, validation_message
+from siqe.assets.records import ASSET_DELETED_EVENT, asset_to_dict, get_asset, publish_deleted
+from siqe.core.errors import AppError
 from siqe.core.logging import get_logger
-from siqe.db.base import utcnow
-from siqe.db.models import Asset, AssetStatus, Rendition, RenditionStatus
+from siqe.db.models import Asset, AssetStatus
 from siqe.imaging import edits as edit_model
-from siqe.imaging.export import ExportOptions, check_dimensions, check_disk, planned_size
 from siqe.imaging.formats import INPUT_EXTENSIONS, OUTPUT_FORMATS
-from siqe.imaging.pipeline import output_size
 from siqe.jobs.records import job_to_dict
-from siqe.jobs.start import create_job, start_workflow
+from siqe.jobs.start import start_workflow
 from siqe.storage.store import get_store
-from siqe.workflows.assets import ExportWorkflow, IngestAssetWorkflow
+from siqe.workflows.assets import IngestAssetWorkflow
 
 router = APIRouter(tags=["assets"])
 log = get_logger(__name__)
@@ -90,13 +67,13 @@ async def ops_catalog(settings: SettingsDep) -> CatalogOut:
     summary="Upload an image (raw request body)",
     description=(
         "Send the file bytes as the request body and its name in `filename`. The body is streamed to "
-        "disk and hashed, never held in memory. Uploading a file that is already in the library returns "
+        "disk and hashed, never held in memory. Uploading a file that is already stored returns "
         "the existing image with `duplicate: true` and status 200."
     ),
     openapi_extra={
         "requestBody": {"required": True, "content": {"application/octet-stream": {"schema": {}}}}
     },
-    responses={200: {"model": UploadOut, "description": "Already in the library"}},
+    responses={200: {"model": UploadOut, "description": "Already stored"}},
 )
 async def upload_asset(
     request: Request,
@@ -126,16 +103,13 @@ async def upload_asset(
 # --------------------------------------------------------------------------- browsing
 
 
-@router.get("/assets", response_model=list[AssetOut], summary="Images in the library, newest first")
+@router.get("/assets", response_model=list[AssetOut], summary="Images stored on the server, newest first")
 async def list_assets(
     session: SessionDep,
     limit: int = Query(200, ge=1, le=1000),
     parent_id: uuid.UUID | None = Query(None, description="Only images made from this one by AI runs."),
-    include_quarantined: bool = Query(False, description="Also list images in the Library's quarantine."),
 ) -> list[AssetOut]:
     stmt = select(Asset).order_by(Asset.created_at.desc()).limit(limit)
-    if not include_quarantined:
-        stmt = stmt.where(Asset.quarantined_at.is_(None))
     if parent_id is not None:
         stmt = stmt.where(Asset.parent_id == parent_id)
     rows = (await session.execute(stmt)).scalars()
@@ -215,122 +189,3 @@ async def asset_original(asset_id: uuid.UUID, session: SessionDep) -> FileRespon
     if not path.exists():
         raise AppError("media.not_found", "The original file is missing.", status=404, title="Not found")
     return FileResponse(path, filename=asset.original_name, headers=IMMUTABLE)
-
-
-# ------------------------------------------------------------------------------ edits
-
-
-@router.get("/assets/{asset_id}/edits", response_model=EditDocumentIn, summary="The image's edit document")
-async def get_edits(asset_id: uuid.UUID, session: SessionDep) -> EditDocumentIn:
-    asset = await get_asset(session, asset_id)
-    return EditDocumentIn.model_validate(edit_model.parse_document(asset.edits).model_dump())
-
-
-@router.put(
-    "/assets/{asset_id}/edits", response_model=EditDocumentIn, summary="Replace the image's edit document"
-)
-async def put_edits(asset_id: uuid.UUID, body: EditDocumentIn, session: SessionDep) -> EditDocumentIn:
-    doc = edit_model.parse_document(body.model_dump())
-    asset = await get_asset(session, asset_id, for_update=True)
-    asset.edits = doc.model_dump()
-    asset.edits_updated_at = utcnow()
-    await publish_asset(session, asset)
-    return EditDocumentIn.model_validate(asset.edits)
-
-
-# ----------------------------------------------------------------------------- export
-
-
-@router.post(
-    "/assets/{asset_id}/exports",
-    response_model=ExportStartOut,
-    status_code=status.HTTP_201_CREATED,
-    summary="Render the current edits at full resolution and encode them",
-)
-async def start_export(
-    asset_id: uuid.UUID, body: ExportIn, session: SessionDep, settings: SettingsDep, temporal: TemporalDep
-) -> ExportStartOut:
-    try:
-        options = ExportOptions.model_validate(body.model_dump())
-    except ValueError as exc:
-        raise AppError(
-            "export.invalid", f"These export settings can't be used: {validation_message(exc)}.", status=422
-        ) from exc
-    asset = await get_asset(session, asset_id)
-    _ready(asset)
-    doc = edit_model.parse_document(asset.edits)
-    width, height = planned_size(*output_size(asset.width, asset.height, doc.geometry), options.max_side)
-    check_dimensions(width, height, options)
-    check_disk(settings.data_dir, width, height, 4, asset.bit_depth, settings.min_free_disk_ratio)
-
-    spec = OUTPUT_FORMATS[options.format]
-    stem = Path(asset.original_name).stem or "image"
-    rendition = Rendition(
-        asset_id=asset.id,
-        status=RenditionStatus.pending,
-        format=options.format,
-        filename=f"{stem}-edited{spec.extension}",
-        options=options.model_dump(),
-        edits=doc.model_dump(),
-        width=width,
-        height=height,
-    )
-    session.add(rendition)
-    job = await create_job(
-        session,
-        kind="asset.export",
-        title=f"Export {stem} as {spec.label}",
-        params={"asset_id": str(asset.id), **options.model_dump()},
-    )
-    rendition.job_id = job.id
-    await publish_rendition(session, rendition)
-    await start_workflow(session, temporal, job, ExportWorkflow.run, [str(job.id), str(rendition.id)])
-    return ExportStartOut(
-        job=JobOut.model_validate(job_to_dict(job)),
-        rendition=RenditionOut.model_validate(rendition_to_dict(rendition)),
-    )
-
-
-@router.get(
-    "/assets/{asset_id}/renditions", response_model=list[RenditionOut], summary="Exports of this image"
-)
-async def list_renditions(asset_id: uuid.UUID, session: SessionDep) -> list[RenditionOut]:
-    await get_asset(session, asset_id)
-    rows = (
-        await session.execute(
-            select(Rendition)
-            .where(Rendition.asset_id == asset_id)
-            .order_by(Rendition.created_at.desc())
-            .limit(50)
-        )
-    ).scalars()
-    return [RenditionOut.model_validate(rendition_to_dict(r)) for r in rows]
-
-
-@router.get("/renditions/{rendition_id}/download", response_class=FileResponse, summary="Download an export")
-async def download_rendition(rendition_id: uuid.UUID, session: SessionDep) -> FileResponse:
-    rendition = await get_rendition(session, rendition_id)
-    if rendition.status != RenditionStatus.ready:
-        raise AppError(
-            "rendition.not_ready", "This export hasn't finished.", status=409, title="Export not ready"
-        )
-    path = get_store().rendition(rendition.asset_id, rendition.id, Path(rendition.filename).suffix)
-    if not path.exists():
-        raise AppError(
-            "media.not_found", "The exported file is missing.", status=404, fix="Export the image again."
-        )
-    spec = OUTPUT_FORMATS.get(rendition.format)  # type: ignore[call-overload]
-    return FileResponse(path, filename=rendition.filename, media_type=spec.media_type if spec else None)
-
-
-@router.delete(
-    "/renditions/{rendition_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an export"
-)
-async def delete_rendition(rendition_id: uuid.UUID, session: SessionDep) -> Response:
-    rendition = await get_rendition(session, rendition_id)
-    path = get_store().rendition(rendition.asset_id, rendition.id, Path(rendition.filename).suffix)
-    await session.delete(rendition)
-    await publish_deleted(session, RENDITION_DELETED_EVENT, rendition_id, asset_id=str(rendition.asset_id))
-    await session.flush()
-    path.unlink(missing_ok=True)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

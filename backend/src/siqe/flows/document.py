@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 from siqe.flows.catalog import NODES_BY_TYPE, ParamError, validate_params
 
 MAX_NODES = 60
+REMOVED_IN_04 = frozenset(
+    {"skip_duplicates", "studio_edits", "save_to_library", "tag", "add_to_album", "quarantine"}
+)
 
 
 class Position(BaseModel):
@@ -56,7 +59,12 @@ def check(doc: FlowDocument) -> tuple[FlowDocument, list[Problem]]:
         ids.add(node.id)
         spec = NODES_BY_TYPE.get(node.type)
         if spec is None:
-            problems.append(Problem(node=node.id, message=f"Unknown block type '{node.type}'"))
+            message = (
+                "This block was removed in 0.4; delete it or export with 0.3"
+                if node.type in REMOVED_IN_04
+                else f"Unknown block type '{node.type}'"
+            )
+            problems.append(Problem(node=node.id, message=message))
             nodes.append(node)
             continue
         try:
@@ -111,9 +119,7 @@ def check(doc: FlowDocument) -> tuple[FlowDocument, list[Problem]]:
             problems.append(Problem(node=node.id, message=f"{node.label or spec.label} can't be reached"))
     finishing = [n for n in nodes if (s := NODES_BY_TYPE.get(n.type)) and s.category == "output"]
     if nodes and not finishing:
-        problems.append(
-            Problem(message="Add a Finish block (Export, Save to Library, …) so results go somewhere")
-        )
+        problems.append(Problem(message="Add a Finish block (Export) so results go somewhere"))
     return FlowDocument(nodes=nodes, edges=edges), problems
 
 
