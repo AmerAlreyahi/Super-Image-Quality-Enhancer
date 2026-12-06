@@ -27,21 +27,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: siqe-studio-api
-            context: backend
-            file: backend/Dockerfile
-            target: api
-          - image: siqe-studio-ai
-            context: backend
-            file: backend/Dockerfile
-            target: ai
-          - image: siqe-studio-web
+          - image: siqe
             context: .
-            file: frontend/Dockerfile
-            target: web
+            file: Dockerfile
+            target: siqe
+          - image: siqe-cuda
+            context: .
+            file: Dockerfile
+            target: siqe-cuda
     steps:
       - name: Free disk space for the PyTorch image
-        if: matrix.target == 'ai'
+        if: matrix.target == 'siqe-cuda'
         uses: jlumbroso/free-disk-space@v2.0.0
         with:
           tool-cache: false

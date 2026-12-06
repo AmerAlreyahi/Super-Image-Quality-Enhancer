@@ -1,13 +1,17 @@
-# Root context is only used by the web image (frontend/Dockerfile).
 **/node_modules
 **/.venv
 **/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
 frontend/dist
 frontend/test-results
 frontend/playwright-report
-backend
 docs
 gallery
 samples
 data
+import
+output
 .git
+.env

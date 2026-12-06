@@ -11,7 +11,7 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 - Product plan and UI mockups: [docs/plan/blueprint.html](docs/plan/blueprint.html)
 - **New session on a local machine: read [docs/plan/HANDOVER.md](docs/plan/HANDOVER.md) first** (state, the owner's rules incl. no AI attribution in commits, decisions, first tasks).
 - **Read first: [docs/plan/ai-focus.md](docs/plan/ai-focus.md)** (ADR 0014). SIQE is refocused into an AI server for [Lucidra](https://github.com/AmerAlreyahi/lucidra): AI Lab, Forge and the Flows engine stay; the Studio editor and Library were removed in S2. Then read [docs/plan/NEXT_SESSION.md](docs/plan/NEXT_SESSION.md) and update it at the end of your session.
-- Current phase: **S3 (simplify infrastructure — Option D)** of that plan. P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) is parked until after S3.
+- Current phase: **S4 (performance)** of that plan — **S3 (simplify infrastructure — Option D)** is complete (`siqe serve` single-process server with SQLite WAL, in-process scheduler & SSE, SPA serving, and lazy GPU subprocess). P7 (model packages, [plan](docs/plan/phase7-model-packages.md)) stays parked.
 - **Durable UI decisions (2026-12-06):** floating widgets with soft edges everywhere (`rounded-2xl`/`rounded-xl` corners, separated canvas layout, `--widget-shadow` token); Settings opens as a centered floating modal (`SettingsModal`) with a soft blurred backdrop; TopBar search input sits centered (`grid-cols-[1fr_auto_1fr]`); shell and modal transitions use smooth, lightweight CSS motions respecting `prefers-reduced-motion`.
 - The `/api/v1/` contract with Lucidra (section 5 of the plan) changes only additively. Lucidra's side lives in its repository, `docs/integrations/siqe.md`; change both together.
 
@@ -21,12 +21,10 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 |---|---|
 | `backend/src/siqe/api/` | FastAPI app, routes, response schemas |
 | `backend/src/siqe/core/` | Settings (`SIQE_*` env), logging, typed errors |
-| `backend/src/siqe/db/` | SQLAlchemy models, session, Alembic migrations |
-| `backend/src/siqe/workflows/` | Temporal workflows: deterministic orchestration only |
-| `backend/src/siqe/activities/` | Temporal activities: all I/O, CPU and GPU work |
-| `backend/src/siqe/jobs/` | Job rows and throttled progress reporting |
-| `backend/src/siqe/workers/` | Worker processes (`siqe worker cpu|gpu`) and heartbeats |
-| `backend/src/siqe/events/` | PostgreSQL LISTEN/NOTIFY publisher and WebSocket hub |
+| `backend/src/siqe/db/` | SQLAlchemy models, dialect-portable types (`types.py`), SQLite WAL / asyncpg sessions, `pg_to_sqlite` migration helper, Alembic migrations |
+| `backend/src/siqe/jobs/` | Durable `JobScheduler` (`scheduler.py`), resumable handlers (`handlers.py`), `JobContext` bridge (`context.py`), throttled progress (`progress.py`), and `/api/v1` job service (`service.py`) |
+| `backend/src/siqe/workers/` | Lazy GPU worker subprocess client & stdio entrypoint (`gpu_proc.py`) |
+| `backend/src/siqe/events/` | Transactional `EventHub` (`bus.py`) feeding `/api/events/stream` and `/api/v1/events` SSE |
 | `backend/src/siqe/imaging/` | Admission (`io.inspect`), working space, edit/adjustment ops, export, GPS reading and in-place removal (`metadata`) |
 | `backend/src/siqe/storage/` | Content-addressed media store on the data volume (`store.py`, `v1.py`) |
 | `backend/src/siqe/assets/` | Asset rows, events, and `ingest.add_file` |
@@ -42,27 +40,23 @@ Guidelines for AI coding agents (and humans) working in this repository. Read th
 | `frontend/src/components/ui/` | Lattice design-system primitives |
 | `frontend/src/lib/api/` | Generated OpenAPI types (`schema.d.ts`), client, queries |
 | `frontend/e2e/` | Playwright tests; `gallery.spec.ts` captures README screenshots |
-| `deploy/` | Caddyfile, Temporal config and schema script |
-| `import/` | The Library's import folder in development (mounted read-only into the worker; not in git) |
-| `output/` | Where flows export files in development (mounted into the API and worker; not in git) |
+| `output/` | Where flows export files in development (mounted into the container; not in git) |
 
 ## Commands
 
 ```bash
-make env               # create .env with a generated database password
-make up                # build and run everything on CPU  →  http://localhost:8080
-make up-gpu            # same, with the NVIDIA GPU
-make dev-services      # only PostgreSQL + Temporal, published on localhost
-make dev               # API, workers and Vite with hot reload (after dev-services)
+make env               # create .env and ./output
+make up                # build and run single-container SIQE (CPU)  →  http://localhost:8080
+make up-gpu            # same, with the NVIDIA GPU (siqe-cuda)
+make dev               # single-process backend (SQLite WAL) and Vite with hot reload
 make check             # lint + type-check + unit tests, backend and frontend (what CI runs first)
 make test-integration  # API tests against a running stack
 make e2e               # Playwright against a running stack
 make gen-api           # regenerate frontend/openapi.json and schema.d.ts after changing an endpoint
 make gallery           # refresh gallery/*.png (stack must be running)
-make ops               # Temporal UI on http://localhost:8233
 ```
 
-The `siqe` command also talks to a running app (`SIQE_URL`, `SIQE_API_KEY`): `siqe flows list`, `siqe upload <files>`, `siqe run <flow name or .flow.json> <files> [--dry-run] [--download DIR]`. Inside the container: `docker compose exec api siqe keys create|list|revoke`.
+The `siqe` command also talks to a running app (`SIQE_URL`, `SIQE_API_KEY`): `siqe serve`, `siqe migrate-db --from postgresql://...`, `siqe enhance <files>`, `siqe flows list`, `siqe upload <files>`, `siqe run <flow name or .flow.json> <files>`. Inside the container: `docker compose exec siqe siqe keys create|list|revoke`.
 
 Single tests: `cd backend && uv run pytest tests/unit/test_tiling.py -k ladder` · `cd frontend && pnpm vitest run src/lib/format.test.ts` · `cd frontend && pnpm exec playwright test e2e/smoke.spec.ts`. `e2e/shader-parity.spec.ts` needs no running stack. PyTorch tests (`tests/unit/test_ai_torch.py`, `test_forge_torch.py`) skip without torch; run them in the `ai` image or after `uv sync --extra ai`, with `SIQE_TEST_MODELS` pointing at downloaded weights (the CLIP tokenizer test needs `bpe_simple_vocab_16e6.txt.gz` there too).
 
@@ -70,9 +64,9 @@ Single tests: `cd backend && uv run pytest tests/unit/test_tiling.py -k ladder` 
 
 Breaking one of these is a bug, even if tests pass.
 
-1. **Workflows are deterministic.** No I/O, network, database, file access, `datetime.now()`, randomness or threads in `siqe/workflows/`. Put that work in an activity. Import activity modules inside `workflow.unsafe.imports_passed_through()`. `tests/unit/test_workflows.py` runs every workflow through Temporal's sandbox; register new workflows in `siqe.workers.runner.WORKFLOWS`.
-2. **Activities are idempotent and report progress.** Use `siqe.jobs.progress.ProgressReporter` (it throttles writes and heartbeats). Write outputs to a temporary file and rename into place. Long activities must heartbeat so cancellation and crash detection work.
-3. **GPU work runs only in activities on the `siqe-gpu` queue.** Never run two GPU jobs concurrently, and never call `.cuda()` from API code. Run image models through `siqe.ai.tiling.run_tiled` (or `run_with_halving` for other GPU work) so out-of-memory degrades instead of crashing. Import torch only inside GPU activities or `siqe.ai.runtime`/`archs`: the CPU worker and API images have no torch.
+1. **Job handlers are resumable and cancellable.** Background work runs inside `siqe.jobs.scheduler.JobScheduler` handlers (`siqe.jobs.handlers`) backed by SQLite WAL. Handlers persist progress checkpoints (`ctx.report(..., checkpoint=...)` / `ctx.save_checkpoint`), check `ctx.raise_if_cancelled()` at step/tile boundaries, and register subprocess cleanup hooks on cancel so interrupted work resumes cleanly on restart.
+2. **Activities are idempotent and report progress.** Use `siqe.jobs.progress.ProgressReporter` (which forwards to the active `JobContext` or throttles DB updates). Write outputs to a temporary file and rename into place.
+3. **GPU work runs only in the lazy GPU subprocess (`siqe.workers.gpu_proc`).** `GpuWorkerClient` serializes GPU calls one at a time, starts lazily on first GPU job, keeps one model warm, exits after `SIQE_GPU_IDLE_EXIT_MINUTES`, and is killed immediately on cancel. Never call `.cuda()` from API handlers. Run image models through `siqe.ai.tiling.run_tiled` (or `run_with_halving`). Import torch only inside GPU activities or `siqe.ai.runtime`/`archs`: the CPU `siqe` image has no torch.
 4. **Never load a full-resolution user image naively.** Check user files with `siqe.imaging.io.inspect` (header only) and open them with `siqe.imaging.io.open_image` (libvips, streamed). Don't call `PIL.Image.open` or `cv2.imread` on user files.
 5. **Errors are typed.** Raise `siqe.core.errors.AppError` (or a subclass) with a stable dotted `code` and a `fix` hint. Add new codes to `docs/robustness.md`. Never return ad-hoc error dicts or leak exception text from unexpected errors.
 6. **Schema changes go through Alembic.** Add a new migration in `siqe/db/migrations/versions/`. Never edit a migration that has been released.

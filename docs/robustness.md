@@ -171,6 +171,9 @@ Every API error is `application/problem+json` with `code`, `title`, `detail` and
 | `limits.too_many_jobs` | 429 | Exceeded `SIQE_MAX_ACTIVE_JOBS_PER_KEY` active jobs | S1 |
 | `server.busy` | 503 | Server temporarily overloaded; honour `Retry-After` | S1 |
 | `api.version_unsupported` | 400 | Unsupported API version requested | S1 |
+| `gpu.worker_crashed` | 503 | GPU worker subprocess exited unexpectedly mid-job; retries on a fresh worker | S3 |
+| `gpu.unknown_task` | 400 | Unknown function requested from the GPU worker subprocess | S3 |
+| `scheduler.unknown_kind` | n/a (job error) | Queued job kind has no registered handler in `JobScheduler` | S3 |
 | `album.not_smart` | 422 | Setting rules on a hand-picked album | P3 |
 | `album.not_manual` | 422 | Adding images by hand to a smart album | P3 |
 | `import.unreadable` | n/a (shown in the import folder card) | A file in the import folder couldn't be read | P3 |

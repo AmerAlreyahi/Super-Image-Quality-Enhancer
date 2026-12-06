@@ -2,7 +2,6 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 GPU := -f compose.yaml -f compose.gpu.yaml
-DEV := -f compose.yaml -f compose.dev.yaml
 
 .DEFAULT_GOAL := help
 
@@ -12,22 +11,20 @@ help: ## Show this list
 
 .env:
 	@cp .env.example .env
-	@pw=$$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))'); \
-	  sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$pw/" .env && rm -f .env.bak
-	@mkdir -p import output
-	@echo "Created .env with a random database password, ./import for the Library's import folder and ./output for flow exports."
+	@mkdir -p output
+	@echo "Created .env and ./output for flow exports."
 
 .PHONY: env
-env: .env ## Create .env from .env.example with a generated password
+env: .env ## Create .env from .env.example
 
 # --- Run ----------------------------------------------------------------------------
 .PHONY: up
-up: .env ## Build and start everything (CPU)
+up: .env ## Build and start SIQE Studio (CPU)
 	$(COMPOSE) up -d --build
 	@echo "SIQE Studio: http://localhost:$${SIQE_PORT:-8080}"
 
 .PHONY: up-gpu
-up-gpu: .env ## Build and start everything with the NVIDIA GPU
+up-gpu: .env ## Build and start SIQE Studio with NVIDIA GPU
 	$(COMPOSE) $(GPU) up -d --build
 	@echo "SIQE Studio: http://localhost:$${SIQE_PORT:-8080}"
 
@@ -36,20 +33,16 @@ pull: .env ## Start from published release images instead of building
 	$(COMPOSE) pull
 	$(COMPOSE) up -d --no-build
 
-.PHONY: ops
-ops: ## Also start the Temporal UI on http://localhost:8233
-	$(COMPOSE) --profile ops up -d temporal-ui
-
 .PHONY: down
-down: ## Stop everything (data is kept)
-	$(COMPOSE) --profile ops down
+down: ## Stop SIQE Studio (data is kept)
+	$(COMPOSE) down
 
 .PHONY: logs
-logs: ## Follow logs from all services
+logs: ## Follow server logs
 	$(COMPOSE) logs -f --tail=100
 
 .PHONY: ps
-ps: ## Show service status
+ps: ## Show container status
 	$(COMPOSE) ps
 
 # --- Develop --------------------------------------------------------------------------
@@ -58,12 +51,8 @@ install: ## Install backend and frontend dependencies locally
 	cd backend && uv sync
 	cd frontend && pnpm install
 
-.PHONY: dev-services
-dev-services: .env ## Start only PostgreSQL and Temporal, published on localhost
-	$(COMPOSE) $(DEV) up -d db temporal-schema temporal
-
 .PHONY: dev
-dev: ## Run API, workers and Vite locally with hot reload (needs dev-services)
+dev: ## Run single-process backend (SQLite WAL) and Vite dev server locally with hot reload
 	./scripts/dev.sh
 
 .PHONY: gen-api

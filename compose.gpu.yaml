@@ -1,7 +1,16 @@
-# NVIDIA GPU support. Requires the NVIDIA driver and the NVIDIA Container Toolkit on the host.
+# NVIDIA GPU support. Requires the NVIDIA driver and NVIDIA Container Toolkit on the host.
 #   docker compose -f compose.yaml -f compose.gpu.yaml up -d      (or: make up-gpu)
 services:
-  worker-gpu:
+  siqe:
+    image: ${SIQE_REGISTRY:-ghcr.io/ameralreyahi}/siqe-cuda:${SIQE_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: siqe-cuda
+      args:
+        SIQE_VERSION: ${SIQE_VERSION:-0.4.0}
+    shm_size: 2g
+    mem_limit: ${SIQE_GPU_MEMORY:-12g}
     environment:
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
     deploy:

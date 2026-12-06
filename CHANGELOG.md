@@ -8,6 +8,8 @@ User-facing changes to SIQE Studio. The format follows [Keep a Changelog](https:
 
 ### Added
 
+- **Single-process Option D architecture & SQLite WAL (`siqe serve`):** replaced Temporal, PostgreSQL + pgvector, Caddy, and WebSockets with one `siqe serve` process using SQLite in WAL mode, an in-process priority job scheduler, Server-Sent Events (`/api/events/stream`), built-in SPA serving with CSP headers, and a lazy GPU worker subprocess (`SIQE_GPU_IDLE_EXIT_MINUTES`). Reduced Docker stack from 7+2 containers to 1 (`siqe` / `siqe-cuda`), cold start from `18.23 s → 5.43 s` (3.36×), idle RAM from `912.4 MiB → 168.2 MiB` (5.42×), and idle DB writes to zero. Added `siqe migrate-db --from postgresql://...` and preserved `compose.legacy.yaml` for one release.
+- **Centered TopBar search & smooth UI motions:** centered the command palette search trigger in `TopBar` and added lightweight CSS transitions across modals, drawers, navigation, and workspace switches (respecting `prefers-reduced-motion`).
 - **Floating UI & Settings modal:** updated the web interface with floating widgets, soft rounded edges everywhere, and a centered Settings modal with a soft blurred backdrop.
 - **Folder & `.zip` Forge datasets, folder Flow runs:** Forge datasets now build directly from folders inside `SIQE_PATH_ROOTS` or uploaded `.zip` archives (`POST /api/forge/datasets/upload-zip`); Flows now run directly on `SIQE_PATH_ROOTS` folders and flag legacy Library blocks removed in 0.4.
 

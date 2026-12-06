@@ -109,3 +109,22 @@ Re-measured on 2026-12-06 13:39:53 UTC after `63eb608` (Forge training chunks ch
 | AI Lab 160×120 total time while Forge trains (CPU) | 186.75 s | 31.52 s | **83.1% faster** | **5.92×** |
 
 Note: `worker-gpu` logged `forge.yield_for_interactive` at `13:39:22.218Z` (within ~1 s of the AI Lab job arriving); most of the remaining `30.19 s` was CPU cold-loading and running the first tile of Real-ESRGAN x4plus (`67 MB` RRDBNet) on CPU. RTX 3090 GPU contention timing remains **unverified** until `make up-gpu` is available.
+
+## 9. S3 Option D Infrastructure Simplification (Before → After)
+
+Re-measured on 2026-12-06 14:50 UTC after completing Phase S3 (`siqe serve` single-container stack with SQLite WAL, in-process scheduler + SSE, FastAPI SPA+CSP serving, and lazy GPU subprocess). Temporal, PostgreSQL + pgvector, Caddy, and multi-service workers were removed from the default stack (`compose.legacy.yaml` retained one release).
+
+| Metric | Before (S0 baseline) | After (S3 Option D, CPU) | Change | Ratio |
+|---|---|---|---|---|
+| Running containers (`make up`) | 7 (+2 init) | 1 | **85.7% fewer** | **7.00×** |
+| Cold start (`docker compose up -d` → `/api/health/ready` 200) | 18.23 s | 5.43 s | **70.2% faster** | **3.36×** |
+| Stack idle RAM | 912.4 MiB | 168.2 MiB | **81.6% less RAM** | **5.42×** |
+| Stack idle CPU (`docker stats`) | 7.02% | 0.17% | **97.6% less** | **41.3×** |
+| Idle DB writes/min (`xact_commit` → SQLite `mtime`/`size`) | 657.6/min | 0/min | **100.0% eliminated** | — |
+| Queue latency (submit → `running`, `system.self_test`) | ~1.0 s | 0.095 s | **90.5% faster** | **10.5×** |
+| CPU image footprint (`api + web` vs unified `siqe`) | 847 MB (745 + 102) | 677 MB | **20.1% smaller** | **1.25×** |
+
+Notes:
+- SQLite idle verification sampled `/data/siqe.db`, `siqe.db-shm`, and `siqe.db-wal` inside the running `siqe` container across 15 s idle: exact `mtime_ns` and file sizes remained unchanged (0 bytes written).
+- `POST /api/jobs/self-test` ran CPU + lazy GPU subprocess checks to `succeeded` in 1.219 s total (`All checks passed · No PyTorch` on this CPU image).
+- `siqe-cuda` GPU image build and RTX 3090 benchmarks remain **unverified** on this WSL2 host (lacks host CUDA libs).

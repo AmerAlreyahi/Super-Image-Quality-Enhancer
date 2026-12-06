@@ -145,7 +145,7 @@ jobs:
       - name: Scan images for known vulnerabilities (report only)
         uses: aquasecurity/trivy-action@0.36.0
         with:
-          image-ref: ghcr.io/ameralreyahi/siqe-studio-api:latest
+          image-ref: ghcr.io/ameralreyahi/siqe:latest
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "0"
