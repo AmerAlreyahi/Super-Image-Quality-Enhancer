@@ -17,8 +17,10 @@ Self-hosted. One command to run. Your GPU, your files, your models.
 
 </div>
 
-> [!NOTE]
-> **Status: Phase 6 of 7 is complete.** All five workspaces are ready to use, hardened against huge and damaged images: the **Studio** editor, the **AI Lab** (upscaling, denoising, deblurring, colorizing, object removal, background removal, face restoration and your original SIQE model), the **Library** (search by description, duplicates, smart albums, people, location removal and an import folder), **Flows** (visual pipelines for batches and watched folders, with API keys and a command line) and **Forge** (design, train, publish and export your own models), and AI Lab also runs ONNX models you bring. Model packages for text-to-image and image editing come next; see the [roadmap](#roadmap).
+> [!IMPORTANT]
+> **SIQE is being refocused into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra)** (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them and an export tool for your data. The stack also gets much lighter (one process instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
+>
+> What follows describes the app as it is today: all five workspaces work, and Phase 7 (model packages) is parked until the trim is done.
 
 ---
 
@@ -256,18 +258,18 @@ Every API error has a stable code and a suggested fix; the full list is in [docs
 
 ## Roadmap
 
+SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Library, Flows, Forge and hardening. The next roadmap turns it into an AI server for Lucidra; details, exit gates and budgets are in [docs/plan/ai-focus.md](docs/plan/ai-focus.md).
+
 | Phase | Delivers | Status |
 |---|---|---|
-| P0 Foundation | Job engine, workers, live updates, Overview, self-test, Update Center, Docker stack, CI | ✅ Done |
-| P1 Studio | Storage, previews and deep zoom, classic edits, edit stack, WebGL preview, Compare, export | ✅ Done |
-| P2 AI Lab | Model registry, tiled inference, VRAM planner, OOM ladder, SIQE Classic, upscalers, faces, cutout, denoise | ✅ Done |
-| P3 Library | Search by description, similar images, tags, duplicates with quarantine, smart albums, location removal, import folder | ✅ Done |
-| P4 Flows | Visual pipelines, batch runs, dry runs, recipes, watched folders, API keys, CLI, people filters | ✅ Done |
-| P5 Forge | Visual model builder with shape checks and fixes, generated PyTorch, datasets with a damage preview, resumable training with live charts, publish to AI Lab | ✅ Done |
-| P6 Hardening | 8K+ robustness suite, performance, erase, colorize, deblur, your own ONNX models and ONNX export, final docs | ✅ Done |
-| P7 Model packages | Install multi-file models as packages; **text to image and image to image** with Qwen-Image (Apache-2.0) and, opt-in for personal use, Qwen-Image-2.1. [Plan and prerequisites](docs/plan/phase7-model-packages.md) | Next |
-
-The interactive product plan, with UI mockups of every workspace, is in [docs/plan/blueprint.html](docs/plan/blueprint.html).
+| P0 to P6 | Foundation, Studio, AI Lab, Library, Flows, Forge, hardening (8K+ robustness, erase, colorize, deblur, your own ONNX and ONNX export) | ✅ Done |
+| **S0** Stabilise and measure | Baseline numbers (start-up, idle memory and CPU, job latency, error rate), the worst crashes fixed, idle background work cut | Next |
+| **S1** Freeze and API v1 | `/api/v1/`: capabilities, inputs, jobs with idempotency and priorities, progress over SSE, cancel, results, embeddings, tags and faces; scoped API keys; interactive jobs never wait behind training | Planned |
+| **S2** Trim | Studio editor and Library hidden behind a flag, export tool for your data, then removed; Forge datasets and Flows inputs from folders | Planned |
+| **S3** Lighter infrastructure | One process with SQLite and an on-demand GPU worker instead of Temporal, PostgreSQL and Caddy | Planned |
+| **S4** Performance | ONNX models on the GPU, TensorRT where it helps, a warm pool of models, faster tiling | Planned |
+| **S5** Lucidra extension | "Enhance…" and semantic search in Lucidra through `lucidra-ext-siqe`, tested end to end | Planned (needs Lucidra's extension phase) |
+| P7 Model packages | Text to image and image to image ([plan](docs/plan/phase7-model-packages.md)) | Parked until after S3 |
 
 ## Heritage and credits
 

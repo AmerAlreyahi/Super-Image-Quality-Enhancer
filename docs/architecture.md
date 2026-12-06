@@ -6,6 +6,7 @@
 | **Updated** | 3 October 2026 |
 | **Product plan** | [docs/plan/blueprint.html](plan/blueprint.html): workspaces, UI mockups and the 83-operation catalog |
 | **Decision records** | [docs/adr/](adr/) |
+| **Direction** | **Being refocused** into an AI server for Lucidra ([plan](plan/ai-focus.md), [ADR 0014](adr/0014-ai-focus-and-lucidra-integration.md)). This document describes the system as built; it is updated as phases S2 and S3 remove the Studio editor, the Library, Temporal and PostgreSQL. |
 | **Limits and error codes** | [docs/robustness.md](robustness.md) |
 
 SIQE Studio rebuilds Super-Image-Quality-Enhancer, Image-modifier and Image-Modifier- into one platform with five workspaces: Studio, AI Lab, Library, Flows and Forge. This document records the engineering decisions and keeps them in sync with the code. When a decision changes, update this file and add an ADR.
