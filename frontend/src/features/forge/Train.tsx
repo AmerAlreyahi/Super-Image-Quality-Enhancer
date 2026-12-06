@@ -14,12 +14,12 @@ import {
   Upload,
 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { INPUT } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { JobStateChip } from "@/components/ui/JobStateChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Spinner } from "@/components/ui/Spinner";
-import { INPUT } from "@/features/library/RulesEditor";
 import {
   errorMessage,
   type ForgeDataset,

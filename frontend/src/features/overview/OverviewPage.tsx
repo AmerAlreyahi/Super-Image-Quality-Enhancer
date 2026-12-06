@@ -113,8 +113,8 @@ export function OverviewPage() {
           </h2>
         </div>
         <p className="max-w-[52ch] text-[13px] text-fg-2">
-          All five workspaces are ready: edit, upscale and restore your images, search and sort them, automate
-          the steps you repeat, and design and train your own models in Forge.
+          AI Lab, Flows and Forge are ready: upscale and restore your images, automate the steps you repeat,
+          and design and train your own models in Forge.
         </p>
       </header>
 

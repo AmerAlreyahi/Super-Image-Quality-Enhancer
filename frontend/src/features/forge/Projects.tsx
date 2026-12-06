@@ -1,10 +1,10 @@
 import { clsx } from "clsx";
 import { AlertTriangle, Boxes, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { INPUT } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
-import { INPUT } from "@/features/library/RulesEditor";
 import { errorMessage, type ForgeProject } from "@/lib/api/client";
 import { relativeTime } from "@/lib/format";
 import { useCreateProject, useForgeTemplates } from "./api";

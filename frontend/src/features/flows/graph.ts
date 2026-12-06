@@ -1,5 +1,4 @@
 import type { Connection, Edge, Node } from "@xyflow/react";
-import { describeRule } from "@/features/library/rules";
 import type {
   FlowDocument,
   FlowEdge,
@@ -9,6 +8,7 @@ import type {
   FlowRunItem,
   RuleSet,
 } from "@/lib/api/client";
+import { describeRule } from "@/lib/rules";
 
 /** What a block on the canvas carries: its saved node plus what the editor knows about it. */
 export interface BlockData extends Record<string, unknown> {

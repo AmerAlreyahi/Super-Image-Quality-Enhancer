@@ -22,7 +22,6 @@ import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
 import { Spinner } from "@/components/ui/Spinner";
 import { useModels } from "@/features/ailab/api";
-import { useAlbums } from "@/features/library/api";
 import { errorMessage, type Flow, type FlowDocument, type FlowNode, type FlowRun } from "@/lib/api/client";
 import { useMedia } from "@/lib/media";
 import {
@@ -54,8 +53,6 @@ export interface FlowsSearch {
   flow?: string;
   tab?: "runs";
   run?: string;
-  /** Opened from the Library's selection bar: offer to run on the selected images. */
-  source?: "selection";
 }
 
 type SaveState = "saved" | "pending" | "saving" | "failed";
@@ -158,7 +155,6 @@ export function FlowsPage() {
   const { data: flows, isLoading } = useFlows();
   const { data: catalog } = useFlowCatalog();
   const { data: models } = useModels();
-  const { data: albums } = useAlbums();
   const [creating, setCreating] = useState(false);
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -175,7 +171,7 @@ export function FlowsPage() {
   const specs = useMemo(() => new Map((catalog ?? []).map((n) => [n.type, n])), [catalog]);
   const blocks = useMemo(() => (catalog ?? []).filter((n) => n.category !== "input"), [catalog]);
   const problems = useMemo(() => problemsByNode(flow?.problems ?? []), [flow?.problems]);
-  const ctx = useMemo<SummaryContext>(() => ({ models, albums }), [models, albums]);
+  const ctx = useMemo<SummaryContext>(() => ({ models }), [models]);
   const { data: runs } = useRuns(flow?.id);
   const lastRunId = flow?.last_run?.id;
   const shownRunId = search.run ?? runs?.[0]?.id;
@@ -191,10 +187,6 @@ export function FlowsPage() {
   }, [lastRun, doc]);
   const live = lastRun?.run.state === "running" || lastRun?.run.state === "queued";
 
-  // Arriving from the Library with images selected: open the run dialog once a flow is chosen.
-  useEffect(() => {
-    if (search.source === "selection" && flow) setRunning(true);
-  }, [search.source, flow]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: start fresh whenever another flow opens
   useEffect(() => {
     setSelected(null);
@@ -532,10 +524,8 @@ export function FlowsPage() {
       <RunDialog
         flow={flow}
         open={running}
-        preferSelection={search.source === "selection"}
         onClose={() => {
           setRunning(false);
-          if (search.source) navigate({ search: { flow: flow.id } });
         }}
         onStarted={started}
       />

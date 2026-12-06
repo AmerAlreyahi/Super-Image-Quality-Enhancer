@@ -1,15 +1,8 @@
-import {
-  Images,
-  LayoutDashboard,
-  type LucideIcon,
-  SlidersHorizontal,
-  Sparkles,
-  Workflow,
-} from "lucide-react";
+import { LayoutDashboard, type LucideIcon, Sparkles, Workflow } from "lucide-react";
 import type { ComponentType } from "react";
 import { ForgeIcon } from "@/components/ui/Logo";
 
-export type WorkspaceId = "studio" | "ai-lab" | "library" | "flows" | "forge";
+export type WorkspaceId = "ai-lab" | "flows" | "forge";
 
 export interface Workspace {
   id: WorkspaceId;
@@ -19,8 +12,6 @@ export interface Workspace {
   phase: number;
   /** Runs AI models; drawn with the gold accent. */
   ai: boolean;
-  /** Hidden when SIQE_LEGACY_WORKSPACES=off (Studio editor & Library move to Lucidra). */
-  legacy: boolean;
   summary: string;
   capabilities: string[];
 }
@@ -32,30 +23,13 @@ export function isAvailable(workspace: Workspace): boolean {
   return workspace.phase <= CURRENT_PHASE;
 }
 
-export function visibleWorkspaces(legacyEnabled: boolean): Workspace[] {
-  return legacyEnabled ? WORKSPACES : WORKSPACES.filter((w) => !w.legacy);
+export function visibleWorkspaces(_legacyEnabled = false): Workspace[] {
+  return WORKSPACES;
 }
 
 export const OVERVIEW = { path: "/", label: "Overview", icon: LayoutDashboard } as const;
 
 export const WORKSPACES: Workspace[] = [
-  {
-    id: "studio",
-    path: "/studio",
-    label: "Studio",
-    icon: SlidersHorizontal,
-    phase: 1,
-    ai: false,
-    legacy: true,
-    summary: "A non-destructive editor with a live GPU preview.",
-    capabilities: [
-      "Edit stack you can switch off, tweak or remove at any time",
-      "Light, colour, detail and vignette adjustments with a live histogram",
-      "Crop, rotate and flip with aspect presets",
-      "Compare before and after with split, side-by-side and difference views",
-      "Export JPEG, PNG, WebP, AVIF or TIFF with format checks and a target file size",
-    ],
-  },
   {
     id: "ai-lab",
     path: "/ai-lab",
@@ -63,7 +37,6 @@ export const WORKSPACES: Workspace[] = [
     icon: Sparkles,
     phase: 2,
     ai: true,
-    legacy: false,
     summary: "Run and compare AI models on your images.",
     capabilities: [
       "Upscale ×2, ×3 and ×4 with tiled inference: any image size in fixed memory",
@@ -75,36 +48,18 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
-    id: "library",
-    path: "/library",
-    label: "Library",
-    icon: Images,
-    phase: 3,
-    ai: false,
-    legacy: true,
-    summary: "Organise thousands of photos automatically.",
-    capabilities: [
-      "Duplicate groups that keep the best copy, with quarantine and undo",
-      "Find similar images, or search by describing the photo",
-      "Smart albums from rules: orientation, size, colour, tags, sharpness, location",
-      "Camera details, and removing location without touching the pixels",
-      "An import folder that waits for half-copied files",
-    ],
-  },
-  {
     id: "flows",
     path: "/flows",
     label: "Flows",
     icon: Workflow,
     phase: 4,
     ai: false,
-    legacy: false,
     summary: "Chain operations into pipelines you can reuse.",
     capabilities: [
       "Visual editor: chain edits, AI models and exports, and branch with If",
       "Runs that keep going when one image fails, with a dry run first",
-      "Branch on orientation, size, tags, faces or anything a smart album can",
-      "Run on a selection, an album or new images in a watched folder",
+      "Branch on orientation, size, tags, faces or dimensions",
+      "Run on a folder or new images as they arrive",
       "API keys, the REST API and the siqe command line",
     ],
   },
@@ -115,7 +70,6 @@ export const WORKSPACES: Workspace[] = [
     icon: ForgeIcon,
     phase: 5,
     ai: true,
-    legacy: false,
     summary: "Design and train your own models without writing code.",
     capabilities: [
       "Drag-and-drop architecture with live shape and parameter checks",

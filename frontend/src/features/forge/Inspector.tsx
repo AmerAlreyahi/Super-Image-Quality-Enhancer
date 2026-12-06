@@ -1,8 +1,8 @@
 import { clsx } from "clsx";
 import { AlertTriangle, CheckCircle2, Info, Trash2, Wand2, X } from "lucide-react";
+import { INPUT } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import { INPUT } from "@/features/library/RulesEditor";
 import type {
   ForgeAnalysis,
   ForgeBlock,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultRule, describeRule, FIELDS, hasRule, QUICK_FILTERS, shapeLabel, toggleRule } from "./rules";
 
-describe("library rules", () => {
+describe("rules", () => {
   it("describes rules in plain words", () => {
     expect(describeRule({ field: "width", op: "gte", value: 1920 })).toBe("Width at least 1,920 px");
     expect(describeRule({ field: "orientation", op: "is", value: "portrait" })).toBe("Portrait");
@@ -42,7 +42,7 @@ describe("library rules", () => {
     expect(set.rules).toEqual([blurry.rule]);
   });
 
-  it("labels shapes like the wallpaper albums", () => {
+  it("labels shapes", () => {
     expect(shapeLabel(1920, 1080)).toBe("desktop");
     expect(shapeLabel(1080, 2340)).toBe("phone");
     expect(shapeLabel(1000, 1010)).toBe("square");

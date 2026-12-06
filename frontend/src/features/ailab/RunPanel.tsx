@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import {
   AlertTriangle,
@@ -10,7 +9,6 @@ import {
   Palette,
   ScanSearch,
   Scissors,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Wand2,
@@ -214,14 +212,6 @@ function ResultRow({
           </span>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          <Link
-            to="/studio"
-            search={{ asset: result.id }}
-            className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11.5px] text-fg-2 hover:bg-panel hover:text-fg"
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            Edit in Studio
-          </Link>
           <a
             href={result.original_url}
             download={result.original_name}

@@ -1,22 +1,18 @@
 import { clsx } from "clsx";
 import { AlertTriangle, ArrowRight, Database, Dices, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { INPUT } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { JobStateChip } from "@/components/ui/JobStateChip";
 import { Spinner } from "@/components/ui/Spinner";
-import { useAlbums } from "@/features/library/api";
-import { INPUT, RulesEditor } from "@/features/library/RulesEditor";
-import { useLibraryStore } from "@/features/library/store";
 import {
   type DatasetSettings,
   type Degradation,
   errorMessage,
   type ForgeDataset,
   type ForgeImageSource,
-  type RuleSet,
 } from "@/lib/api/client";
-import { useSystem } from "@/lib/api/queries";
 import { useJob } from "@/lib/api/shared";
 import { formatBytes, relativeTime } from "@/lib/format";
 import {
@@ -51,7 +47,8 @@ export function DatasetList({
       </div>
       {datasets.length === 0 && (
         <p className="text-[12px] text-fg-2">
-          A dataset is a set of clean crops cut from your Library. Training damages them on the fly.
+          A dataset is a set of clean crops cut from a folder or zip archive. Training damages them on the
+          fly.
         </p>
       )}
       <ul className="grid gap-1" aria-label="Datasets">
@@ -90,9 +87,9 @@ export function DatasetList({
   );
 }
 
-type SourceKind = ForgeImageSource["kind"];
+type SourceKind = "folder" | "zip";
 
-/** Choose source images and how to cut them. */
+/** Choose a folder or zip archive of images and how to cut them. */
 export function NewDatasetDialog({
   open,
   onClose,
@@ -102,15 +99,9 @@ export function NewDatasetDialog({
   onClose: () => void;
   onCreated: (dataset: ForgeDataset) => void;
 }) {
-  const { data: system } = useSystem();
-  const legacy = system?.legacy_workspaces ?? true;
-  const selection = useLibraryStore((s) => s.selected);
-  const { data: albums } = useAlbums(legacy);
   const create = useCreateDataset();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<SourceKind>(legacy ? "all" : "folder");
-  const [albumId, setAlbumId] = useState("");
-  const [rules, setRules] = useState<RuleSet>({ match: "all", rules: [] });
+  const [kind, setKind] = useState<SourceKind>("folder");
   const [folder, setFolder] = useState("");
   const [zipKey, setZipKey] = useState("");
   const [zipInfo, setZipInfo] = useState<{ images: number; name: string } | null>(null);
@@ -125,23 +116,12 @@ export function NewDatasetDialog({
     max_images: 2000,
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: choose a source when the dialog opens
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset mutation state when opening
   useEffect(() => {
     if (open) {
-      setKind(
-        legacy
-          ? selection.length
-            ? "assets"
-            : kind === "assets"
-              ? "all"
-              : kind
-          : kind === "folder" || kind === "zip"
-            ? kind
-            : "folder",
-      );
       create.reset();
     }
-  }, [open, legacy]);
+  }, [open]);
 
   const handleZip = async (file: File | undefined) => {
     if (!file) return;
@@ -164,17 +144,7 @@ export function NewDatasetDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const source: ForgeImageSource =
-      kind === "assets"
-        ? { kind, asset_ids: selection }
-        : kind === "album"
-          ? { kind, album_id: albumId }
-          : kind === "rules"
-            ? { kind, rules }
-            : kind === "folder"
-              ? { kind, folder: folder.trim() }
-              : kind === "zip"
-                ? { kind, zip_key: zipKey }
-                : { kind };
+      kind === "zip" ? { kind: "zip", zip_key: zipKey } : { kind: "folder", folder: folder.trim() };
     create.mutate(
       { name: name.trim() || "Training photos", source, settings },
       {
@@ -190,16 +160,7 @@ export function NewDatasetDialog({
     );
   };
 
-  const allOptions: { kind: SourceKind; label: string; help: string; disabled?: boolean }[] = [
-    {
-      kind: "assets",
-      label: `The ${selection.length.toLocaleString()} image${selection.length === 1 ? "" : "s"} selected in the Library`,
-      help: "Select images in the Library first, then come back here.",
-      disabled: selection.length === 0,
-    },
-    { kind: "album", label: "An album", help: "Every image in it, including smart albums." },
-    { kind: "rules", label: "Images that match rules", help: "For example: sharp, at least 2000 px wide." },
-    { kind: "all", label: "Every image in the Library", help: "Up to the maximum below, sharpest first." },
+  const options: { kind: SourceKind; label: string; help: string }[] = [
     {
       kind: "folder",
       label: "Folder on this machine",
@@ -211,14 +172,8 @@ export function NewDatasetDialog({
       help: "Pack clean high-resolution images into a .zip file (up to 1 GB).",
     },
   ];
-  const options = legacy ? allOptions : allOptions.filter((o) => o.kind === "folder" || o.kind === "zip");
   const ready =
-    !zipBusy &&
-    (kind !== "album" || albumId) &&
-    (kind !== "rules" || (rules.rules ?? []).length > 0) &&
-    (kind !== "assets" || selection.length > 0) &&
-    (kind !== "folder" || folder.trim().length > 0) &&
-    (kind !== "zip" || zipKey.length > 0);
+    !zipBusy && ((kind === "folder" && folder.trim().length > 0) || (kind === "zip" && zipKey.length > 0));
   const number = (key: keyof DatasetSettings, label: string, min: number, max: number, unit = "") => (
     <label className={FIELD}>
       <span className="text-fg">{label}</span>
@@ -276,7 +231,6 @@ export function NewDatasetDialog({
               className={clsx(
                 "flex cursor-pointer items-start gap-2 rounded-lg border border-line p-2.5",
                 "has-[:checked]:border-cyan has-[:checked]:bg-cyan-soft",
-                option.disabled && "cursor-not-allowed opacity-60",
               )}
             >
               <input
@@ -284,30 +238,11 @@ export function NewDatasetDialog({
                 name="dataset-source"
                 className="mt-0.5 accent-[var(--cyan)]"
                 checked={kind === option.kind}
-                disabled={option.disabled}
                 onChange={() => setKind(option.kind)}
               />
               <span className="grid min-w-0 flex-1 gap-1.5">
                 <span className="text-[12.5px] font-medium text-fg">{option.label}</span>
                 <span className="text-[12px] text-fg-2">{option.help}</span>
-                {option.kind === "album" && kind === "album" && (
-                  <select
-                    className={INPUT}
-                    value={albumId}
-                    onChange={(e) => setAlbumId(e.target.value)}
-                    aria-label="Album"
-                  >
-                    <option value="">Choose an album…</option>
-                    {(albums ?? []).map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({a.count.toLocaleString()})
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {option.kind === "rules" && kind === "rules" && (
-                  <RulesEditor value={rules} onChange={setRules} intro="Images that match" />
-                )}
                 {option.kind === "folder" && kind === "folder" && (
                   <input
                     className={INPUT}

@@ -1,11 +1,11 @@
 import { clsx } from "clsx";
 import { AlertTriangle, FileUp, FolderInput, Plus, Sparkles, Workflow } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import { INPUT } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
 import { JobStateChip } from "@/components/ui/JobStateChip";
-import { INPUT } from "@/features/library/RulesEditor";
 import { errorMessage, type Flow, type FlowDocument } from "@/lib/api/client";
 import { relativeTime } from "@/lib/format";
 import { useCreateFlow, useImportFlow, useRecipes } from "./api";

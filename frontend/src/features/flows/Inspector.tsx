@@ -2,11 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { AlertTriangle, FolderInput, Info, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { INPUT, RulesEditor } from "@/components/RulesEditor";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useModels } from "@/features/ailab/api";
-import { useAlbums } from "@/features/library/api";
-import { INPUT, RulesEditor } from "@/features/library/RulesEditor";
 import type { Flow, FlowNode, FlowNodeType, FlowParam, OpSpec, RuleSet } from "@/lib/api/client";
 import { useCatalog } from "@/lib/api/shared";
 
@@ -115,7 +114,6 @@ function ParamInput({
   nodeType: string;
 }) {
   const { data: models } = useModels();
-  const { data: albums } = useAlbums();
   const id = `param-${nodeType}-${param.name}`;
   const label = (
     <span className="flex items-center justify-between gap-2">
@@ -258,32 +256,15 @@ function ParamInput({
         </label>
       );
     }
-    case "album": {
-      const manual = (albums ?? []).filter((a) => a.kind === "manual");
+    case "album":
       return (
-        <label className={FIELD} htmlFor={id}>
+        <div className={FIELD}>
           {label}
-          <select
-            id={id}
-            className={INPUT}
-            value={String(value ?? "")}
-            onChange={(e) => onChange(e.target.value || null)}
-          >
-            <option value="">Choose an album…</option>
-            {manual.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          {manual.length === 0 ? (
-            <span className="text-[11.5px] text-muted">Make a hand-picked album in the Library first.</span>
-          ) : (
-            help
-          )}
-        </label>
+          <span className="text-[11.5px] text-muted">
+            Library album blocks were removed. Remove this block from the flow.
+          </span>
+        </div>
       );
-    }
     case "tags":
       return (
         <label className={FIELD} htmlFor={id}>

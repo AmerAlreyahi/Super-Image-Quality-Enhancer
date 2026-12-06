@@ -118,7 +118,7 @@ export function sameRule(a: Rule, b: Rule): boolean {
   return a.field === b.field && a.op === b.op && a.value === b.value;
 }
 
-/** One-tap filters shown above the grid. */
+/** One-tap filters. */
 export const QUICK_FILTERS: { label: string; rule: Rule }[] = [
   { label: "Landscape", rule: { field: "orientation", op: "is", value: "landscape" } },
   { label: "Portrait", rule: { field: "orientation", op: "is", value: "portrait" } },
@@ -135,8 +135,7 @@ export function toggleRule(set: RuleSet, rule: Rule): RuleSet {
   const exists = rules.some((r) => sameRule(r, rule));
   const next = exists
     ? rules.filter((r) => !sameRule(r, rule))
-    : // One value per single-choice field: picking Portrait replaces Landscape.
-      [...rules.filter((r) => !(r.field === rule.field && FIELDS[r.field].kind === "choice")), rule];
+    : [...rules.filter((r) => !(r.field === rule.field && FIELDS[r.field].kind === "choice")), rule];
   return { match: set.match, rules: next };
 }
 
@@ -144,7 +143,6 @@ export function hasRule(set: RuleSet, rule: Rule): boolean {
   return (set.rules ?? []).some((r) => sameRule(r, rule));
 }
 
-/** Coarse label for an image's shape, used on cards: what it would suit as a wallpaper. */
 export function shapeLabel(width: number, height: number): "desktop" | "phone" | "square" | null {
   if (!width || !height) return null;
   const ratio = width / height;

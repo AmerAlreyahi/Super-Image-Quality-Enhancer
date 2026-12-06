@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { Rule, RuleSet } from "@/lib/api/client";
-import { defaultRule, describeRule, FIELDS, OP_LABELS, type RuleField, type RuleOp } from "./rules";
+import { defaultRule, describeRule, FIELDS, OP_LABELS, type RuleField, type RuleOp } from "@/lib/rules";
 
 export const INPUT =
   "h-8 rounded-md border border-line-2 bg-panel-2 px-2 text-[12.5px] text-fg outline-none focus:border-cyan";
@@ -64,7 +64,7 @@ function ValueInput({ rule, onChange }: { rule: Rule; onChange: (value: Rule["va
   );
 }
 
-/** Edit a set of rules: shared by smart albums and the If block in Flows. */
+/** Edit a set of rules used by the If block in Flows. */
 export function RulesEditor({
   value,
   onChange,
