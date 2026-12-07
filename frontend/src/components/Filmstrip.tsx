@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ImagePlus, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ClipboardCopy, Download, Eye, ImagePlus, Sparkles, X } from "lucide-react";
 import { useRef } from "react";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Spinner } from "@/components/ui/Spinner";
 import type { Asset } from "@/lib/api/client";
@@ -26,6 +27,16 @@ export function Filmstrip({
   return (
     <nav
       aria-label="Images"
+      onContextMenu={(e) => {
+        openContextMenu(e, [
+          {
+            id: "add-images",
+            label: "Add images…",
+            icon: <ImagePlus />,
+            onSelect: () => input.current?.click(),
+          },
+        ]);
+      }}
       className="mx-2.5 mb-2.5 flex min-w-0 gap-2 overflow-x-auto rounded-2xl border border-line/80 bg-panel/95 px-3 py-2.5 shadow-widget backdrop-blur-md"
     >
       <button
@@ -90,6 +101,34 @@ export function Filmstrip({
               <button
                 type="button"
                 onClick={() => onSelect(asset.id)}
+                onContextMenu={(e) => {
+                  openContextMenu(e, [
+                    {
+                      id: "open-image",
+                      label: "Open in viewer",
+                      icon: <Eye />,
+                      checked: selected,
+                      onSelect: () => onSelect(asset.id),
+                    },
+                    {
+                      id: "copy-name",
+                      label: "Copy filename",
+                      icon: <ClipboardCopy />,
+                      onSelect: () => void navigator.clipboard?.writeText(asset.original_name),
+                    },
+                    {
+                      id: "download-image",
+                      label: "Download image",
+                      icon: <Download />,
+                      onSelect: () => {
+                        const a = document.createElement("a");
+                        a.href = asset.original_url;
+                        a.download = asset.original_name;
+                        a.click();
+                      },
+                    },
+                  ]);
+                }}
                 aria-current={selected ? "true" : undefined}
                 aria-label={`${asset.original_name}${asset.parent_id ? ", AI result" : ""}${asset.status === "ready" ? "" : `, ${asset.status}`}`}
                 title={asset.original_name}

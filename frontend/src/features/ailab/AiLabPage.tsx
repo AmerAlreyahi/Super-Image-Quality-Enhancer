@@ -209,6 +209,7 @@ export function AiLabPage() {
               before={asset}
               after={result ?? null}
               mode={result ? mode : "before"}
+              onModeChange={setMode}
             />
           ) : asset ? (
             <div className="grid place-items-center bg-stage text-[12.5px] text-fg-2">

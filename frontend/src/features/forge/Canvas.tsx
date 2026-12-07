@@ -11,13 +11,42 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { AlertTriangle } from "lucide-react";
-import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Copy,
+  LayoutGrid,
+  Maximize2,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Unlink,
+} from "lucide-react";
+import {
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CanvasToolbar } from "@/components/CanvasToolbar";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import type { ForgeAnalysis, ForgeBlockType, ForgeGraph } from "@/lib/api/client";
 import { autoLayoutNodes } from "@/lib/autoLayout";
 import { Block } from "./Block";
-import { type BlockNode, COLUMN, connectionProblem, DRAG_TYPE, edgeId, fromCanvas, toCanvas } from "./graph";
+import {
+  type BlockNode,
+  COLUMN,
+  connectionProblem,
+  DRAG_TYPE,
+  edgeId,
+  fromCanvas,
+  newBlockId,
+  toCanvas,
+} from "./graph";
+
+const FORGE_QUICK_ADD = ["conv", "res", "rdb", "attention", "add", "concat", "d2s"];
 
 const NODE_TYPES = { block: Block };
 const SNAP_GRID: [number, number] = [16, 16];
@@ -169,6 +198,135 @@ function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onD
     });
   };
 
+  const onNodeContextMenu = useCallback(
+    (event: ReactMouseEvent, node: BlockNode) => {
+      const blocks = graph.blocks ?? [];
+      const links = graph.links ?? [];
+      const isInput = node.data.block.type === "input";
+      const hasLinks = links.some((l) => l.source === node.id || l.target === node.id);
+      onSelect(node.id);
+      openContextMenu(event, [
+        {
+          id: "inspect",
+          label: "Inspect block",
+          icon: <SlidersHorizontal />,
+          onSelect: () => onSelect(node.id),
+        },
+        {
+          id: "duplicate",
+          label: "Duplicate block",
+          icon: <Copy />,
+          disabled: isInput,
+          onSelect: () => {
+            const id = newBlockId(
+              node.data.block.type,
+              blocks.map((b) => b.id),
+            );
+            const pos = { x: (node.position?.x ?? 0) + 32, y: (node.position?.y ?? 0) + 32 };
+            onChange({
+              ...graph,
+              blocks: [...blocks, { ...structuredClone(node.data.block), id, position: pos }],
+            });
+            onSelect(id);
+          },
+        },
+        {
+          id: "disconnect",
+          label: "Disconnect links",
+          icon: <Unlink />,
+          disabled: !hasLinks,
+          onSelect: () => {
+            onChange({ ...graph, links: links.filter((l) => l.source !== node.id && l.target !== node.id) });
+          },
+        },
+        { type: "separator" },
+        {
+          id: "delete",
+          label: "Delete block",
+          icon: <Trash2 />,
+          shortcut: "Del",
+          danger: true,
+          disabled: isInput,
+          onSelect: () => {
+            onChange({
+              ...graph,
+              blocks: blocks.filter((b) => b.id !== node.id),
+              links: links.filter((l) => l.source !== node.id && l.target !== node.id),
+            });
+            if (selected === node.id) onSelect(null);
+          },
+        },
+      ]);
+    },
+    [graph, onChange, onSelect, selected],
+  );
+
+  const onEdgeContextMenu = useCallback(
+    (event: ReactMouseEvent, edge: Edge) => {
+      openContextMenu(event, [
+        {
+          id: "delete-edge",
+          label: "Delete link",
+          icon: <Trash2 />,
+          shortcut: "Del",
+          danger: true,
+          onSelect: () => {
+            onChange({ ...graph, links: (graph.links ?? []).filter((l) => edgeId(l) !== edge.id) });
+          },
+        },
+      ]);
+    },
+    [graph, onChange],
+  );
+
+  const onPaneContextMenu = useCallback(
+    (event: MouseEvent | ReactMouseEvent) => {
+      const pos = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const snapped = { x: Math.round((pos.x - 108) / 16) * 16, y: Math.round((pos.y - 24) / 16) * 16 };
+      const quickBlocks = FORGE_QUICK_ADD.map((t) => specs.get(t)).filter((s): s is ForgeBlockType =>
+        Boolean(s),
+      );
+      openContextMenu(event, [
+        { type: "label", label: "Add block here" },
+        ...quickBlocks.map((spec) => ({
+          id: `add-${spec.type}`,
+          label: spec.label,
+          icon: <Plus />,
+          onSelect: () => onDropBlock(spec.type, snapped),
+        })),
+        { type: "separator" },
+        {
+          id: "tidy",
+          label: "Tidy layout",
+          icon: <LayoutGrid />,
+          onSelect: () => {
+            handleAutoLayout();
+            requestAnimationFrame(() => void flow.fitView({ padding: 0.16, maxZoom: 1.05, duration: 220 }));
+          },
+        },
+        {
+          id: "fit",
+          label: "Fit view",
+          icon: <Maximize2 />,
+          onSelect: () => void flow.fitView({ padding: 0.16, maxZoom: 1.05, duration: 220 }),
+        },
+        {
+          id: "snap",
+          label: "Snap to grid",
+          checked: snap,
+          onSelect: () => setSnap((v) => !v),
+        },
+        {
+          id: "minimap",
+          label: "Show minimap",
+          checked: minimap,
+          onSelect: () => setMinimap((v) => !v),
+        },
+      ]);
+    },
+    [flow, specs, onDropBlock, handleAutoLayout, snap, minimap],
+  );
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target only; the palette's buttons add blocks from the keyboard
     <div
@@ -190,6 +348,9 @@ function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onD
         onNodeDragStop={onNodeDragStop}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onNodeContextMenu={onNodeContextMenu}
+        onEdgeContextMenu={onEdgeContextMenu}
+        onPaneContextMenu={onPaneContextMenu}
         onPaneClick={() => onSelect(null)}
         zoomOnDoubleClick={false}
         deleteKeyCode={["Delete", "Backspace"]}

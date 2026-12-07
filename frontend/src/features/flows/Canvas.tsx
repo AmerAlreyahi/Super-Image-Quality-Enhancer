@@ -11,9 +11,27 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { AlertTriangle } from "lucide-react";
-import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Copy,
+  LayoutGrid,
+  Maximize2,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Unlink,
+} from "lucide-react";
+import {
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CanvasToolbar } from "@/components/CanvasToolbar";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import type { FlowDocument, FlowNodeType } from "@/lib/api/client";
 import { autoLayoutNodes } from "@/lib/autoLayout";
 import { Block } from "./Block";
@@ -23,9 +41,12 @@ import {
   DRAG_TYPE,
   edgeId,
   fromCanvas,
+  newNodeId,
   type SummaryContext,
   toCanvas,
 } from "./graph";
+
+const FLOW_QUICK_ADD = ["condition", "upscale", "denoise", "resize", "crop", "export"];
 
 const NODE_TYPES = { block: Block };
 const SNAP_GRID: [number, number] = [16, 16];
@@ -204,6 +225,135 @@ function CanvasInner({
     });
   };
 
+  const onNodeContextMenu = useCallback(
+    (event: ReactMouseEvent, node: BlockNode) => {
+      const docNodes = doc.nodes ?? [];
+      const docEdges = doc.edges ?? [];
+      const isInput = node.data.node.type === "input";
+      const hasEdges = docEdges.some((e) => e.source === node.id || e.target === node.id);
+      onSelect(node.id);
+      openContextMenu(event, [
+        {
+          id: "inspect",
+          label: "Inspect block",
+          icon: <SlidersHorizontal />,
+          onSelect: () => onSelect(node.id),
+        },
+        {
+          id: "duplicate",
+          label: "Duplicate block",
+          icon: <Copy />,
+          disabled: isInput,
+          onSelect: () => {
+            const id = newNodeId(
+              node.data.node.type,
+              docNodes.map((n) => n.id),
+            );
+            const pos = { x: (node.position?.x ?? 0) + 32, y: (node.position?.y ?? 0) + 32 };
+            onChange({
+              ...doc,
+              nodes: [...docNodes, { ...structuredClone(node.data.node), id, position: pos }],
+            });
+            onSelect(id);
+          },
+        },
+        {
+          id: "disconnect",
+          label: "Disconnect links",
+          icon: <Unlink />,
+          disabled: !hasEdges,
+          onSelect: () => {
+            onChange({ ...doc, edges: docEdges.filter((e) => e.source !== node.id && e.target !== node.id) });
+          },
+        },
+        { type: "separator" },
+        {
+          id: "delete",
+          label: "Delete block",
+          icon: <Trash2 />,
+          shortcut: "Del",
+          danger: true,
+          disabled: isInput,
+          onSelect: () => {
+            onChange({
+              ...doc,
+              nodes: docNodes.filter((n) => n.id !== node.id),
+              edges: docEdges.filter((e) => e.source !== node.id && e.target !== node.id),
+            });
+            if (selected === node.id) onSelect(null);
+          },
+        },
+      ]);
+    },
+    [doc, onChange, onSelect, selected],
+  );
+
+  const onEdgeContextMenu = useCallback(
+    (event: ReactMouseEvent, edge: Edge) => {
+      openContextMenu(event, [
+        {
+          id: "delete-edge",
+          label: "Delete connection",
+          icon: <Trash2 />,
+          shortcut: "Del",
+          danger: true,
+          onSelect: () => {
+            onChange({ ...doc, edges: (doc.edges ?? []).filter((e) => edgeId(e) !== edge.id) });
+          },
+        },
+      ]);
+    },
+    [doc, onChange],
+  );
+
+  const onPaneContextMenu = useCallback(
+    (event: MouseEvent | ReactMouseEvent) => {
+      const pos = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const snapped = { x: Math.round((pos.x - 110) / 16) * 16, y: Math.round((pos.y - 24) / 16) * 16 };
+      const quickBlocks = FLOW_QUICK_ADD.map((t) => specs.get(t)).filter((s): s is FlowNodeType =>
+        Boolean(s),
+      );
+      openContextMenu(event, [
+        { type: "label", label: "Add block here" },
+        ...quickBlocks.map((spec) => ({
+          id: `add-${spec.type}`,
+          label: spec.label,
+          icon: <Plus />,
+          onSelect: () => onDropBlock(spec.type, snapped),
+        })),
+        { type: "separator" },
+        {
+          id: "tidy",
+          label: "Tidy layout",
+          icon: <LayoutGrid />,
+          onSelect: () => {
+            handleAutoLayout();
+            requestAnimationFrame(() => void flow.fitView({ padding: 0.14, maxZoom: 1.05, duration: 220 }));
+          },
+        },
+        {
+          id: "fit",
+          label: "Fit view",
+          icon: <Maximize2 />,
+          onSelect: () => void flow.fitView({ padding: 0.14, maxZoom: 1.05, duration: 220 }),
+        },
+        {
+          id: "snap",
+          label: "Snap to grid",
+          checked: snap,
+          onSelect: () => setSnap((v) => !v),
+        },
+        {
+          id: "minimap",
+          label: "Show minimap",
+          checked: minimap,
+          onSelect: () => setMinimap((v) => !v),
+        },
+      ]);
+    },
+    [flow, specs, onDropBlock, handleAutoLayout, snap, minimap],
+  );
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target only; the palette's buttons add blocks from the keyboard
     <div
@@ -226,6 +376,9 @@ function CanvasInner({
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         isValidConnection={isValidConnection}
+        onNodeContextMenu={onNodeContextMenu}
+        onEdgeContextMenu={onEdgeContextMenu}
+        onPaneContextMenu={onPaneContextMenu}
         onPaneClick={() => onSelect(null)}
         zoomOnDoubleClick={false}
         deleteKeyCode={["Delete", "Backspace"]}

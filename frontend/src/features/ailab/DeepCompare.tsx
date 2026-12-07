@@ -1,7 +1,17 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ChevronsLeftRight, Maximize, Minus, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronsLeftRight,
+  Download,
+  Maximize,
+  Minus,
+  Plus,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type OpenSeadragon from "openseadragon";
 import { type CSSProperties, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import { Spinner } from "@/components/ui/Spinner";
 import type { Asset } from "@/lib/api/client";
 
@@ -36,14 +46,23 @@ function makeViewer(
  * Full-resolution before/after viewer over both images' deep-zoom tiles. Both layers are
  * scaled to the same width, so a ×4 result lines up pixel for pixel with its source.
  */
+function downloadAsset(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+}
+
 export function DeepCompare({
   before,
   after,
   mode,
+  onModeChange,
 }: {
   before: Asset;
   after: Asset | null;
   mode: CompareMode;
+  onModeChange?: (mode: CompareMode) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const leftHost = useRef<HTMLDivElement>(null);
@@ -189,7 +208,66 @@ export function DeepCompare({
     "grid size-8 place-items-center rounded-md bg-[var(--overlay)] text-fg backdrop-blur-sm hover:bg-panel [&_svg]:size-4";
   const checker = after?.has_alpha ? "checker" : "bg-stage";
   return (
-    <div className="relative h-full min-h-0 min-w-0">
+    // biome-ignore lint/a11y/noStaticElementInteractions: viewer context menu mirrors zoom, compare, and download toolbar controls
+    <div
+      className="relative h-full min-h-0 min-w-0"
+      onContextMenu={(e) => {
+        const modeItems =
+          after && onModeChange
+            ? [
+                { type: "separator" as const },
+                {
+                  id: "mode-split",
+                  label: "Split view",
+                  checked: mode === "split",
+                  onSelect: () => onModeChange("split"),
+                },
+                {
+                  id: "mode-side",
+                  label: "Side by side",
+                  checked: mode === "side",
+                  onSelect: () => onModeChange("side"),
+                },
+                {
+                  id: "mode-before",
+                  label: "Original only",
+                  checked: mode === "before",
+                  onSelect: () => onModeChange("before"),
+                },
+                {
+                  id: "mode-after",
+                  label: "Result only",
+                  checked: mode === "after",
+                  onSelect: () => onModeChange("after"),
+                },
+              ]
+            : [];
+        openContextMenu(e, [
+          { id: "zoom-in", label: "Zoom in", icon: <ZoomIn />, onSelect: () => zoomBy(1.5) },
+          { id: "zoom-out", label: "Zoom out", icon: <ZoomOut />, onSelect: () => zoomBy(1 / 1.5) },
+          { id: "actual", label: "Actual size (1:1)", onSelect: actual },
+          { id: "fit", label: "Fit to view", icon: <Maximize />, onSelect: home },
+          ...modeItems,
+          { type: "separator" },
+          {
+            id: "dl-before",
+            label: "Download original",
+            icon: <Download />,
+            onSelect: () => downloadAsset(before.original_url, before.original_name),
+          },
+          ...(after
+            ? [
+                {
+                  id: "dl-after",
+                  label: "Download result",
+                  icon: <Download />,
+                  onSelect: () => downloadAsset(after.original_url, after.original_name),
+                },
+              ]
+            : []),
+        ]);
+      }}
+    >
       {side ? (
         <div className="grid size-full grid-cols-2 gap-0.5 bg-line">
           <div ref={leftHost} className={clsx("relative min-h-0", "bg-stage")} data-testid="compare-before" />

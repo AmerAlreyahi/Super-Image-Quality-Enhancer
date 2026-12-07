@@ -1,7 +1,8 @@
 import { clsx } from "clsx";
-import { Square } from "lucide-react";
+import { ClipboardCopy, Square } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import { JobStateChip } from "@/components/ui/JobStateChip";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useCancelJob, useJobs } from "@/lib/api/queries";
@@ -94,6 +95,35 @@ export function JobsPage() {
               return (
                 <tr
                   key={job.id}
+                  onContextMenu={(e) => {
+                    openContextMenu(e, [
+                      {
+                        id: "copy-job-id",
+                        label: "Copy job ID",
+                        icon: <ClipboardCopy />,
+                        onSelect: () => void navigator.clipboard?.writeText(job.id),
+                      },
+                      {
+                        id: "copy-job-msg",
+                        label: "Copy status message",
+                        icon: <ClipboardCopy />,
+                        disabled: !job.message,
+                        onSelect: () => void navigator.clipboard?.writeText(job.message),
+                      },
+                      ...(active
+                        ? [
+                            { type: "separator" as const },
+                            {
+                              id: "cancel-job",
+                              label: "Cancel job",
+                              icon: <Square />,
+                              danger: true,
+                              onSelect: () => cancel.mutate(job.id),
+                            },
+                          ]
+                        : []),
+                    ]);
+                  }}
                   className="border-b border-line transition-colors last:border-0 hover:bg-panel-2/60"
                 >
                   <td className="px-4 py-2.5">

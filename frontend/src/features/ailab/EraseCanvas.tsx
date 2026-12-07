@@ -2,6 +2,7 @@ import { clsx } from "clsx";
 import { Brush, Trash2, Undo2 } from "lucide-react";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { openContextMenu } from "@/components/ui/ContextMenu";
 import type { Asset } from "@/lib/api/client";
 import { BRUSHES, type Stroke, strokesFor, useAiLabStore } from "./store";
 
@@ -77,7 +78,38 @@ export function EraseCanvas({ asset }: { asset: Asset }) {
   };
 
   return (
-    <div className="relative min-h-0 overflow-hidden bg-stage" data-testid="erase-canvas">
+    // biome-ignore lint/a11y/noStaticElementInteractions: brush context menu mirrors Undo, Clear, and brush size controls
+    <div
+      className="relative min-h-0 overflow-hidden bg-stage"
+      data-testid="erase-canvas"
+      onContextMenu={(e) => {
+        openContextMenu(e, [
+          {
+            id: "undo-stroke",
+            label: "Undo stroke",
+            icon: <Undo2 />,
+            disabled: strokes.length === 0,
+            onSelect: () => undo(),
+          },
+          {
+            id: "clear-mask",
+            label: "Clear mask",
+            icon: <Trash2 />,
+            danger: true,
+            disabled: strokes.length === 0,
+            onSelect: () => clear(),
+          },
+          { type: "separator" },
+          { type: "label", label: "Brush size" },
+          ...BRUSHES.map((b) => ({
+            id: `brush-${b.label}`,
+            label: b.label,
+            checked: radius === b.radius,
+            onSelect: () => setRadius(b.radius),
+          })),
+        ]);
+      }}
+    >
       <div ref={box} className="absolute inset-3 bottom-14">
         {rect.w > 0 && (
           <>
