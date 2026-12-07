@@ -21,8 +21,8 @@ export function DatasetsPage() {
   const selected = list.find((d) => d.id === search.dataset) ?? list[0];
 
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 p-4 max-md:h-auto md:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-line/80 border-l-cyan bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
+    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-cyan px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow flex items-center gap-1.5 text-cyan">
             <Database className="size-3.5" aria-hidden="true" />
@@ -44,7 +44,7 @@ export function DatasetsPage() {
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 gap-3 max-lg:overflow-y-auto lg:grid-cols-[310px_minmax(0,1fr)]">
-          <aside className="rounded-2xl border border-line/80 bg-panel/92 p-3.5 shadow-widget backdrop-blur-sm lg:overflow-y-auto">
+          <aside className="liquid-glass rounded-2xl border p-3.5 lg:overflow-y-auto">
             <DatasetList
               datasets={list}
               current={selected?.id}
@@ -52,7 +52,7 @@ export function DatasetsPage() {
               onNew={() => setCreating(true)}
             />
           </aside>
-          <div className="min-w-0 rounded-2xl border border-line/80 bg-panel/92 p-5 shadow-widget backdrop-blur-sm lg:overflow-y-auto">
+          <div className="liquid-glass min-w-0 rounded-2xl border p-5 lg:overflow-y-auto">
             {selected ? (
               <DatasetDetail
                 key={selected.id}

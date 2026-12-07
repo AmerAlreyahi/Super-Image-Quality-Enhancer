@@ -205,7 +205,7 @@ export function DeepCompare({
   };
 
   const tool =
-    "grid size-8 place-items-center rounded-md bg-[var(--overlay)] text-fg backdrop-blur-sm hover:bg-panel [&_svg]:size-4";
+    "grid size-7 place-items-center rounded-xl text-fg-2 transition hover:bg-panel-2/80 hover:text-fg active:scale-95 [&_svg]:size-3.5";
   const checker = after?.has_alpha ? "checker" : "bg-stage";
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: viewer context menu mirrors zoom, compare, and download toolbar controls
@@ -279,13 +279,13 @@ export function DeepCompare({
 
       {after && (mode === "split" || side) && (
         <>
-          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-md bg-[var(--overlay)] px-2 py-0.5 font-mono text-[10.5px] tracking-wider text-fg uppercase">
+          <span className="liquid-glass pointer-events-none absolute top-3 left-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-fg uppercase">
             Before
           </span>
           <span
             className={clsx(
-              "pointer-events-none absolute top-2.5 rounded-md bg-[var(--overlay)] px-2 py-0.5 font-mono text-[10.5px] tracking-wider text-gold uppercase",
-              side ? "left-[calc(50%+10px)]" : "right-2.5",
+              "liquid-glass pointer-events-none absolute top-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-gold uppercase",
+              side ? "left-[calc(50%+12px)]" : "right-3",
             )}
           >
             After
@@ -313,8 +313,8 @@ export function DeepCompare({
         </div>
       )}
 
-      <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1">
-        <span className="mr-1 rounded-md bg-[var(--overlay)] px-2 py-1 font-mono text-[11px] text-fg tabular-nums">
+      <div className="liquid-glass absolute right-3 bottom-3 flex items-center gap-0.5 rounded-2xl border p-1">
+        <span className="px-2 font-mono text-[11px] font-medium text-fg tabular-nums">
           {zoom ? `${Math.round(zoom * 100)}%` : "…"}
         </span>
         <button type="button" className={tool} onClick={() => zoomBy(1 / 1.5)} aria-label="Zoom out">
@@ -325,7 +325,7 @@ export function DeepCompare({
         </button>
         <button
           type="button"
-          className="h-8 rounded-md bg-[var(--overlay)] px-2 text-[12px] text-fg backdrop-blur-sm hover:bg-panel"
+          className="h-7 rounded-xl px-2 text-[11.5px] font-medium text-fg-2 transition hover:bg-panel-2/80 hover:text-fg"
           onClick={actual}
           title="Show result pixels at 100%"
         >
@@ -336,7 +336,7 @@ export function DeepCompare({
         </button>
       </div>
       {after && mode === "split" && (
-        <label className="absolute bottom-2.5 left-2.5 flex items-center gap-2 rounded-md bg-[var(--overlay)] px-2 py-1 text-[11px] text-fg backdrop-blur-sm">
+        <label className="liquid-glass absolute bottom-3 left-3 flex items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-[11px] font-medium text-fg">
           Divider
           <input
             type="range"

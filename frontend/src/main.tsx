@@ -7,7 +7,7 @@ import { router } from "./app/router";
 import { ApiError } from "./lib/api/client";
 import { keys } from "./lib/api/keys";
 import { connectEvents } from "./lib/events";
-import { applyTheme, useUi } from "./lib/ui-store";
+import { applyAppearance, useUi } from "./lib/ui-store";
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -32,7 +32,7 @@ const queryClient: QueryClient = new QueryClient({
 
 function App() {
   useEffect(() => connectEvents(queryClient), []);
-  useEffect(() => applyTheme(useUi.getState().theme), []);
+  useEffect(() => applyAppearance(useUi.getState()), []);
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

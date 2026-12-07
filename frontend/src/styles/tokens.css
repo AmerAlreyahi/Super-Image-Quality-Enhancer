@@ -3,10 +3,11 @@
  * cyan is structure, focus and selection; gold is reserved for AI; status colours
  * (ok, warn, err) always travel with an icon and a label, never colour alone.
  *
- * Dark-first. Bare :root holds the dark palette; light is applied when the viewer's OS
- * prefers light (and they haven't forced dark), or when they choose light explicitly.
+ * Dark-first. Bare :root holds Midnight Dark; light is applied when the viewer's OS
+ * prefers light (and they haven't picked a dark theme), or when they choose light / rose.
  */
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
   --bg: #080d1a;
   --panel: #0e1527;
@@ -35,8 +36,20 @@
   --err-track: rgb(255 97 121 / 0.18);
   --overlay: rgb(3 6 14 / 0.62);
   --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.8);
-  --widget-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.65), 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+  --widget-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.65), 0 1px 0 0 rgb(255 255 255 / 0.04) inset;
   --grid-dot: rgb(129 147 182 / 0.16);
+  /* Liquid Glass surface tokens */
+  --glass-bg: rgb(14 21 39 / 0.72);
+  --glass-bg-strong: rgb(14 21 39 / 0.86);
+  --glass-border: rgb(148 175 230 / 0.16);
+  --glass-highlight: rgb(255 255 255 / 0.09);
+  --glass-blur: 20px;
+  --glass-sat: 165%;
+  --ambient-a: rgb(77 203 243 / 0.1);
+  --ambient-b: rgb(245 189 69 / 0.07);
+  --font-display-family: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --radius-card: 1rem;
+  --radius-modal: 1.5rem;
   /* Histogram channels: data colours, not theme accents. */
   --hist-r: rgb(255 92 112 / 0.75);
   --hist-g: rgb(69 216 157 / 0.7);
@@ -56,7 +69,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
+  :root:not([data-theme]) {
     color-scheme: light;
     --bg: #f3f6fb;
     --panel: #ffffff;
@@ -87,6 +100,12 @@
     --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.45);
     --widget-shadow: 0 10px 28px -16px rgb(16 36 86 / 0.16), 0 1px 0 0 rgb(255 255 255 / 0.8) inset;
     --grid-dot: rgb(86 100 138 / 0.18);
+    --glass-bg: rgb(255 255 255 / 0.72);
+    --glass-bg-strong: rgb(255 255 255 / 0.88);
+    --glass-border: rgb(185 197 220 / 0.65);
+    --glass-highlight: rgb(255 255 255 / 0.92);
+    --ambient-a: rgb(7 128 176 / 0.08);
+    --ambient-b: rgb(201 138 16 / 0.06);
     --hist-r: rgb(214 40 66 / 0.6);
     --hist-g: rgb(11 143 92 / 0.6);
     --hist-b: rgb(30 96 214 / 0.6);
@@ -95,7 +114,7 @@
   }
 }
 
-:root[data-theme="light"] {
+[data-theme="light"] {
   color-scheme: light;
   --bg: #f3f6fb;
   --panel: #ffffff;
@@ -126,9 +145,142 @@
   --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.45);
   --widget-shadow: 0 10px 28px -16px rgb(16 36 86 / 0.16), 0 1px 0 0 rgb(255 255 255 / 0.8) inset;
   --grid-dot: rgb(86 100 138 / 0.18);
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-bg-strong: rgb(255 255 255 / 0.88);
+  --glass-border: rgb(185 197 220 / 0.65);
+  --glass-highlight: rgb(255 255 255 / 0.92);
+  --ambient-a: rgb(7 128 176 / 0.08);
+  --ambient-b: rgb(201 138 16 / 0.06);
   --hist-r: rgb(214 40 66 / 0.6);
   --hist-g: rgb(11 143 92 / 0.6);
   --hist-b: rgb(30 96 214 / 0.6);
   --hist-l: rgb(11 20 48 / 0.4);
   --stage: #dfe5ef;
+}
+
+/* Aurora Glass: deep indigo-violet dark studio with luminous cyan & warm gold */
+[data-theme="aurora"] {
+  color-scheme: dark;
+  --bg: #080915;
+  --panel: #101326;
+  --panel-2: #171b34;
+  --raised: #202546;
+  --line: #293058;
+  --line-2: #3d477d;
+  --fg: #eef1ff;
+  --fg-2: #b9c2ea;
+  --muted: #8490c2;
+  --cyan: #38e8ff;
+  --cyan-strong: #73f0ff;
+  --cyan-soft: rgb(56 232 255 / 0.14);
+  --cyan-track: rgb(56 232 255 / 0.18);
+  --on-cyan: #041d24;
+  --gold: #fbbf24;
+  --gold-soft: rgb(251 191 36 / 0.15);
+  --on-gold: #1c1400;
+  --ok: #34d399;
+  --ok-soft: rgb(52 211 153 / 0.14);
+  --warn: #fb923c;
+  --warn-soft: rgb(251 146 60 / 0.14);
+  --warn-track: rgb(251 146 60 / 0.18);
+  --err: #fb7185;
+  --err-soft: rgb(251 113 133 / 0.14);
+  --err-track: rgb(251 113 133 / 0.18);
+  --overlay: rgb(5 6 16 / 0.62);
+  --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.85);
+  --widget-shadow: 0 12px 30px -14px rgb(3 4 14 / 0.72), 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
+  --grid-dot: rgb(160 174 235 / 0.16);
+  --glass-bg: rgb(16 19 38 / 0.68);
+  --glass-bg-strong: rgb(16 19 38 / 0.84);
+  --glass-border: rgb(146 160 240 / 0.2);
+  --glass-highlight: rgb(255 255 255 / 0.11);
+  --ambient-a: rgb(139 92 246 / 0.15);
+  --ambient-b: rgb(56 232 255 / 0.11);
+  --stage: #050610;
+}
+
+/* Nordic Frost: calm slate-blue studio with soft frost blue & amber gold */
+[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #0f141c;
+  --panel: #161d28;
+  --panel-2: #1d2635;
+  --raised: #263144;
+  --line: #2d3a4f;
+  --line-2: #41526e;
+  --fg: #e6eef7;
+  --fg-2: #b4c3d6;
+  --muted: #8496ae;
+  --cyan: #7dd3fc;
+  --cyan-strong: #bae6fd;
+  --cyan-soft: rgb(125 211 252 / 0.14);
+  --cyan-track: rgb(125 211 252 / 0.18);
+  --on-cyan: #082032;
+  --gold: #f5b963;
+  --gold-soft: rgb(245 185 99 / 0.15);
+  --on-gold: #211500;
+  --ok: #6ee7b7;
+  --ok-soft: rgb(110 231 183 / 0.13);
+  --warn: #fdba74;
+  --warn-soft: rgb(253 186 116 / 0.14);
+  --warn-track: rgb(253 186 116 / 0.18);
+  --err: #fda4af;
+  --err-soft: rgb(253 164 175 / 0.14);
+  --err-track: rgb(253 164 175 / 0.18);
+  --overlay: rgb(10 14 20 / 0.62);
+  --shadow: 0 24px 58px -24px rgb(0 0 0 / 0.78);
+  --widget-shadow: 0 10px 28px -14px rgb(4 8 16 / 0.65), 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
+  --grid-dot: rgb(148 173 204 / 0.16);
+  --glass-bg: rgb(22 29 40 / 0.72);
+  --glass-bg-strong: rgb(22 29 40 / 0.86);
+  --glass-border: rgb(148 178 214 / 0.18);
+  --glass-highlight: rgb(255 255 255 / 0.09);
+  --ambient-a: rgb(125 211 252 / 0.1);
+  --ambient-b: rgb(245 185 99 / 0.06);
+  --stage: #0a0e14;
+}
+
+/* Rose Quartz: warm light studio with refined sky-teal & deep amber */
+[data-theme="rose"] {
+  color-scheme: light;
+  --bg: #f8f4f6;
+  --panel: #ffffff;
+  --panel-2: #f3edf0;
+  --raised: #ebe2e7;
+  --line: #e2d5dc;
+  --line-2: #cbb7c2;
+  --fg: #1d1422;
+  --fg-2: #46354d;
+  --muted: #705c77;
+  --cyan: #0284c7;
+  --cyan-strong: #0369a1;
+  --cyan-soft: rgb(2 132 199 / 0.1);
+  --cyan-track: rgb(2 132 199 / 0.15);
+  --on-cyan: #ffffff;
+  --gold: #b45309;
+  --gold-soft: rgb(180 83 9 / 0.12);
+  --on-gold: #ffffff;
+  --ok: #047857;
+  --ok-soft: rgb(4 120 87 / 0.11);
+  --warn: #b45309;
+  --warn-soft: rgb(180 83 9 / 0.11);
+  --warn-track: rgb(180 83 9 / 0.16);
+  --err: #be123c;
+  --err-soft: rgb(190 18 60 / 0.1);
+  --err-track: rgb(190 18 60 / 0.15);
+  --overlay: rgb(29 20 34 / 0.28);
+  --shadow: 0 24px 50px -28px rgb(58 24 44 / 0.35);
+  --widget-shadow: 0 10px 28px -16px rgb(58 24 44 / 0.14), 0 1px 0 0 rgb(255 255 255 / 0.85) inset;
+  --grid-dot: rgb(112 92 119 / 0.17);
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-bg-strong: rgb(255 255 255 / 0.88);
+  --glass-border: rgb(203 183 194 / 0.65);
+  --glass-highlight: rgb(255 255 255 / 0.94);
+  --ambient-a: rgb(236 72 153 / 0.08);
+  --ambient-b: rgb(2 132 199 / 0.07);
+  --hist-r: rgb(190 18 60 / 0.6);
+  --hist-g: rgb(4 120 87 / 0.6);
+  --hist-b: rgb(2 132 199 / 0.6);
+  --hist-l: rgb(29 20 34 / 0.4);
+  --stage: #ebe4e8;
 }

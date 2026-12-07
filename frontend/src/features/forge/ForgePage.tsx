@@ -398,7 +398,7 @@ export function ForgePage() {
   return (
     <div className="flex h-full min-h-0 gap-2.5">
       {roomy && listOpen && (
-        <aside className="flex w-[240px] shrink-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 p-3 shadow-float backdrop-blur-md">
+        <aside className="liquid-glass flex w-[240px] shrink-0 flex-col overflow-hidden rounded-2xl border p-3">
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
             <span className="eyebrow">Your models</span>
             <button
@@ -415,7 +415,7 @@ export function ForgePage() {
         </aside>
       )}
       <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={project.name}>
-        <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel/92 px-3.5 py-2 shadow-widget backdrop-blur-md">
+        <header className="liquid-glass flex flex-wrap items-center gap-2 rounded-2xl border px-3.5 py-2">
           <Button
             variant="ghost"
             size="sm"
@@ -497,7 +497,7 @@ export function ForgePage() {
               </Button>
             </div>
           )}
-          <div role="tablist" aria-label="View" className="flex rounded-lg border border-line-2 p-0.5">
+          <div role="tablist" aria-label="View" className="flex rounded-xl border border-line-2 p-0.5">
             {TABS.map(([value, label, Icon]) => (
               <button
                 key={value}
@@ -506,7 +506,7 @@ export function ForgePage() {
                 aria-selected={tab === value}
                 onClick={() => go(value === "design" ? {} : { tab: value })}
                 className={clsx(
-                  "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] transition [&_svg]:size-3.5",
+                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] transition [&_svg]:size-3.5",
                   tab === value ? "bg-cyan-soft text-fg" : "text-fg-2 hover:text-fg",
                 )}
               >
@@ -590,39 +590,39 @@ export function ForgePage() {
               />
             </div>
             {wide && paletteOpen && (
-              <aside className="animate-fade-in absolute top-2 bottom-2 left-2 z-10 flex w-[212px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/92 p-3 shadow-float backdrop-blur-md">
-                <div className="mb-2 flex items-center justify-between gap-2">
+              <aside className="animate-fade-in liquid-glass absolute top-2 bottom-2 left-2 z-10 flex w-[236px] flex-col overflow-hidden rounded-2xl border p-3">
+                <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-0.5">
                   <span className="eyebrow">Blocks</span>
                   <button
                     type="button"
                     onClick={() => setPaletteOpen(false)}
-                    className="rounded-lg p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
+                    className="rounded-xl p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
                     aria-label="Close blocks palette"
                     title="Close blocks palette"
                   >
                     <X className="size-3.5" />
                   </button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+                <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-0.5">
                   <Palette catalog={catalog ?? []} onAdd={addBlock} />
                 </div>
               </aside>
             )}
             {wide && inspectorOpen && (
-              <aside className="animate-fade-in absolute top-2 right-2 bottom-2 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/92 p-3.5 shadow-float backdrop-blur-md">
-                <div className="mb-2 flex items-center justify-between gap-2">
+              <aside className="animate-fade-in liquid-glass absolute top-2 right-2 bottom-2 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border p-3.5">
+                <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
                   <span className="eyebrow">{selectedBlock ? "Block settings" : "Model inspector"}</span>
                   <button
                     type="button"
                     onClick={() => setInspectorOpen(false)}
-                    className="rounded-lg p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
+                    className="rounded-xl p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
                     aria-label="Close inspector"
                     title="Close inspector"
                   >
                     <X className="size-3.5" />
                   </button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{inspector}</div>
+                <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-0.5">{inspector}</div>
               </aside>
             )}
             {!wide && (

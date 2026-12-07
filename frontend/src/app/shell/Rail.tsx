@@ -71,8 +71,8 @@ export function Rail() {
     <nav
       aria-label="Workspaces"
       className={clsx(
-        "flex border border-line/80 bg-panel/95 backdrop-blur-md",
-        "md:h-full md:flex-col md:gap-1.5 md:rounded-2xl md:py-3 md:shadow-widget md:transition-[width] md:duration-200 md:ease-out",
+        "liquid-glass flex border",
+        "md:h-full md:flex-col md:gap-1.5 md:rounded-2xl md:py-3 md:transition-[width] md:duration-200 md:ease-out",
         collapsed ? "md:w-[60px] md:items-center" : "md:w-[208px] md:px-2.5",
         "max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-40 max-md:justify-around max-md:rounded-2xl max-md:px-2 max-md:py-1.5 max-md:pb-[max(6px,env(safe-area-inset-bottom))] max-md:shadow-float",
       )}

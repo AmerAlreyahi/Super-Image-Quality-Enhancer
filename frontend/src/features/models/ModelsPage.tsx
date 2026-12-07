@@ -37,8 +37,8 @@ export function ModelsPage() {
   }, [list, filter, query]);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 p-4 max-md:h-auto md:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-line/80 border-l-gold bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
+    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-gold px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow flex items-center gap-1.5 text-gold">
             <Package className="size-3.5" aria-hidden="true" />

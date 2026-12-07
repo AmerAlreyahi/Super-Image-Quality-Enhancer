@@ -34,6 +34,7 @@ import { CanvasToolbar } from "@/components/CanvasToolbar";
 import { openContextMenu } from "@/components/ui/ContextMenu";
 import type { ForgeAnalysis, ForgeBlockType, ForgeGraph } from "@/lib/api/client";
 import { autoLayoutNodes } from "@/lib/autoLayout";
+import { useUi } from "@/lib/ui-store";
 import { Block } from "./Block";
 import {
   type BlockNode,
@@ -64,8 +65,8 @@ interface CanvasProps {
 function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onDropBlock }: CanvasProps) {
   const flow = useReactFlow();
   const [notice, setNotice] = useState<string | null>(null);
-  const [snap, setSnap] = useState(true);
-  const [minimap, setMinimap] = useState(false);
+  const [snap, setSnap] = useState(() => useUi.getState().defaultSnap);
+  const [minimap, setMinimap] = useState(() => useUi.getState().defaultMinimap);
 
   const { nodes: derivedNodes, edges } = useMemo(
     () => toCanvas(graph, specs, analysis, selected),

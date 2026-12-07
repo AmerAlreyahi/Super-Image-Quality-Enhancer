@@ -29,10 +29,72 @@
   --color-err-soft: var(--err-soft);
   --color-stage: var(--stage);
   --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Unbounded Variable", "Arial Black", system-ui, sans-serif;
+  --font-display: var(--font-display-family);
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --shadow-float: var(--shadow);
   --shadow-widget: var(--widget-shadow);
+}
+
+:root[data-glass="liquid"] {
+  --glass-blur: 20px;
+  --glass-sat: 165%;
+}
+
+:root[data-glass="frosted"] {
+  --glass-blur: 10px;
+  --glass-sat: 130%;
+}
+
+:root[data-glass="solid"] {
+  --glass-blur: 0px;
+  --glass-sat: 100%;
+  --glass-bg: var(--panel);
+  --glass-bg-strong: var(--panel);
+}
+
+:root[data-font="modern"],
+:root:not([data-font]) {
+  --font-display-family: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-font="geometric"] {
+  --font-display-family: "Unbounded Variable", "Arial Black", system-ui, sans-serif;
+}
+
+:root[data-font="technical"] {
+  --font-display-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-radius="soft"],
+:root:not([data-radius]) {
+  --radius-card: 1rem;
+  --radius-modal: 1.5rem;
+}
+
+:root[data-radius="pill"] {
+  --radius-card: 1.35rem;
+  --radius-modal: 1.75rem;
+}
+
+:root[data-radius="pill"] .rounded-2xl {
+  border-radius: var(--radius-card);
+}
+
+:root[data-radius="pill"] .rounded-3xl {
+  border-radius: var(--radius-modal);
+}
+
+:root[data-radius="pill"] .rounded-xl {
+  border-radius: 0.95rem;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur: 0px;
+    --glass-sat: 100%;
+    --glass-bg: var(--panel);
+    --glass-bg-strong: var(--panel);
+  }
 }
 
 @layer base {
@@ -62,12 +124,46 @@
   h3 {
     text-wrap: balance;
   }
+  :root[data-font="modern"] .font-display,
+  :root:not([data-font]) .font-display {
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
 }
 
 @layer components {
   .dot-grid {
     background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.2px);
     background-size: 20px 20px;
+  }
+  .app-backdrop {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(720px 440px at 14% 8%, var(--ambient-a), transparent 72%),
+      radial-gradient(640px 420px at 88% 88%, var(--ambient-b), transparent 72%),
+      radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.2px);
+    background-size:
+      100% 100%,
+      100% 100%,
+      20px 20px;
+  }
+  .liquid-glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    border-color: var(--glass-border);
+    box-shadow:
+      var(--widget-shadow),
+      inset 0 1px 0 var(--glass-highlight);
+  }
+  .liquid-glass-strong {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(calc(var(--glass-blur) * 1.25)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.25)) saturate(var(--glass-sat));
+    border-color: var(--glass-border);
+    box-shadow:
+      var(--shadow),
+      inset 0 1px 0 var(--glass-highlight);
   }
   .eyebrow {
     font-family: var(--font-mono);

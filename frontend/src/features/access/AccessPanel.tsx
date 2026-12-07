@@ -9,7 +9,7 @@ import { relativeTime } from "@/lib/format";
 import { useApiKeys, useAuthStatus, useCreateKey, useRevokeKey, useSignOut } from "./api";
 
 const INPUT =
-  "h-8 min-w-0 flex-1 rounded-md border border-line-2 bg-panel-2 px-2 text-[12.5px] text-fg outline-none focus:border-cyan";
+  "h-9 min-w-0 flex-1 rounded-xl border border-line-2 bg-panel-2/70 px-3 text-[12.5px] text-fg outline-none focus:border-cyan";
 
 function RevokeButton({ id, name }: { id: string; name: string }) {
   const revoke = useRevokeKey();
@@ -118,7 +118,7 @@ export function AccessPanel() {
             </p>
           )}
           {fresh && (
-            <div className="grid gap-1.5 rounded-lg border border-ok/40 bg-ok-soft p-3" role="status">
+            <div className="grid gap-1.5 rounded-2xl border border-ok/40 bg-ok-soft p-3" role="status">
               <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-ok">
                 <CheckCircle2 className="size-4" aria-hidden="true" />
                 Key “{fresh.name}” created. Copy it now: it won't be shown again.
@@ -126,7 +126,7 @@ export function AccessPanel() {
               <CopyCommand command={fresh.secret} label="API key" />
             </div>
           )}
-          <ul className="grid divide-y divide-line rounded-lg border border-line">
+          <ul className="grid divide-y divide-line rounded-2xl border border-line">
             {(list ?? []).length === 0 && (
               <li className="px-3 py-2.5 text-[12.5px] text-muted">No keys yet.</li>
             )}

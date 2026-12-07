@@ -59,7 +59,7 @@ export function ToastHost() {
           key={item.id}
           role="status"
           className={clsx(
-            "animate-palette-in pointer-events-auto flex items-center gap-2.5 rounded-xl border bg-panel/95 px-3 py-2 text-[12.5px] text-fg shadow-float backdrop-blur-xl",
+            "animate-palette-in liquid-glass-strong pointer-events-auto flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[12.5px] text-fg",
             item.tone === "err"
               ? "border-err/50"
               : item.tone === "warn"

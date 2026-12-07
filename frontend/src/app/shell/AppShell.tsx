@@ -116,9 +116,20 @@ export function AppShell() {
     }
 
     const workspaces = visibleWorkspaces(system?.legacy_workspaces ?? true);
-    const nextTheme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
-    const nextThemeLabel =
-      nextTheme === "dark" ? "Theme: Dark" : nextTheme === "light" ? "Theme: Light" : "Theme: System";
+    const themeOrder: Array<[typeof theme, string, boolean]> = [
+      ["system", "Theme: System", false],
+      ["dark", "Theme: Midnight Dark", false],
+      ["light", "Theme: Daylight", true],
+      ["aurora", "Theme: Aurora Glass", false],
+      ["nord", "Theme: Nordic Frost", false],
+      ["rose", "Theme: Rose Quartz", true],
+    ];
+    const currentIdx = themeOrder.findIndex(([id]) => id === theme);
+    const [nextTheme, nextThemeLabel, nextIsLight] = themeOrder[(currentIdx + 1) % themeOrder.length] ?? [
+      "dark",
+      "Theme: Midnight Dark",
+      false,
+    ];
 
     openContextMenu(e, [
       {
@@ -161,7 +172,7 @@ export function AppShell() {
       {
         id: "cycle-theme",
         label: nextThemeLabel,
-        icon: nextTheme === "light" ? <Sun /> : <Moon />,
+        icon: nextIsLight ? <Sun /> : <Moon />,
         onSelect: () => setTheme(nextTheme),
       },
       {
@@ -177,12 +188,15 @@ export function AppShell() {
     // biome-ignore lint/a11y/noStaticElementInteractions: app root replaces the default browser context menu everywhere
     <div
       onContextMenu={onShellContextMenu}
-      className="dot-grid flex h-full min-h-0 gap-2.5 bg-bg p-2.5 max-md:gap-2 max-md:p-2"
+      className="app-backdrop flex h-full min-h-0 gap-2.5 p-2.5 max-md:gap-2 max-md:p-2"
     >
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 max-md:gap-2">
         <TopBar />
-        <main id="main" className="min-h-0 flex-1 overflow-hidden max-md:overflow-y-auto max-md:pb-20">
+        <main
+          id="main"
+          className="min-h-0 flex-1 overflow-hidden rounded-2xl max-md:overflow-y-auto max-md:pb-20"
+        >
           <div key={pathname} className="animate-page-in h-full min-h-0 max-md:h-auto max-md:min-h-full">
             <Outlet />
           </div>

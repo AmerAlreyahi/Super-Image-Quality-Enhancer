@@ -87,7 +87,7 @@ function StepChain({ nodes }: { nodes: { id: string; label?: string | null; type
             {i > 0 && <ArrowRight className="size-3 shrink-0 text-muted" aria-hidden="true" />}
             <span
               className={clsx(
-                "rounded-md border px-2 py-0.5 font-mono text-[10.5px]",
+                "rounded-lg border px-2 py-0.5 font-mono text-[10.5px]",
                 isAi
                   ? "border-gold/40 bg-gold-soft text-gold"
                   : n.type === "input" || n.type === "export"
@@ -158,8 +158,8 @@ export function FlowsHub({
   };
 
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 p-4 max-md:h-auto md:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-line/80 border-l-cyan bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
+    <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-cyan px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow flex items-center gap-1.5 text-cyan">
             <Workflow className="size-3.5" aria-hidden="true" />
@@ -297,8 +297,8 @@ export function FlowsHub({
                       ])
                     }
                     className={clsx(
-                      "flex flex-wrap items-center gap-4 rounded-2xl border bg-panel/92 px-4 py-3.5 shadow-widget backdrop-blur-sm transition",
-                      flow.ai ? "border-line/80 hover:border-gold/70" : "border-line/80 hover:border-cyan/70",
+                      "liquid-glass flex flex-wrap items-center gap-4 rounded-2xl border px-4 py-3.5 transition",
+                      flow.ai ? "hover:border-gold/70" : "hover:border-cyan/70",
                     )}
                   >
                     <button
@@ -378,8 +378,8 @@ export function FlowsHub({
               <div
                 key={r.id}
                 className={clsx(
-                  "flex flex-col gap-3 rounded-2xl border bg-panel/88 p-4 shadow-widget transition",
-                  r.ai ? "border-gold/40 hover:border-gold" : "border-line/80 hover:border-cyan/70",
+                  "liquid-glass flex flex-col gap-3 rounded-2xl border p-4 transition",
+                  r.ai ? "border-gold/40 hover:border-gold" : "hover:border-cyan/70",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">

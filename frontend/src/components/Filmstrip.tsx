@@ -38,7 +38,7 @@ export function Filmstrip({
           },
         ]);
       }}
-      className="mx-2.5 mb-2.5 flex min-w-0 gap-2 overflow-x-auto rounded-2xl border border-line/80 bg-panel/95 px-3 py-2.5 shadow-widget backdrop-blur-md"
+      className="liquid-glass flex min-w-0 gap-2 overflow-x-auto rounded-2xl border px-3.5 py-2.5"
     >
       <button
         type="button"

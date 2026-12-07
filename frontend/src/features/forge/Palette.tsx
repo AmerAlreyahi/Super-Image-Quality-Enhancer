@@ -20,14 +20,14 @@ export function Palette({ catalog, onAdd }: { catalog: ForgeBlockType[]; onAdd: 
   }, [catalog, query]);
 
   return (
-    <nav aria-label="Blocks" className="grid content-start gap-3">
-      <label className="relative">
+    <nav aria-label="Blocks" className="grid w-full min-w-0 content-start gap-3">
+      <label className="relative block min-w-0">
         <Search
-          className="pointer-events-none absolute top-2 left-2 size-3.5 text-muted"
+          className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted"
           aria-hidden="true"
         />
         <input
-          className="h-7 w-full rounded-md border border-line-2 bg-panel-2 pr-2 pl-7 text-[12px] text-fg outline-none focus:border-cyan"
+          className="h-8 w-full min-w-0 rounded-xl border border-line-2 bg-panel-2/75 pr-2.5 pl-8 text-[12px] text-fg outline-none focus:border-cyan"
           placeholder="Find a block"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -35,7 +35,7 @@ export function Palette({ catalog, onAdd }: { catalog: ForgeBlockType[]; onAdd: 
         />
       </label>
       {groups.map((group) => (
-        <section key={group.category} className="grid gap-1">
+        <section key={group.category} className="grid min-w-0 gap-1">
           <h3 className="eyebrow">{group.label}</h3>
           {group.blocks.map((block) => (
             <button
@@ -48,7 +48,7 @@ export function Palette({ catalog, onAdd }: { catalog: ForgeBlockType[]; onAdd: 
               }}
               onClick={() => onAdd(block.type)}
               title={block.summary}
-              className="group flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-[12px] text-fg-2 transition hover:border-line-2 hover:bg-panel-2 hover:text-fg"
+              className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-[12px] text-fg-2 transition hover:border-line-2 hover:bg-panel-2/80 hover:text-fg"
               aria-label={`Add ${block.label}`}
             >
               <span
@@ -60,7 +60,10 @@ export function Palette({ catalog, onAdd }: { catalog: ForgeBlockType[]; onAdd: 
                 }
               />
               <span className="min-w-0 flex-1 truncate">{block.label}</span>
-              <Plus className="size-3.5 opacity-0 transition group-hover:opacity-100" aria-hidden="true" />
+              <Plus
+                className="size-3.5 shrink-0 opacity-0 transition group-hover:opacity-100"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </section>

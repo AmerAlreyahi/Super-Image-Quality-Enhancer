@@ -10,6 +10,7 @@ import {
   PanelLeft,
   Play,
   Settings,
+  Sparkles,
   Sun,
   Workflow,
 } from "lucide-react";
@@ -34,7 +35,7 @@ function Item({
   return (
     <Command.Item
       onSelect={onSelect}
-      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors duration-150 data-[selected=true]:bg-panel-2 data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:text-muted"
+      className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-fg-2 transition-colors duration-150 data-[selected=true]:bg-panel-2/85 data-[selected=true]:text-fg [&_svg]:size-4 [&_svg]:text-muted"
     >
       {icon}
       <span className="flex-1">{children}</span>
@@ -81,8 +82,8 @@ export function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       label="Command palette"
-      overlayClassName="animate-fade-in fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm"
-      contentClassName="animate-palette-in fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line/80 bg-panel/95 shadow-float backdrop-blur-xl"
+      overlayClassName="animate-fade-in fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-md"
+      contentClassName="animate-palette-in liquid-glass-strong fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-3xl border"
     >
       <Command.Input
         placeholder="Go to a page or run an action…"
@@ -163,10 +164,19 @@ export function CommandPalette() {
             Match system
           </Item>
           <Item icon={<Moon />} onSelect={() => run(() => setTheme("dark"))}>
-            Dark
+            Midnight Dark
           </Item>
           <Item icon={<Sun />} onSelect={() => run(() => setTheme("light"))}>
-            Light
+            Daylight
+          </Item>
+          <Item icon={<Sparkles />} onSelect={() => run(() => setTheme("aurora"))}>
+            Aurora Glass
+          </Item>
+          <Item icon={<Moon />} onSelect={() => run(() => setTheme("nord"))}>
+            Nordic Frost
+          </Item>
+          <Item icon={<Sun />} onSelect={() => run(() => setTheme("rose"))}>
+            Rose Quartz
           </Item>
         </Command.Group>
       </Command.List>

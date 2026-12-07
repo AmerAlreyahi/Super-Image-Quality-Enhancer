@@ -146,10 +146,10 @@ export function EraseCanvas({ asset }: { asset: Asset }) {
           </>
         )}
       </div>
-      <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2 rounded-lg border border-line bg-panel/95 px-2 py-1.5 text-[12px] shadow-float">
+      <div className="liquid-glass absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2 rounded-2xl border px-3 py-1.5 text-[12px]">
         <Brush className="size-3.5 text-gold" aria-hidden="true" />
         <span className="text-fg-2 max-sm:sr-only">Paint over what to remove</span>
-        <fieldset className="flex rounded-md border border-line p-0.5">
+        <fieldset className="flex rounded-xl border border-line p-0.5">
           <legend className="sr-only">Brush size</legend>
           {BRUSHES.map((b) => (
             <button

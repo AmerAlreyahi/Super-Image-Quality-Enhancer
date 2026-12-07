@@ -86,7 +86,7 @@ function PlanCard({ plan }: { plan: AiPlan }) {
   rows.push(["Disk", `up to ${formatBytes(plan.disk_bytes)}`]);
   return (
     <div
-      className="grid gap-1.5 rounded-lg border border-line bg-panel-2 p-3 text-[12.5px]"
+      className="grid gap-1.5 rounded-2xl border border-line bg-panel-2/65 p-3.5 text-[12.5px]"
       data-testid="plan"
     >
       {rows.map(([label, value]) => (
@@ -120,7 +120,7 @@ function ActiveRuns({ assetId }: { assetId: string }) {
       {active.map((j) => (
         <li
           key={j.id}
-          className="grid gap-1.5 rounded-lg border border-gold/35 bg-gold-soft p-2.5"
+          className="grid gap-1.5 rounded-2xl border border-gold/35 bg-gold-soft p-3"
           data-testid="active-run"
         >
           <div className="flex items-center gap-2 text-[12.5px]">
@@ -169,8 +169,8 @@ function ResultRow({
   return (
     <li
       className={clsx(
-        "grid grid-cols-[56px_minmax(0,1fr)] gap-2.5 rounded-lg border p-2 transition",
-        selected ? "border-gold bg-gold-soft" : "border-line bg-panel-2 hover:border-line-2",
+        "grid grid-cols-[56px_minmax(0,1fr)] gap-2.5 rounded-2xl border p-2.5 transition",
+        selected ? "border-gold bg-gold-soft" : "border-line bg-panel-2/65 hover:border-line-2",
       )}
       data-testid="result"
     >
@@ -179,7 +179,7 @@ function ResultRow({
         onClick={onSelect}
         aria-pressed={selected}
         aria-label={`Compare ${result.original_name}`}
-        className="relative h-14 w-14 overflow-hidden rounded-md bg-panel"
+        className="relative h-14 w-14 overflow-hidden rounded-xl bg-panel"
       >
         {result.thumb_url ? (
           <img src={result.thumb_url} alt="" className="size-full object-cover" />
@@ -304,10 +304,10 @@ export function RunPanel({
                 if (t.id === "erase") onPaint?.();
               }}
               className={clsx(
-                "grid h-14 place-items-center content-center gap-1 rounded-md border px-1 text-center text-[11.5px] leading-tight transition [&_svg]:size-4",
+                "grid h-14 place-items-center content-center gap-1 rounded-xl border px-1 text-center text-[11.5px] leading-tight transition [&_svg]:size-4",
                 task === t.id
-                  ? "border-gold bg-gold-soft font-semibold text-gold"
-                  : "border-line-2 text-fg-2 hover:border-gold/60",
+                  ? "border-gold bg-gold-soft font-semibold text-gold shadow-widget"
+                  : "border-line bg-panel-2/45 text-fg-2 hover:border-gold/60 hover:bg-panel-2/80",
               )}
             >
               {TASK_ICON[t.id]}
@@ -324,8 +324,10 @@ export function RunPanel({
             <label
               key={m.id}
               className={clsx(
-                "flex cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-2 text-[12.5px] transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold",
-                chosen?.id === m.id ? "border-gold bg-gold-soft" : "border-line hover:border-line-2",
+                "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[12.5px] transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold",
+                chosen?.id === m.id
+                  ? "border-gold bg-gold-soft"
+                  : "border-line bg-panel-2/40 hover:border-line-2",
               )}
             >
               <input
@@ -344,7 +346,7 @@ export function RunPanel({
           ) : (
             <div
               key={m.id}
-              className="flex items-center gap-2.5 rounded-md border border-dashed border-line px-2.5 py-2 text-[12.5px]"
+              className="flex items-center gap-2.5 rounded-xl border border-dashed border-line bg-panel-2/30 px-3 py-2 text-[12.5px]"
             >
               <span className="min-w-0 flex-1 truncate text-fg-2">{m.name}</span>
               <ModelControl model={m} compact />
@@ -397,7 +399,7 @@ export function RunPanel({
           <select
             value={device}
             onChange={(e) => setDevice(e.target.value as "auto" | "cpu")}
-            className="h-8 rounded-md border border-line-2 bg-bg px-2 text-[12.5px] text-fg"
+            className="h-8 rounded-xl border border-line-2 bg-panel-2/75 px-2.5 text-[12.5px] text-fg outline-none focus:border-cyan"
           >
             <option value="auto">GPU when available</option>
             <option value="cpu">CPU only</option>

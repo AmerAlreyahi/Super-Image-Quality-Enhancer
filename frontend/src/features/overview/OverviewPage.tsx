@@ -80,8 +80,8 @@ function KpiBar() {
           key={t.to}
           to={t.to}
           className={clsx(
-            "group flex items-center gap-3 rounded-2xl border bg-panel/92 p-3.5 shadow-widget transition hover:-translate-y-0.5 hover:shadow-float",
-            t.ai ? "border-gold/30 hover:border-gold" : "border-line/80 hover:border-cyan/60",
+            "liquid-glass group flex items-center gap-3 rounded-2xl border p-3.5 transition hover:-translate-y-0.5 hover:shadow-float",
+            t.ai ? "border-gold/30 hover:border-gold" : "hover:border-cyan/60",
           )}
         >
           <span
@@ -159,7 +159,7 @@ function WorkspaceCards({ legacy }: { legacy: boolean }) {
           <Link
             key={w.id}
             to={w.path}
-            className="group grid min-w-0 gap-2 rounded-2xl border border-line/80 bg-panel/92 p-4 shadow-widget transition hover:-translate-y-0.5 hover:border-line-2 hover:shadow-float"
+            className="liquid-glass group grid min-w-0 gap-2 rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:border-line-2 hover:shadow-float"
           >
             <div className="flex items-center justify-between">
               <span
@@ -194,8 +194,8 @@ export function OverviewPage() {
   const legacy = system?.legacy_workspaces ?? true;
   return (
     <div className="h-full min-h-0 overflow-y-auto max-md:h-auto max-md:overflow-visible">
-      <div className="mx-auto grid max-w-[1440px] gap-4 p-4 md:p-5">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/80 bg-panel/92 px-4 py-3.5 shadow-widget backdrop-blur-md">
+      <div className="mx-auto grid max-w-[1440px] gap-4 px-4 pt-3 pb-5 md:px-5 md:pt-3.5">
+        <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5">
           <div>
             <div className="eyebrow mb-0.5">SIQE Studio {system ? `v${system.version}` : ""}</div>
             <h2 className="flex items-center gap-2.5 font-display text-[21px] font-medium text-fg md:text-[23px]">

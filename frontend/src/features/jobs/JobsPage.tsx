@@ -47,8 +47,8 @@ export function JobsPage() {
   const inspected: Job | undefined = jobs.find((j) => j.id === inspectId);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[1320px] flex-col gap-3 p-4 max-md:h-auto md:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/80 bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
+    <div className="mx-auto flex h-full min-h-0 max-w-[1320px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3">
         <div>
           <h2 className="font-display text-[19px] font-medium">Jobs &amp; Logs</h2>
           <p className="text-[12.5px] text-fg-2">
@@ -91,7 +91,7 @@ export function JobsPage() {
           </fieldset>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-line/80 bg-panel shadow-widget">
+      <div className="liquid-glass min-h-0 flex-1 overflow-auto rounded-2xl border">
         <table className="w-full min-w-[720px] border-collapse text-[13px]">
           <thead className="sticky top-0 z-10 bg-panel shadow-[0_1px_0_var(--line)]">
             <tr className="text-left font-mono text-[10.5px] tracking-[0.1em] text-muted uppercase">

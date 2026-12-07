@@ -139,13 +139,13 @@ export function AiLabPage() {
 
   return (
     <div
-      className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] max-md:h-auto max-md:min-h-full"
+      className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-md:h-auto max-md:min-h-full"
       data-testid="ailab"
     >
       {rejected.length > 0 && (
         <div
           role="alert"
-          className="mx-2.5 mt-2.5 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-1.5 text-[12px] text-warn"
+          className="liquid-glass flex items-center gap-2 rounded-2xl border border-warn/40 bg-warn-soft px-3.5 py-2 text-[12px] text-warn"
         >
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">
@@ -156,11 +156,11 @@ export function AiLabPage() {
           </button>
         </div>
       )}
-      {!rejected.length && <div />}
+      {!rejected.length && <div className="hidden" />}
       <div
         className={clsx(
-          "grid min-h-0 gap-2.5 max-lg:grid-cols-1",
-          toolsOpen ? "grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-1",
+          "grid min-h-0 gap-3 max-lg:grid-cols-1",
+          toolsOpen ? "grid-cols-[minmax(0,1fr)_352px]" : "grid-cols-1",
         )}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: file drop target for image upload onto AI Lab stage */}
@@ -175,9 +175,9 @@ export function AiLabPage() {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
           }}
           onDrop={onDropFiles}
-          className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget max-lg:h-[62vh]"
+          className="liquid-glass relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border max-lg:h-[62vh]"
         >
-          <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/80 bg-panel px-3 py-2">
+          <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 bg-panel-2/35 px-4 py-2.5">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
               {asset ? (
                 <>
@@ -203,7 +203,7 @@ export function AiLabPage() {
                 <span className="text-fg-2">No image selected</span>
               )}
             </div>
-            <fieldset className="flex rounded-lg border border-line p-0.5" disabled={!result}>
+            <fieldset className="flex rounded-xl border border-line bg-panel-2/50 p-0.5" disabled={!result}>
               <legend className="sr-only">Compare</legend>
               {MODES.map((m) => (
                 <button
@@ -213,7 +213,7 @@ export function AiLabPage() {
                   onClick={() => setMode(m.id)}
                   title={m.label}
                   className={clsx(
-                    "flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] transition disabled:opacity-50 [&_svg]:size-3.5",
+                    "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition disabled:opacity-50 [&_svg]:size-3.5",
                     mode === m.id && result
                       ? "bg-gold-soft font-medium text-gold"
                       : "text-fg-2 hover:text-fg",
@@ -291,7 +291,7 @@ export function AiLabPage() {
         </div>
         <aside
           className={clsx(
-            "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget",
+            "liquid-glass flex min-h-0 flex-col overflow-hidden rounded-2xl border",
             !toolsOpen && "lg:hidden",
           )}
           aria-label="AI tools"
@@ -299,7 +299,7 @@ export function AiLabPage() {
           <div
             role="tablist"
             aria-label="AI tools"
-            className="flex shrink-0 gap-1 border-b border-line px-2 pt-2"
+            className="flex shrink-0 gap-1.5 border-b border-line/70 bg-panel-2/35 p-2"
           >
             {(
               [
@@ -316,8 +316,10 @@ export function AiLabPage() {
                 aria-controls="ai-panel"
                 onClick={() => setTab(id)}
                 className={clsx(
-                  "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[12.5px] transition [&_svg]:size-3.5",
-                  tab === id ? "border-gold text-fg" : "border-transparent text-muted hover:text-fg",
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-medium transition [&_svg]:size-3.5",
+                  tab === id
+                    ? "bg-gold-soft text-gold shadow-widget"
+                    : "text-muted hover:bg-panel-2/60 hover:text-fg",
                 )}
               >
                 {icon}
@@ -329,7 +331,7 @@ export function AiLabPage() {
             id="ai-panel"
             role="tabpanel"
             aria-labelledby={`ai-tab-${tab}`}
-            className="min-h-0 flex-1 overflow-y-auto p-3"
+            className="min-h-0 flex-1 overflow-y-auto p-3.5"
           >
             {!models ? (
               <Spinner label="Loading models" className="size-5 text-gold" />
