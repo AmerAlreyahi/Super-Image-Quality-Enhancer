@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.activities.ai import TORCH_ARCHS, V1AiRunRequest
+from siqe.ai.fake import fake_faces, fake_tags, fake_text_bias, fake_vectors
 from siqe.ai.governor import Calibration
 from siqe.ai.manifest import CLIP_MODEL_ID, FACE_MODEL_ID, MODELS, MODELS_BY_ID, ModelSpec
 from siqe.ai.plan import current_device, plan_run
@@ -228,7 +229,7 @@ async def v1_capabilities(
     for spec in MODELS:
         v1_task = _INTERNAL_TO_TASK.get(spec.task, spec.task)
         version_sha = spec.weights.sha256[:12] if spec.files else "unknown"
-        is_installed = spec.id in installed_rows
+        is_installed = True if settings.fake_models else spec.id in installed_rows
         dev_list = ["cuda:0", "cpu"] if (has_gpu and spec.arch in TORCH_ARCHS) else ["cpu"]
         params: dict[str, Any] = {}
         if spec.task == "upscale":
@@ -260,8 +261,8 @@ async def v1_capabilities(
         for task_name, models_list in by_task.items()
     ]
     roots = parse_path_roots(settings.path_roots)
-    analyze = ["tags"] if embedder.installed() else []
-    if detector_ready():
+    analyze = ["tags", "faces"] if settings.fake_models else (["tags"] if embedder.installed() else [])
+    if not settings.fake_models and detector_ready():
         analyze.append("faces")
 
     instance_id = hashlib.sha256(str(settings.data_dir.resolve()).encode()).hexdigest()[:12]
@@ -473,9 +474,12 @@ async def v1_create_job(
             title="Synchronous task",
         )
     spec = _resolve_model_for_task(body.task, body.model)
-    row = await require_installed(session, spec)
+    calibs: dict[str, Any] = {}
+    if not settings.fake_models:
+        row = await require_installed(session, spec)
+        calibs = row.calibration or {}
     restore_faces = bool(body.params.get("restore_faces", False)) and spec.task == "upscale"
-    if restore_faces:
+    if restore_faces and not settings.fake_models:
         await require_installed(session, get_spec(FACE_MODEL_ID))
 
     input_path, w, h, bit_depth, has_alpha = await _resolve_input_meta(session, body, settings)
@@ -492,7 +496,7 @@ async def v1_create_job(
         bit_depth=bit_depth,
         has_alpha=has_alpha,
         device=device,
-        calibration=Calibration.from_dict((row.calibration or {}).get(device.key)),
+        calibration=Calibration.from_dict(calibs.get(device.key)),
         reserve_mb=settings.gpu_vram_reserve_mb,
         restore_faces=restore_faces,
     )
@@ -848,10 +852,10 @@ async def v1_job_events(
 # ------------------------------------------------------------------ embeddings & analyze
 
 
-def _require_clip_model(model: str) -> ModelSpec:
+def _require_clip_model(model: str, *, fake: bool = False) -> ModelSpec:
     if model != CLIP_MODEL_ID:
         raise AppError("model.not_found", f"Unknown embedding model '{model}'.", status=404)
-    if not embedder.installed():
+    if not fake and not embedder.installed():
         raise AppError(
             "model.not_installed",
             "The CLIP search model is not downloaded yet.",
@@ -868,9 +872,12 @@ def _require_clip_model(model: str) -> ModelSpec:
     dependencies=[require_scope("embed")],
     summary="Embed one or more search text queries using CLIP",
 )
-async def v1_embed_text(body: V1TextEmbedIn) -> V1EmbeddingsOut:
-    spec = _require_clip_model(body.model)
-    vecs = await asyncio.to_thread(embedder.encode_text, body.texts)
+async def v1_embed_text(body: V1TextEmbedIn, settings: SettingsDep) -> V1EmbeddingsOut:
+    spec = _require_clip_model(body.model, fake=settings.fake_models)
+    if settings.fake_models:
+        vecs = fake_vectors([t.encode("utf-8") for t in body.texts])
+    else:
+        vecs = await asyncio.to_thread(embedder.encode_text, body.texts)
     if body.normalize:
         norms = np.linalg.norm(vecs, axis=1, keepdims=True)
         vecs = vecs / np.maximum(norms, 1e-12)
@@ -890,9 +897,9 @@ async def v1_embed_text(body: V1TextEmbedIn) -> V1EmbeddingsOut:
     dependencies=[require_scope("embed")],
     summary="Return embedding model metadata and text_bias vector",
 )
-async def v1_embed_model_info(model_id: str) -> V1EmbedModelOut:
-    spec = _require_clip_model(model_id)
-    bias = await asyncio.to_thread(embedder.text_bias)
+async def v1_embed_model_info(model_id: str, settings: SettingsDep) -> V1EmbedModelOut:
+    spec = _require_clip_model(model_id, fake=settings.fake_models)
+    bias = fake_text_bias() if settings.fake_models else await asyncio.to_thread(embedder.text_bias)
     return V1EmbedModelOut(
         model=spec.id,
         model_version=f"sha256:{spec.weights.sha256[:12]}",
@@ -903,8 +910,8 @@ async def v1_embed_model_info(model_id: str) -> V1EmbedModelOut:
 
 
 async def _load_batch_clips(
-    files: list[UploadFile], max_side: int
-) -> tuple[list[str], list[tuple[int, np.ndarray]], dict[int, dict[str, Any]]]:
+    files: list[UploadFile], max_side: int, *, fake: bool = False
+) -> tuple[list[str], list[tuple[int, np.ndarray | bytes]], dict[int, dict[str, Any]]]:
     if len(files) > _EMBED_BATCH_MAX:
         raise AppError(
             "request.invalid",
@@ -912,7 +919,7 @@ async def _load_batch_clips(
             status=422,
         )
     refs: list[str] = []
-    valid: list[tuple[int, np.ndarray]] = []
+    valid: list[tuple[int, np.ndarray | bytes]] = []
     errors: dict[int, dict[str, Any]] = {}
     with tempfile.TemporaryDirectory(prefix="siqe-v1-batch-") as tmp:
         tmp_dir = Path(tmp)
@@ -934,8 +941,11 @@ async def _load_batch_clips(
                         "detail": f"Image side {max(w, h)} exceeds {max_side} px thumbnail limit.",
                     }
                     continue
-                pixels = await asyncio.to_thread(clip_pixels, path)
-                valid.append((idx, pixels))
+                if fake:
+                    valid.append((idx, data))
+                else:
+                    pixels = await asyncio.to_thread(clip_pixels, path)
+                    valid.append((idx, pixels))
             except AppError as exc:
                 errors[idx] = {"code": exc.code, "detail": exc.detail}
             except Exception as exc:
@@ -951,15 +961,21 @@ async def _load_batch_clips(
 )
 async def v1_embed_images(
     files: Annotated[list[UploadFile], File(...)],
+    settings: SettingsDep,
     model: Annotated[str, Form()] = CLIP_MODEL_ID,
     encoding: Annotated[str, Form()] = "f32",
 ) -> V1EmbeddingsOut:
-    spec = _require_clip_model(model)
+    spec = _require_clip_model(model, fake=settings.fake_models)
     enc: str = "f16-b64" if encoding == "f16-b64" else "f32"
-    refs, valid, errors = await _load_batch_clips(files, _EMBED_MAX_SIDE)
+    refs, valid, errors = await _load_batch_clips(files, _EMBED_MAX_SIDE, fake=settings.fake_models)
     vectors_by_idx: dict[int, list[float] | str] = {}
     if valid:
-        vecs = await asyncio.to_thread(embedder.encode_images, np.stack([px for _, px in valid]))
+        if settings.fake_models:
+            vecs = fake_vectors([bytes(raw) for _, raw in valid if isinstance(raw, bytes)])
+        else:
+            vecs = await asyncio.to_thread(
+                embedder.encode_images, np.stack([px for _, px in valid if isinstance(px, np.ndarray)])
+            )
         encoded = _encode_vectors(vecs, enc)
         for (idx, _), vec in zip(valid, encoded, strict=True):
             vectors_by_idx[idx] = vec
@@ -984,21 +1000,39 @@ async def v1_embed_images(
 )
 async def v1_analyze(
     files: Annotated[list[UploadFile], File(...)],
+    settings: SettingsDep,
     want: Annotated[str, Form()] = "tags",
 ) -> V1AnalyzeOut:
     wants = {part.strip().lower() for part in want.split(",") if part.strip()}
     want_tags = "tags" in wants
+    want_faces = "faces" in wants
     if want_tags:
-        _require_clip_model(CLIP_MODEL_ID)
-    refs, valid, errors = await _load_batch_clips(files, 1280)
+        _require_clip_model(CLIP_MODEL_ID, fake=settings.fake_models)
+    refs, valid, errors = await _load_batch_clips(files, 1280, fake=settings.fake_models)
     tags_by_idx: dict[int, list[V1TagScoreOut]] = {}
-    if want_tags and valid:
-        vecs = await asyncio.to_thread(embedder.encode_images, np.stack([px for _, px in valid]))
-        scored = await asyncio.to_thread(embedder.tags_with_scores, vecs)
-        for (idx, _), pairs in zip(valid, scored, strict=True):
-            tags_by_idx[idx] = [V1TagScoreOut(tag=tag, score=round(score, 4)) for tag, score in pairs]
+    faces_by_idx: dict[int, list[Any]] = {}
+    if valid:
+        if settings.fake_models:
+            for idx, raw in valid:
+                raw_bytes = raw if isinstance(raw, bytes) else raw.tobytes()
+                if want_tags:
+                    tags_by_idx[idx] = [V1TagScoreOut(**t) for t in fake_tags(raw_bytes)]
+                if want_faces:
+                    faces_by_idx[idx] = fake_faces(raw_bytes)
+        elif want_tags:
+            vecs = await asyncio.to_thread(
+                embedder.encode_images, np.stack([px for _, px in valid if isinstance(px, np.ndarray)])
+            )
+            scored = await asyncio.to_thread(embedder.tags_with_scores, vecs)
+            for (idx, _), pairs in zip(valid, scored, strict=True):
+                tags_by_idx[idx] = [V1TagScoreOut(tag=tag, score=round(score, 4)) for tag, score in pairs]
     items = [
-        V1AnalyzeItemOut(ref=ref, tags=tags_by_idx.get(i, []), faces=[], error=errors.get(i))
+        V1AnalyzeItemOut(
+            ref=ref,
+            tags=tags_by_idx.get(i, []),
+            faces=faces_by_idx.get(i, []),
+            error=errors.get(i),
+        )
         for i, ref in enumerate(refs)
     ]
     return V1AnalyzeOut(items=items)

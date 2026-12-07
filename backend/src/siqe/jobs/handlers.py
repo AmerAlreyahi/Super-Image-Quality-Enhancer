@@ -179,11 +179,22 @@ async def handle_ai_run(ctx: JobContext, gpu: GpuWorkerClient) -> dict[str, Any]
         on_cpu=bool(ctx.params.get("on_cpu", False)),
     )
     spec = MODELS_BY_ID.get(req.model_id)
+    if get_settings().fake_models:
+        from siqe.ai.fake import fake_v1_run
+
+        await _set_job_message(ctx, "Running fake fixture model")
+        result = await fake_v1_run(job_id, req, spec=spec)
+        prov = result["provenance"]
+        out0 = result["outputs"][0]
+        msg = f"{out0['width']:,} × {out0['height']:,} in {prov['seconds']:.1f} s on {prov['device']}"
+        await _set_job_message(ctx, msg, progress=1.0)
+        return result
+
     on_gpu = not req.on_cpu and (spec is None or spec.arch in TORCH_ARCHS)
     await _set_job_message(ctx, "Running model")
     try:
         if on_gpu:
-            result: dict[str, Any] = await gpu.run("run_model", [job_id, req], ctx=ctx)
+            result = await gpu.run("run_model", [job_id, req], ctx=ctx)
         else:
             result = await run_background(job_id, req)
         ctx.raise_if_cancelled()
@@ -214,11 +225,22 @@ async def handle_v1_ai(ctx: JobContext, gpu: GpuWorkerClient) -> dict[str, Any]:
     raw_req = dict(ctx.params.get("request") or {})
     req = V1AiRunRequest(**raw_req)
     spec = MODELS_BY_ID.get(req.model_id)
+    if get_settings().fake_models:
+        from siqe.ai.fake import fake_v1_run
+
+        await _set_job_message(ctx, "Running fake fixture model")
+        result = await fake_v1_run(job_id, req, spec=spec)
+        prov = result["provenance"]
+        out0 = result["outputs"][0]
+        msg = f"{out0['width']:,} × {out0['height']:,} in {prov['seconds']:.1f} s on {prov['device']}"
+        await _set_job_message(ctx, msg, progress=1.0)
+        return result
+
     on_gpu = not req.on_cpu and (spec is None or spec.arch in TORCH_ARCHS)
     await _set_job_message(ctx, "Running model")
     try:
         if on_gpu:
-            result: dict[str, Any] = await gpu.run("run_v1_model", [job_id, req], ctx=ctx)
+            result = await gpu.run("run_v1_model", [job_id, req], ctx=ctx)
         else:
             from siqe.activities.ai import run_v1_background
 

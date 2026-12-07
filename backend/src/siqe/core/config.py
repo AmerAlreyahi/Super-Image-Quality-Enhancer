@@ -104,6 +104,12 @@ class Settings(BaseSettings):
     max_active_jobs_per_key: int = Field(
         default=8, description="Concurrent active /api/v1 jobs allowed per API key."
     )
+    fake_models: bool = Field(
+        default=False,
+        description=(
+            "CI test fixture mode: return deterministic synthetic /api/v1 AI outputs without weights or GPU."
+        ),
+    )
 
     # Updates (GitHub releases)
     update_repo: str = "AmerAlreyahi/super-image-quality-enhancer"

@@ -88,7 +88,7 @@ async def create_v1_ai_job(
         if dataclasses.is_dataclass(request) and not isinstance(request, type)
         else dict(request)
     )
-    queue = "cpu" if req_dict.get("on_cpu") else "gpu"
+    queue = "cpu" if (req_dict.get("on_cpu") or settings.fake_models) else "gpu"
     merged_params = {**params, "request": req_dict}
     job = await scheduler.enqueue(
         session,
