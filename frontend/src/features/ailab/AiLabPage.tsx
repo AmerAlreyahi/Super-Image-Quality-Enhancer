@@ -7,9 +7,7 @@ import {
   Download,
   Eye,
   ImagePlus,
-  Images,
   Library,
-  PanelRightClose,
   PanelRightOpen,
   SlidersHorizontal,
   Sparkles,
@@ -17,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Filmstrip } from "@/components/Filmstrip";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/Toast";
@@ -65,7 +62,6 @@ export function AiLabPage() {
   const [tab, setTab] = useState<Tab>("run");
   const [mode, setMode] = useState<CompareMode>("split");
   const [toolsOpen, setToolsOpen] = useState(true);
-  const [filmstripOpen, setFilmstripOpen] = useState(true);
   const [dropping, setDropping] = useState(false);
   const filePicker = useRef<HTMLInputElement>(null);
 
@@ -143,6 +139,7 @@ export function AiLabPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 max-lg:h-auto max-lg:min-h-full" data-testid="ailab">
+      {picker}
       {rejected.length > 0 && (
         <div
           role="alert"
@@ -201,7 +198,6 @@ export function AiLabPage() {
             </div>
           ) : (
             <div className="grid size-full place-items-center p-6">
-              {picker}
               <div className="liquid-glass grid max-w-[420px] justify-items-center gap-3 rounded-3xl p-7 text-center">
                 <span className="grid size-12 place-items-center rounded-2xl bg-gold-soft text-gold">
                   <Sparkles className="size-6" aria-hidden="true" />
@@ -220,9 +216,9 @@ export function AiLabPage() {
             </div>
           )}
 
-          {/* Minimal quiet capsule controls at top corners — never a second stacked header bar */}
+          {/* Minimal quiet capsule controls at top corners */}
           {asset && (
-            <div className="liquid-glass absolute top-2.5 left-2.5 z-20 flex max-w-[min(360px,calc(100%-140px))] items-center gap-2 rounded-full px-3 py-1 text-[12px]">
+            <div className="liquid-glass absolute top-2.5 left-2.5 z-20 flex max-w-[min(400px,calc(100%-120px))] items-center gap-2 rounded-full px-3 py-1 text-[12px]">
               <span className="truncate font-medium text-fg" title={asset.original_name}>
                 {asset.original_name}
               </span>
@@ -237,6 +233,15 @@ export function AiLabPage() {
                   </span>
                 </>
               )}
+              <button
+                type="button"
+                onClick={() => filePicker.current?.click()}
+                aria-label="Open another image"
+                title="Open another image"
+                className="grid size-6 shrink-0 place-items-center rounded-full text-fg-2 transition hover:bg-panel-2/80 hover:text-fg"
+              >
+                <ImagePlus className="size-3.5" aria-hidden="true" />
+              </button>
               {asset.status === "ready" && (
                 <button
                   type="button"
@@ -273,41 +278,23 @@ export function AiLabPage() {
             </fieldset>
           )}
 
-          <div className="liquid-glass absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full p-1">
+          {!toolsOpen && (
             <button
               type="button"
-              onClick={() => setFilmstripOpen((v) => !v)}
-              aria-pressed={filmstripOpen}
-              aria-label={filmstripOpen ? "Hide images strip" : "Show images strip"}
-              title={filmstripOpen ? "Hide images strip" : "Show images strip"}
-              className={clsx(
-                "flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition max-lg:hidden [&_svg]:size-3.5",
-                filmstripOpen ? "bg-cyan-soft text-cyan" : "text-fg-2 hover:text-fg",
-              )}
-            >
-              <Images aria-hidden="true" />
-              <span className="max-xl:sr-only">Images</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setToolsOpen((v) => !v)}
-              aria-pressed={toolsOpen}
-              aria-label={toolsOpen ? "Hide AI tools" : "Show AI tools"}
-              title={toolsOpen ? "Hide AI tools" : "Show AI tools"}
-              className={clsx(
-                "flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition [&_svg]:size-3.5",
-                toolsOpen ? "bg-gold-soft text-gold" : "text-fg-2 hover:text-fg",
-              )}
+              onClick={() => setToolsOpen(true)}
+              aria-label="Show AI tools"
+              title="Show AI tools"
+              className="liquid-glass absolute top-2.5 right-2.5 z-20 flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-fg-2 transition hover:text-fg [&_svg]:size-3.5"
             >
               <span className="max-lg:hidden">
-                {toolsOpen ? <PanelRightClose aria-hidden="true" /> : <PanelRightOpen aria-hidden="true" />}
+                <PanelRightOpen aria-hidden="true" />
               </span>
               <span className="lg:hidden">
                 <SlidersHorizontal aria-hidden="true" />
               </span>
-              <span className="max-xl:sr-only">Tools</span>
+              <span>Tools</span>
             </button>
-          </div>
+          )}
         </div>
 
         {toolsOpen && (
@@ -382,20 +369,6 @@ export function AiLabPage() {
           </aside>
         )}
       </div>
-
-      {filmstripOpen && (
-        <div className="shrink-0">
-          <Filmstrip
-            assets={list}
-            selectedId={asset?.id}
-            onSelect={select}
-            onFiles={upload}
-            accept={accept}
-            compact
-            onClose={() => setFilmstripOpen(false)}
-          />
-        </div>
-      )}
     </div>
   );
 }
