@@ -38,7 +38,7 @@ export function CanvasToolbar({
       <div
         role="toolbar"
         aria-label="Canvas controls"
-        className="liquid-glass flex items-center gap-0.5 rounded-2xl border p-1"
+        className="liquid-glass flex items-center gap-0.5 rounded-2xl p-1"
       >
         <button
           type="button"

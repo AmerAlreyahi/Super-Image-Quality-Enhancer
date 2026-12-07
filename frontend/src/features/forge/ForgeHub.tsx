@@ -56,7 +56,7 @@ export function ForgeHub({
 
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
-      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-gold px-4 py-3">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow flex items-center gap-1.5 text-gold">
             <ForgeIcon className="size-3.5" aria-hidden="true" />
@@ -179,8 +179,8 @@ export function ForgeHub({
                       ])
                     }
                     className={clsx(
-                      "liquid-glass flex flex-col gap-3 rounded-2xl border p-4 transition",
-                      broken ? "border-warn/45 hover:border-warn" : "border-gold/30 hover:border-gold",
+                      "liquid-glass flex flex-col gap-3 rounded-2xl p-4 transition",
+                      broken ? "hover:ring-1 hover:ring-warn/60" : "hover:ring-1 hover:ring-gold/50",
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -272,7 +272,7 @@ export function ForgeHub({
             {filteredTemplates.map((t) => (
               <div
                 key={t.id}
-                className="liquid-glass flex flex-col gap-3 rounded-2xl border border-gold/35 p-4 transition hover:border-gold"
+                className="liquid-glass flex flex-col gap-3 rounded-2xl p-4 transition hover:ring-1 hover:ring-gold/50"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

@@ -42,7 +42,7 @@ export function SettingsModal() {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-modal-in liquid-glass-strong relative flex h-[min(620px,86vh)] w-full max-w-[880px] flex-col overflow-hidden rounded-3xl border outline-none"
+        className="animate-modal-in liquid-glass-strong relative flex h-[min(620px,86vh)] w-full max-w-[880px] flex-col overflow-hidden rounded-3xl outline-none"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 px-6 pt-5 pb-3">
           <div className="min-w-0">

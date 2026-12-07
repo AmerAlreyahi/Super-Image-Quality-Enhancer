@@ -287,13 +287,13 @@ export function DeepCompare({
 
       {after && (mode === "split" || side) && (
         <>
-          <span className="liquid-glass pointer-events-none absolute top-3 left-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-fg uppercase">
+          <span className="liquid-glass pointer-events-none absolute top-12 left-2.5 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-fg uppercase">
             Before
           </span>
           <span
             className={clsx(
-              "liquid-glass pointer-events-none absolute top-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-gold uppercase",
-              side ? "left-[calc(50%+12px)]" : "right-3",
+              "liquid-glass pointer-events-none absolute top-12 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-gold uppercase",
+              side ? "left-[calc(50%+12px)]" : "right-2.5",
             )}
           >
             After
@@ -321,8 +321,8 @@ export function DeepCompare({
         </div>
       )}
 
-      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-2xl border p-1">
-        <span className="px-2 font-mono text-[11px] font-medium text-fg tabular-nums">
+      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
+        <span className="px-2.5 font-mono text-[11px] font-medium text-fg tabular-nums">
           {zoom ? `${Math.round(zoom * 100)}%` : "…"}
         </span>
         <button type="button" className={tool} onClick={() => zoomBy(1 / 1.5)} aria-label="Zoom out">
@@ -333,7 +333,7 @@ export function DeepCompare({
         </button>
         <button
           type="button"
-          className="h-7 rounded-xl px-2 text-[11.5px] font-medium text-fg-2 transition hover:bg-panel-2/80 hover:text-fg"
+          className="h-7 rounded-full px-2 text-[11.5px] font-medium text-fg-2 transition hover:bg-panel-2/80 hover:text-fg"
           onClick={actual}
           title="Show result pixels at 100%"
         >
@@ -344,7 +344,7 @@ export function DeepCompare({
         </button>
       </div>
       {after && mode === "split" && (
-        <label className="liquid-glass absolute bottom-14 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-[11px] font-medium text-fg">
+        <label className="liquid-glass absolute bottom-14 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-fg">
           Divider
           <input
             type="range"

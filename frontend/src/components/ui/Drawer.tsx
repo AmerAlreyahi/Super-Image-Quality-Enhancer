@@ -48,7 +48,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-drawer-in liquid-glass-strong relative flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-3xl border outline-none"
+        className="animate-drawer-in liquid-glass-strong relative flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-3xl outline-none"
       >
         <header className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
           <h2 id={titleId} className="min-w-0 font-display text-[15px] font-semibold">

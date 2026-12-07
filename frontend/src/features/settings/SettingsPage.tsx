@@ -89,10 +89,10 @@ function WorkspaceToggle({
       aria-checked={checked}
       onClick={onToggle}
       className={clsx(
-        "flex w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-left transition",
+        "flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3 text-left transition",
         checked
-          ? "border-cyan/50 bg-cyan-soft/60 text-fg"
-          : "border-line bg-panel-2/60 text-fg-2 hover:border-line-2 hover:text-fg",
+          ? "bg-cyan-soft/60 text-fg ring-1 ring-cyan/45"
+          : "bg-panel-2/50 text-fg-2 hover:bg-panel-2/85 hover:text-fg",
       )}
     >
       <span className="min-w-0">
@@ -151,11 +151,11 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                   <label
                     key={value}
                     className={clsx(
-                      "relative flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition",
+                      "relative flex cursor-pointer items-center gap-3 rounded-2xl p-3 transition",
                       "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan",
                       selected
-                        ? "border-cyan bg-cyan-soft/70 text-fg shadow-widget"
-                        : "border-line bg-panel-2/50 text-fg-2 hover:border-line-2 hover:bg-panel-2/80",
+                        ? "bg-cyan-soft/70 text-fg ring-1 ring-cyan/50"
+                        : "bg-panel-2/45 text-fg-2 hover:bg-panel-2/80",
                     )}
                   >
                     <input
@@ -196,11 +196,11 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                 <label
                   key={m.value}
                   className={clsx(
-                    "cursor-pointer rounded-2xl border px-3.5 py-2.5 transition",
+                    "cursor-pointer rounded-2xl px-3.5 py-2.5 transition",
                     "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan",
                     glass === m.value
-                      ? "border-cyan bg-cyan-soft/70 text-fg"
-                      : "border-line bg-panel-2/50 text-fg-2 hover:border-line-2",
+                      ? "bg-cyan-soft/70 text-fg ring-1 ring-cyan/50"
+                      : "bg-panel-2/45 text-fg-2 hover:bg-panel-2/80",
                   )}
                 >
                   <input
@@ -226,11 +226,11 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                   <label
                     key={f.value}
                     className={clsx(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 transition",
+                      "flex cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 transition",
                       "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan",
                       fontStyle === f.value
-                        ? "border-cyan bg-cyan-soft/70 text-fg"
-                        : "border-line bg-panel-2/50 text-fg-2 hover:border-line-2",
+                        ? "bg-cyan-soft/70 text-fg ring-1 ring-cyan/50"
+                        : "bg-panel-2/45 text-fg-2 hover:bg-panel-2/80",
                     )}
                   >
                     <input
@@ -265,11 +265,11 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                   <label
                     key={r.value}
                     className={clsx(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 transition",
+                      "flex cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 transition",
                       "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan",
                       radius === r.value
-                        ? "border-cyan bg-cyan-soft/70 text-fg"
-                        : "border-line bg-panel-2/50 text-fg-2 hover:border-line-2",
+                        ? "bg-cyan-soft/70 text-fg ring-1 ring-cyan/50"
+                        : "bg-panel-2/45 text-fg-2 hover:bg-panel-2/80",
                     )}
                   >
                     <input

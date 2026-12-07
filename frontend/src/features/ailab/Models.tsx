@@ -135,8 +135,8 @@ export function ModelCard({ model }: { model: Model }) {
   return (
     <li
       className={clsx(
-        "liquid-glass grid gap-2 rounded-2xl border p-3.5",
-        model.status === "installed" && "border-gold/40",
+        "liquid-glass grid gap-2 rounded-2xl p-3.5",
+        model.status === "installed" && "ring-1 ring-gold/35",
       )}
       data-testid={`model-${model.id}`}
     >

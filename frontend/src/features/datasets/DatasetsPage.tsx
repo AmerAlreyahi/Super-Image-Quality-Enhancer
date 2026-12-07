@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Database, FolderInput, Layers, Plus, Sparkles } from "lucide-react";
+import { Database, Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -22,23 +22,18 @@ export function DatasetsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 max-md:h-auto">
-      <header className="liquid-glass flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-cyan px-4 py-3">
-        <div className="min-w-0">
-          <div className="eyebrow flex items-center gap-1.5 text-cyan">
-            <Database className="size-3.5" aria-hidden="true" />
-            Training Data &amp; Augmentations
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-            <h2 className="font-display text-[19px] font-semibold text-fg">Datasets</h2>
+      {list.length > 0 && (
+        <header className="liquid-glass flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Database className="size-4 shrink-0 text-cyan" aria-hidden="true" />
+            <h2 className="font-display text-[17px] font-semibold text-fg">Datasets</h2>
             <Chip tone="cyan">{list.length === 1 ? "1 dataset" : `${list.length} datasets`}</Chip>
           </div>
-        </div>
-        {list.length > 0 && (
           <Button variant="primary" size="sm" icon={<Plus />} onClick={() => setCreating(true)}>
             New dataset
           </Button>
-        )}
-      </header>
+        </header>
+      )}
 
       {isLoading ? (
         <div className="grid min-h-0 flex-1 place-items-center">
@@ -46,23 +41,16 @@ export function DatasetsPage() {
         </div>
       ) : list.length === 0 ? (
         <div className="grid min-h-0 flex-1 place-items-center p-4">
-          <div className="liquid-glass flex max-w-[520px] flex-col items-center gap-4 rounded-3xl border p-8 text-center">
-            <span className="grid size-14 place-items-center rounded-2xl border border-cyan/40 bg-cyan-soft text-cyan">
+          <div className="liquid-glass flex max-w-[440px] flex-col items-center gap-3.5 rounded-3xl p-8 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-cyan-soft text-cyan">
               <Database className="size-6" aria-hidden="true" />
             </span>
             <div>
-              <h3 className="font-display text-[18px] font-semibold text-fg">
-                Build your first training dataset
-              </h3>
+              <h2 className="font-display text-[18px] font-semibold text-fg">No datasets yet</h2>
               <p className="mt-1.5 text-[13px] text-fg-2">
-                Prepare high-resolution training &amp; validation crops from a folder or zip archive, preview
-                live degradations, and plug straight into Forge.
+                Cut clean training &amp; validation crops from a folder or zip archive to train models in
+                Forge.
               </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Chip icon={<FolderInput />}>Folder or ZIP</Chip>
-              <Chip icon={<Sparkles />}>Live degradations</Chip>
-              <Chip icon={<Layers />}>Auto train/val crops</Chip>
             </div>
             <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
               New dataset
@@ -71,7 +59,7 @@ export function DatasetsPage() {
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 gap-3 max-lg:overflow-y-auto lg:grid-cols-[300px_minmax(0,1fr)]">
-          <aside className="liquid-glass rounded-3xl border p-3.5 lg:overflow-y-auto">
+          <aside className="liquid-glass rounded-3xl p-3.5 lg:overflow-y-auto">
             <DatasetList
               datasets={list}
               current={selected?.id}
@@ -79,7 +67,7 @@ export function DatasetsPage() {
               onNew={() => setCreating(true)}
             />
           </aside>
-          <div className="liquid-glass min-w-0 rounded-3xl border p-5 lg:overflow-y-auto">
+          <div className="liquid-glass min-w-0 rounded-3xl p-5 lg:overflow-y-auto">
             {selected && (
               <DatasetDetail
                 key={selected.id}

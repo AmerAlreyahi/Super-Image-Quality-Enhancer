@@ -52,7 +52,7 @@ export function Filmstrip({
             : []),
         ]);
       }}
-      className={clsx("liquid-glass flex min-w-0 items-center gap-2 rounded-2xl border px-3 py-2", className)}
+      className={clsx("liquid-glass flex min-w-0 items-center gap-2 rounded-2xl px-3 py-2", className)}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5">
         <button

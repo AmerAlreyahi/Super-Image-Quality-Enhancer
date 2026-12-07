@@ -36,14 +36,14 @@
 }
 
 :root[data-glass="liquid"] {
-  --glass-blur: 24px;
-  --glass-blur-strong: 36px;
-  --glass-sat: 185%;
+  --glass-blur: 28px;
+  --glass-blur-strong: 40px;
+  --glass-sat: 180%;
 }
 
 :root[data-glass="frosted"] {
-  --glass-blur: 12px;
-  --glass-blur-strong: 18px;
+  --glass-blur: 14px;
+  --glass-blur-strong: 20px;
   --glass-sat: 140%;
 }
 
@@ -51,11 +51,8 @@
   --glass-blur: 0px;
   --glass-blur-strong: 0px;
   --glass-sat: 100%;
-  --glass-bright: 1;
   --glass-bg: var(--panel);
   --glass-bg-strong: var(--panel);
-  --glass-sheen-top: var(--panel);
-  --glass-sheen-bottom: var(--panel);
 }
 
 :root[data-font="modern"],
@@ -99,11 +96,8 @@
     --glass-blur: 0px;
     --glass-blur-strong: 0px;
     --glass-sat: 100%;
-    --glass-bright: 1;
     --glass-bg: var(--panel);
     --glass-bg-strong: var(--panel);
-    --glass-sheen-top: var(--panel);
-    --glass-sheen-bottom: var(--panel);
   }
 }
 
@@ -166,46 +160,26 @@
   }
   .app-backdrop {
     background-color: var(--bg);
-    background-image:
-      radial-gradient(720px 440px at 14% 8%, var(--ambient-a), transparent 72%),
-      radial-gradient(640px 420px at 88% 88%, var(--ambient-b), transparent 72%),
-      radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.2px);
-    background-size:
-      100% 100%,
-      100% 100%,
-      20px 20px;
+    background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.2px);
+    background-size: 20px 20px;
   }
   .liquid-glass {
-    background: linear-gradient(
-      155deg,
-      var(--glass-sheen-top) 0%,
-      var(--glass-bg) 45%,
-      var(--glass-sheen-bottom) 100%
-    );
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat))
-      brightness(var(--glass-bright));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
-    border-color: var(--glass-border);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
     box-shadow:
       var(--widget-shadow),
-      inset 0 1px 0 0 var(--glass-highlight),
-      inset 0 0 0 1px var(--glass-inner-rim);
+      inset 0 0.5px 0 0 var(--glass-highlight),
+      0 0 0 1px var(--glass-ring);
   }
   .liquid-glass-strong {
-    background: linear-gradient(
-      155deg,
-      var(--glass-sheen-top) 0%,
-      var(--glass-bg-strong) 40%,
-      var(--glass-sheen-bottom) 100%
-    );
-    -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-sat))
-      brightness(var(--glass-bright));
-    backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
-    border-color: var(--glass-border);
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-sat));
+    backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-sat));
     box-shadow:
       var(--shadow),
-      inset 0 1px 0 0 var(--glass-highlight),
-      inset 0 0 0 1px var(--glass-inner-rim);
+      inset 0 0.5px 0 0 var(--glass-highlight),
+      0 0 0 1px var(--glass-ring);
   }
   .eyebrow {
     font-family: var(--font-mono);

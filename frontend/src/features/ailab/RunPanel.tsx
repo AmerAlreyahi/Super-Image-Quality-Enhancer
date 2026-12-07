@@ -85,10 +85,7 @@ function PlanCard({ plan }: { plan: AiPlan }) {
   if (plan.restore_faces) rows.push(["Faces", "restored with GFPGAN"]);
   rows.push(["Disk", `up to ${formatBytes(plan.disk_bytes)}`]);
   return (
-    <div
-      className="grid gap-1.5 rounded-2xl border border-line bg-panel-2/65 p-3.5 text-[12.5px]"
-      data-testid="plan"
-    >
+    <div className="grid gap-1.5 rounded-2xl bg-panel-2/55 p-3.5 text-[12.5px]" data-testid="plan">
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-3">
           <span className="text-muted">{label}</span>
@@ -120,7 +117,7 @@ function ActiveRuns({ assetId }: { assetId: string }) {
       {active.map((j) => (
         <li
           key={j.id}
-          className="grid gap-1.5 rounded-2xl border border-gold/35 bg-gold-soft p-3"
+          className="grid gap-1.5 rounded-2xl bg-gold-soft p-3 ring-1 ring-gold/30"
           data-testid="active-run"
         >
           <div className="flex items-center gap-2 text-[12.5px]">
@@ -169,8 +166,8 @@ function ResultRow({
   return (
     <li
       className={clsx(
-        "grid grid-cols-[56px_minmax(0,1fr)] gap-2.5 rounded-2xl border p-2.5 transition",
-        selected ? "border-gold bg-gold-soft" : "border-line bg-panel-2/65 hover:border-line-2",
+        "grid grid-cols-[56px_minmax(0,1fr)] gap-2.5 rounded-2xl p-2.5 transition",
+        selected ? "bg-gold-soft ring-1 ring-gold/40" : "bg-panel-2/55 hover:bg-panel-2/85",
       )}
       data-testid="result"
     >
@@ -304,10 +301,10 @@ export function RunPanel({
                 if (t.id === "erase") onPaint?.();
               }}
               className={clsx(
-                "grid h-14 place-items-center content-center gap-1 rounded-xl border px-1 text-center text-[11.5px] leading-tight transition [&_svg]:size-4",
+                "grid h-14 place-items-center content-center gap-1 rounded-xl px-1 text-center text-[11.5px] leading-tight transition [&_svg]:size-4",
                 task === t.id
-                  ? "border-gold bg-gold-soft font-semibold text-gold shadow-widget"
-                  : "border-line bg-panel-2/45 text-fg-2 hover:border-gold/60 hover:bg-panel-2/80",
+                  ? "bg-gold-soft font-semibold text-gold ring-1 ring-gold/40"
+                  : "bg-panel-2/50 text-fg-2 hover:bg-panel-2/85 hover:text-fg",
               )}
             >
               {TASK_ICON[t.id]}
@@ -324,10 +321,10 @@ export function RunPanel({
             <label
               key={m.id}
               className={clsx(
-                "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[12.5px] transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold",
+                "flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold",
                 chosen?.id === m.id
-                  ? "border-gold bg-gold-soft"
-                  : "border-line bg-panel-2/40 hover:border-line-2",
+                  ? "bg-gold-soft ring-1 ring-gold/40"
+                  : "bg-panel-2/45 hover:bg-panel-2/80",
               )}
             >
               <input
@@ -346,7 +343,7 @@ export function RunPanel({
           ) : (
             <div
               key={m.id}
-              className="flex items-center gap-2.5 rounded-xl border border-dashed border-line bg-panel-2/30 px-3 py-2 text-[12.5px]"
+              className="flex items-center gap-2.5 rounded-xl bg-panel-2/30 px-3 py-2 text-[12.5px]"
             >
               <span className="min-w-0 flex-1 truncate text-fg-2">{m.name}</span>
               <ModelControl model={m} compact />
@@ -399,7 +396,7 @@ export function RunPanel({
           <select
             value={device}
             onChange={(e) => setDevice(e.target.value as "auto" | "cpu")}
-            className="h-8 rounded-xl border border-line-2 bg-panel-2/75 px-2.5 text-[12.5px] text-fg outline-none focus:border-cyan"
+            className="h-8 rounded-xl bg-panel-2/75 px-2.5 text-[12.5px] text-fg outline-none focus:ring-1 focus:ring-cyan"
           >
             <option value="auto">GPU when available</option>
             <option value="cpu">CPU only</option>

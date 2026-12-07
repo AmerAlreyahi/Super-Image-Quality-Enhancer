@@ -159,7 +159,7 @@ export function FlowsHub({
 
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 px-4 pt-3 pb-4 max-md:h-auto md:px-5 md:pt-3.5">
-      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-l-cyan px-4 py-3">
+      <header className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow flex items-center gap-1.5 text-cyan">
             <Workflow className="size-3.5" aria-hidden="true" />
@@ -297,8 +297,8 @@ export function FlowsHub({
                       ])
                     }
                     className={clsx(
-                      "liquid-glass flex flex-wrap items-center gap-4 rounded-2xl border px-4 py-3.5 transition",
-                      flow.ai ? "hover:border-gold/70" : "hover:border-cyan/70",
+                      "liquid-glass flex flex-wrap items-center gap-4 rounded-2xl px-4 py-3.5 transition",
+                      flow.ai ? "hover:ring-1 hover:ring-gold/50" : "hover:ring-1 hover:ring-cyan/50",
                     )}
                   >
                     <button
@@ -378,8 +378,8 @@ export function FlowsHub({
               <div
                 key={r.id}
                 className={clsx(
-                  "liquid-glass flex flex-col gap-3 rounded-2xl border p-4 transition",
-                  r.ai ? "border-gold/40 hover:border-gold" : "hover:border-cyan/70",
+                  "liquid-glass flex flex-col gap-3 rounded-2xl p-4 transition",
+                  r.ai ? "hover:ring-1 hover:ring-gold/50" : "hover:ring-1 hover:ring-cyan/50",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">

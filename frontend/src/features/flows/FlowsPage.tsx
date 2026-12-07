@@ -330,7 +330,7 @@ export function FlowsPage() {
   return (
     <div className="flex h-full min-h-0 gap-2.5">
       {roomy && listOpen && (
-        <aside className="liquid-glass flex w-[240px] shrink-0 flex-col overflow-hidden rounded-2xl border p-3">
+        <aside className="liquid-glass flex w-[240px] shrink-0 flex-col overflow-hidden rounded-2xl p-3">
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
             <span className="eyebrow">Flows</span>
             <button
@@ -347,7 +347,7 @@ export function FlowsPage() {
         </aside>
       )}
       <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={flow.name}>
-        <header className="liquid-glass flex flex-wrap items-center gap-2 rounded-2xl border px-3.5 py-2">
+        <header className="liquid-glass flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2">
           <Button
             variant="ghost"
             size="sm"
@@ -557,7 +557,7 @@ export function FlowsPage() {
               />
             </div>
             {wide && paletteOpen && (
-              <aside className="animate-fade-in liquid-glass absolute top-2 bottom-2 left-2 z-10 flex w-[236px] flex-col overflow-hidden rounded-2xl border p-3">
+              <aside className="animate-fade-in liquid-glass absolute top-2 bottom-2 left-2 z-10 flex w-[236px] flex-col overflow-hidden rounded-2xl p-3">
                 <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-0.5">
                   <span className="eyebrow">Blocks</span>
                   <button
@@ -576,7 +576,7 @@ export function FlowsPage() {
               </aside>
             )}
             {wide && inspectorOpen && (
-              <aside className="animate-fade-in liquid-glass absolute top-2 right-2 bottom-2 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border p-3.5">
+              <aside className="animate-fade-in liquid-glass absolute top-2 right-2 bottom-2 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl p-3.5">
                 <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
                   <span className="eyebrow">{selectedNode ? "Block settings" : "Flow settings"}</span>
                   <button

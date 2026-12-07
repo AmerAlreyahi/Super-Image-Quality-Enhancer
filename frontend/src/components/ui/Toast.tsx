@@ -59,14 +59,14 @@ export function ToastHost() {
           key={item.id}
           role="status"
           className={clsx(
-            "animate-palette-in liquid-glass-strong pointer-events-auto flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[12.5px] text-fg",
+            "animate-palette-in liquid-glass-strong pointer-events-auto flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-[12.5px] text-fg",
             item.tone === "err"
-              ? "border-err/50"
+              ? "ring-1 ring-err/40"
               : item.tone === "warn"
-                ? "border-warn/50"
+                ? "ring-1 ring-warn/40"
                 : item.tone === "ok"
-                  ? "border-ok/40"
-                  : "border-line/80",
+                  ? "ring-1 ring-ok/35"
+                  : undefined,
           )}
         >
           {ICONS[item.tone]}

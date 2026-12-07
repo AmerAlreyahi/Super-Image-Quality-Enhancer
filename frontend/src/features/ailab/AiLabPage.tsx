@@ -142,11 +142,11 @@ export function AiLabPage() {
   const installedCount = (models ?? []).filter((m) => m.status === "installed").length;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5 max-lg:h-auto max-lg:min-h-full" data-testid="ailab">
+    <div className="flex h-full min-h-0 flex-col gap-3 max-lg:h-auto max-lg:min-h-full" data-testid="ailab">
       {rejected.length > 0 && (
         <div
           role="alert"
-          className="liquid-glass flex shrink-0 items-center gap-2 rounded-2xl border border-warn/40 bg-warn-soft px-3.5 py-2 text-[12px] text-warn"
+          className="liquid-glass flex shrink-0 items-center gap-2 rounded-2xl bg-warn-soft px-3.5 py-2 text-[12px] text-warn"
         >
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">
@@ -158,108 +158,8 @@ export function AiLabPage() {
         </div>
       )}
 
-      {/* Slim Liquid Glass workspace header — never overlaps the artwork */}
-      <header className="liquid-glass flex shrink-0 flex-wrap items-center gap-2 rounded-2xl border px-3.5 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
-          {asset ? (
-            <>
-              <span className="truncate font-semibold text-fg" title={asset.original_name}>
-                {asset.original_name}
-              </span>
-              <span className="shrink-0 font-mono text-[11.5px] text-muted max-sm:hidden">
-                {formatDimensions(asset.width, asset.height)}
-              </span>
-              {result && (
-                <>
-                  <ArrowRight className="size-3.5 shrink-0 text-gold" aria-hidden="true" />
-                  <span className="truncate font-medium text-gold" title={result.original_name}>
-                    {result.original_name}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11.5px] text-muted max-sm:hidden">
-                    {formatDimensions(result.width, result.height)}
-                  </span>
-                </>
-              )}
-            </>
-          ) : (
-            <span className="text-fg-2">Select or drop an image to begin</span>
-          )}
-        </div>
-
-        {result && (
-          <fieldset className="flex rounded-xl border border-line bg-panel-2/45 p-0.5">
-            <legend className="sr-only">Compare</legend>
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={mode === m.id}
-                onClick={() => setMode(m.id)}
-                title={m.label}
-                className={clsx(
-                  "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition [&_svg]:size-3.5",
-                  mode === m.id
-                    ? "bg-gold-soft font-medium text-gold shadow-widget"
-                    : "text-fg-2 hover:text-fg",
-                )}
-              >
-                {m.icon}
-                <span className="max-xl:sr-only">{m.label}</span>
-              </button>
-            ))}
-          </fieldset>
-        )}
-
-        {asset?.status === "ready" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Download />}
-            onClick={downloadCurrent}
-            aria-label={result ? "Download result" : "Download image"}
-            title={result ? "Download AI result" : "Download original image"}
-          />
-        )}
-
-        <div className="flex items-center gap-1 rounded-xl border border-line/70 bg-panel-2/40 p-0.5">
-          <button
-            type="button"
-            onClick={() => setFilmstripOpen((v) => !v)}
-            aria-pressed={filmstripOpen}
-            aria-label={filmstripOpen ? "Hide images strip" : "Show images strip"}
-            title={filmstripOpen ? "Hide images strip" : "Show images strip"}
-            className={clsx(
-              "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition max-lg:hidden [&_svg]:size-3.5",
-              filmstripOpen ? "bg-cyan-soft text-cyan" : "text-fg-2 hover:text-fg",
-            )}
-          >
-            <Images aria-hidden="true" />
-            <span className="max-xl:sr-only">Images</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setToolsOpen((v) => !v)}
-            aria-pressed={toolsOpen}
-            aria-label={toolsOpen ? "Hide AI tools" : "Show AI tools"}
-            title={toolsOpen ? "Hide AI tools" : "Show AI tools"}
-            className={clsx(
-              "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition [&_svg]:size-3.5",
-              toolsOpen ? "bg-gold-soft text-gold" : "text-fg-2 hover:text-fg",
-            )}
-          >
-            <span className="max-lg:hidden">
-              {toolsOpen ? <PanelRightClose aria-hidden="true" /> : <PanelRightOpen aria-hidden="true" />}
-            </span>
-            <span className="lg:hidden">
-              <SlidersHorizontal aria-hidden="true" />
-            </span>
-            <span className="max-xl:sr-only">Tools</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Open dot-grid stage + non-overlapping floating Liquid Glass Tools widget */}
-      <div className="flex min-h-0 flex-1 gap-2.5 max-lg:flex-col">
+      {/* Open dot-grid canvas + non-overlapping Liquid Glass Tools card */}
+      <div className="flex min-h-0 flex-1 gap-3 max-lg:flex-col">
         {/* biome-ignore lint/a11y/noStaticElementInteractions: file drop target for image upload onto AI Lab stage */}
         <div
           onDragOver={(e) => {
@@ -272,7 +172,7 @@ export function AiLabPage() {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
           }}
           onDrop={onDropFiles}
-          className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-transparent max-lg:h-[58vh]"
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-transparent max-lg:h-[60vh]"
         >
           {dropping && (
             <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-cyan bg-panel/80 backdrop-blur-md">
@@ -302,12 +202,12 @@ export function AiLabPage() {
           ) : (
             <div className="grid size-full place-items-center p-6">
               {picker}
-              <div className="liquid-glass grid max-w-[440px] justify-items-center gap-3 rounded-3xl border p-7 text-center">
-                <span className="grid size-12 place-items-center rounded-2xl border border-gold/40 bg-gold-soft text-gold">
+              <div className="liquid-glass grid max-w-[420px] justify-items-center gap-3 rounded-3xl p-7 text-center">
+                <span className="grid size-12 place-items-center rounded-2xl bg-gold-soft text-gold">
                   <Sparkles className="size-6" aria-hidden="true" />
                 </span>
                 <h2 className="font-display text-[19px] font-semibold text-fg">
-                  Add an image to try the models
+                  Add an image to try AI models
                 </h2>
                 <p className="text-[13px] text-fg-2">
                   Upscale, denoise or cut out the subject. Results become new images; your original never
@@ -319,18 +219,107 @@ export function AiLabPage() {
               </div>
             </div>
           )}
+
+          {/* Minimal quiet capsule controls at top corners — never a second stacked header bar */}
+          {asset && (
+            <div className="liquid-glass absolute top-2.5 left-2.5 z-20 flex max-w-[min(360px,calc(100%-140px))] items-center gap-2 rounded-full px-3 py-1 text-[12px]">
+              <span className="truncate font-medium text-fg" title={asset.original_name}>
+                {asset.original_name}
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-muted max-sm:hidden">
+                {formatDimensions(asset.width, asset.height)}
+              </span>
+              {result && (
+                <>
+                  <ArrowRight className="size-3 shrink-0 text-gold" aria-hidden="true" />
+                  <span className="shrink-0 font-mono text-[11px] font-medium text-gold">
+                    {formatDimensions(result.width, result.height)}
+                  </span>
+                </>
+              )}
+              {asset.status === "ready" && (
+                <button
+                  type="button"
+                  onClick={downloadCurrent}
+                  aria-label={result ? "Download result" : "Download image"}
+                  title={result ? "Download AI result" : "Download original image"}
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-fg-2 transition hover:bg-panel-2/80 hover:text-fg"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {result && (
+            <fieldset className="liquid-glass absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1 max-lg:top-12 max-lg:left-2.5 max-lg:translate-x-0">
+              <legend className="sr-only">Compare</legend>
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={mode === m.id}
+                  onClick={() => setMode(m.id)}
+                  title={m.label}
+                  className={clsx(
+                    "flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] transition [&_svg]:size-3.5",
+                    mode === m.id ? "bg-gold-soft font-medium text-gold" : "text-fg-2 hover:text-fg",
+                  )}
+                >
+                  {m.icon}
+                  <span className="max-2xl:sr-only">{m.label}</span>
+                </button>
+              ))}
+            </fieldset>
+          )}
+
+          <div className="liquid-glass absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full p-1">
+            <button
+              type="button"
+              onClick={() => setFilmstripOpen((v) => !v)}
+              aria-pressed={filmstripOpen}
+              aria-label={filmstripOpen ? "Hide images strip" : "Show images strip"}
+              title={filmstripOpen ? "Hide images strip" : "Show images strip"}
+              className={clsx(
+                "flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition max-lg:hidden [&_svg]:size-3.5",
+                filmstripOpen ? "bg-cyan-soft text-cyan" : "text-fg-2 hover:text-fg",
+              )}
+            >
+              <Images aria-hidden="true" />
+              <span className="max-xl:sr-only">Images</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setToolsOpen((v) => !v)}
+              aria-pressed={toolsOpen}
+              aria-label={toolsOpen ? "Hide AI tools" : "Show AI tools"}
+              title={toolsOpen ? "Hide AI tools" : "Show AI tools"}
+              className={clsx(
+                "flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition [&_svg]:size-3.5",
+                toolsOpen ? "bg-gold-soft text-gold" : "text-fg-2 hover:text-fg",
+              )}
+            >
+              <span className="max-lg:hidden">
+                {toolsOpen ? <PanelRightClose aria-hidden="true" /> : <PanelRightOpen aria-hidden="true" />}
+              </span>
+              <span className="lg:hidden">
+                <SlidersHorizontal aria-hidden="true" />
+              </span>
+              <span className="max-xl:sr-only">Tools</span>
+            </button>
+          </div>
         </div>
 
         {toolsOpen && (
           <aside
-            className="liquid-glass flex min-h-0 w-[340px] shrink-0 flex-col overflow-hidden rounded-3xl border max-lg:w-full"
+            className="liquid-glass flex min-h-0 w-[332px] shrink-0 flex-col overflow-hidden rounded-3xl max-lg:w-full"
             aria-label="AI tools"
           >
-            <div className="flex shrink-0 items-center gap-1.5 px-3 pt-2.5 pb-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 px-3 pt-3 pb-1.5">
               <div
                 role="tablist"
                 aria-label="AI tools"
-                className="flex min-w-0 flex-1 gap-1 rounded-2xl bg-panel-2/40 p-1"
+                className="flex min-w-0 flex-1 gap-1 rounded-2xl bg-panel-2/50 p-1"
               >
                 {(
                   [
@@ -348,9 +337,7 @@ export function AiLabPage() {
                     onClick={() => setTab(id)}
                     className={clsx(
                       "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-medium transition [&_svg]:size-3.5",
-                      tab === id
-                        ? "bg-gold-soft text-gold shadow-widget"
-                        : "text-muted hover:bg-panel-2/60 hover:text-fg",
+                      tab === id ? "bg-gold-soft text-gold" : "text-muted hover:bg-panel-2/70 hover:text-fg",
                     )}
                   >
                     {icon}

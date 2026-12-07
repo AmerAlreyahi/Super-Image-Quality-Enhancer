@@ -135,7 +135,7 @@ export function ContextMenuHost() {
       aria-label="Context actions"
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
-      className="animate-palette-in liquid-glass-strong fixed z-[70] min-w-[208px] max-w-[280px] rounded-2xl border p-1.5 select-none"
+      className="animate-palette-in liquid-glass-strong fixed z-[70] min-w-[208px] max-w-[280px] rounded-2xl p-1.5 select-none"
     >
       {items.map((item, idx) => {
         if (item.type === "separator") {

@@ -146,7 +146,7 @@ export function EraseCanvas({ asset }: { asset: Asset }) {
           </>
         )}
       </div>
-      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border px-3 py-1.5 text-[12px]">
+      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-[12px]">
         <Brush className="size-3.5 text-gold" aria-hidden="true" />
         <span className="text-fg-2 max-sm:sr-only">Paint over what to remove</span>
         <fieldset className="flex rounded-xl border border-line p-0.5">

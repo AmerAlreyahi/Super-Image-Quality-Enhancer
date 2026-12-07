@@ -83,7 +83,7 @@ export function CommandPalette() {
       onOpenChange={setOpen}
       label="Command palette"
       overlayClassName="animate-fade-in fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-md"
-      contentClassName="animate-palette-in liquid-glass-strong fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-3xl border"
+      contentClassName="animate-palette-in liquid-glass-strong fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-3xl"
     >
       <Command.Input
         placeholder="Go to a page or run an action…"
