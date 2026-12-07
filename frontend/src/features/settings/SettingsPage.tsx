@@ -45,10 +45,25 @@ const GLASS_MODES: { value: GlassMode; label: string; summary: string }[] = [
   { value: "solid", label: "Solid", summary: "Opaque panels without transparency" },
 ];
 
-const FONT_STYLES: { value: FontStyle; label: string; sample: string; fontClass: string }[] = [
-  { value: "modern", label: "Modern Sans", sample: "Instrument Sans · Clean", fontClass: "font-sans" },
-  { value: "geometric", label: "Geometric", sample: "Unbounded · Expressive", fontClass: "font-mono" },
-  { value: "technical", label: "Technical Mono", sample: "JetBrains Mono · Sharp", fontClass: "font-mono" },
+const FONT_STYLES: { value: FontStyle; label: string; sample: string; family: string }[] = [
+  {
+    value: "modern",
+    label: "Modern Sans",
+    sample: "Instrument Sans · Clean",
+    family: '"Instrument Sans Variable", system-ui, sans-serif',
+  },
+  {
+    value: "geometric",
+    label: "Geometric",
+    sample: "Unbounded · Expressive",
+    family: '"Unbounded Variable", system-ui, sans-serif',
+  },
+  {
+    value: "technical",
+    label: "Technical Mono",
+    sample: "JetBrains Mono · Sharp",
+    family: '"JetBrains Mono Variable", ui-monospace, monospace',
+  },
 ];
 
 const RADIUS_STYLES: { value: RadiusStyle; label: string; summary: string }[] = [
@@ -227,7 +242,10 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                       className="sr-only"
                     />
                     <span className="min-w-0">
-                      <span className={clsx("block text-[12.5px] font-semibold text-fg", f.fontClass)}>
+                      <span
+                        className="block text-[12.5px] font-semibold text-fg"
+                        style={{ fontFamily: f.family }}
+                      >
                         {f.label}
                       </span>
                       <span className="block text-[11px] text-muted">{f.sample}</span>
