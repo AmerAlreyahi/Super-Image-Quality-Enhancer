@@ -12,9 +12,11 @@ import {
   Layers,
   PanelLeft,
   Plus,
+  Redo2,
   SlidersHorizontal,
   Trash2,
   TrendingUp,
+  Undo2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
 import { Spinner } from "@/components/ui/Spinner";
+import { toast } from "@/components/ui/Toast";
 import {
   errorMessage,
   type ForgeBlock,
@@ -31,6 +34,7 @@ import {
   type ForgeProject,
 } from "@/lib/api/client";
 import { useMedia } from "@/lib/media";
+import { useHistory } from "@/lib/useHistory";
 import {
   useCheck,
   useDatasets,
@@ -39,12 +43,14 @@ import {
   useForgeCatalog,
   useForgeRun,
   useForgeRuns,
+  useForgeTemplates,
   useProjects,
   useUpdateProject,
 } from "./api";
 import { Canvas } from "./Canvas";
 import { CodeView } from "./CodeView";
 import { DatasetDetail, DatasetList, NewDatasetDialog } from "./Datasets";
+import { ForgeHub } from "./ForgeHub";
 import { applyFix, compact, defaultParams, newBlockId, placeNew } from "./graph";
 import { BlockInspector, ModelSummary } from "./Inspector";
 import { Palette } from "./Palette";
@@ -153,22 +159,6 @@ function SaveIndicator({ state }: { state: SaveState }) {
   );
 }
 
-function Empty({ onNew }: { onNew: () => void }) {
-  return (
-    <div className="mx-auto grid max-w-[560px] justify-items-center gap-3 p-10 text-center">
-      <Boxes className="size-9 text-gold" aria-hidden="true" />
-      <h2 className="font-display text-[20px] font-medium">Design and train your own model</h2>
-      <p className="text-[13px] text-fg-2">
-        Start from SIQE Classic or another template, change it block by block with live shape checks, train it
-        on your own photos, and publish it to AI Lab. No code needed, and you can read the PyTorch it makes.
-      </p>
-      <Button variant="primary" icon={<Plus />} onClick={onNew}>
-        Make your first model
-      </Button>
-    </div>
-  );
-}
-
 const TABS: [ForgeTab, string, typeof Boxes][] = [
   ["design", "Design", Boxes],
   ["code", "Code", Code2],
@@ -182,6 +172,7 @@ export function ForgePage() {
   const wide = useMedia("(min-width: 1024px)");
   const roomy = useMedia("(min-width: 1800px)");
   const { data: projects, isLoading } = useProjects();
+  const { data: templates } = useForgeTemplates();
   const { data: catalog } = useForgeCatalog();
   const { data: datasets } = useDatasets();
   const { data: runs } = useForgeRuns();
@@ -199,8 +190,33 @@ export function ForgePage() {
   const remove = useDeleteProject();
 
   const list = projects ?? [];
-  const project = list.find((p) => p.id === search.project) ?? (wide ? list[0] : undefined);
+  const project = list.find((p) => p.id === search.project);
   const { graph, analysis, change, state: saveState, error: saveError } = useDraft(project);
+  const history = useHistory(graph, change, project?.id);
+  const editGraph = history.record;
+
+  useEffect(() => {
+    if (!project) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) history.redo();
+        else history.undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        history.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [project, history]);
   const specs = useMemo(() => new Map((catalog ?? []).map((b) => [b.type, b])), [catalog]);
   const tab: ForgeTab = search.tab ?? "design";
   const projectRuns = useMemo(
@@ -250,19 +266,19 @@ export function ForgePage() {
       if (spec.has_output) for (const l of onward) kept.push({ source: id, target: l.target });
       links.splice(0, links.length, ...kept);
     }
-    change({ ...graph, blocks: [...blocks, block], links });
+    editGraph({ ...graph, blocks: [...blocks, block], links });
     setSelected(id);
     setAdding(false);
   };
 
   const changeBlock = (block: ForgeBlock) => {
     if (!graph) return;
-    change({ ...graph, blocks: (graph.blocks ?? []).map((b) => (b.id === block.id ? block : b)) });
+    editGraph({ ...graph, blocks: (graph.blocks ?? []).map((b) => (b.id === block.id ? block : b)) });
   };
 
   const deleteBlock = (id: string) => {
     if (!graph) return;
-    change({
+    editGraph({
       ...graph,
       blocks: (graph.blocks ?? []).filter((b) => b.id !== id),
       links: (graph.links ?? []).filter((l) => l.source !== id && l.target !== id),
@@ -271,7 +287,7 @@ export function ForgePage() {
   };
 
   const fix = (f: ForgeFix) => {
-    if (graph) change(applyFix(graph, f));
+    if (graph) editGraph(applyFix(graph, f));
   };
 
   if (isLoading) {
@@ -303,15 +319,6 @@ export function ForgePage() {
     />
   );
 
-  if (list.length === 0) {
-    return (
-      <>
-        <Empty onNew={() => setCreating(true)} />
-        {newDialog}
-      </>
-    );
-  }
-
   const sidebar = (
     <ProjectList
       projects={list}
@@ -326,10 +333,19 @@ export function ForgePage() {
 
   if (!project || !graph) {
     return (
-      <div className="p-4">
-        {sidebar}
+      <>
+        <ForgeHub
+          projects={list}
+          templates={templates ?? []}
+          onOpen={(id, openTab) =>
+            navigate({
+              search: openTab && openTab !== "design" ? { project: id, tab: openTab } : { project: id },
+            })
+          }
+          onNew={() => setCreating(true)}
+        />
         {newDialog}
-      </div>
+      </>
     );
   }
 
@@ -400,15 +416,16 @@ export function ForgePage() {
       )}
       <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={project.name}>
         <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel/92 px-3.5 py-2 shadow-widget backdrop-blur-md">
-          {!wide && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<ArrowLeft />}
-              onClick={() => navigate({ search: {} })}
-              aria-label="All models"
-            />
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ArrowLeft />}
+            onClick={() => navigate({ search: {} })}
+            aria-label="All models"
+            title="Back to all models"
+          >
+            <span className="max-sm:sr-only">All models</span>
+          </Button>
           {wide && (
             <Button
               variant="ghost"
@@ -416,10 +433,8 @@ export function ForgePage() {
               icon={<PanelLeft />}
               onClick={() => setListOpen((v) => !v)}
               aria-pressed={listOpen}
-              title={listOpen ? "Hide models list" : "Show models list"}
-            >
-              Models
-            </Button>
+              title={listOpen ? "Hide models switcher" : "Switch models"}
+            />
           )}
           <h1 className="min-w-0 truncate font-display text-[16px] font-medium">{project.name}</h1>
           {stats && problems === 0 && (
@@ -434,6 +449,28 @@ export function ForgePage() {
           )}
           <SaveIndicator state={saveState} />
           <span className="flex-1" />
+          {tab === "design" && (
+            <div className="flex items-center gap-0.5">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Undo2 />}
+                disabled={!history.canUndo}
+                onClick={history.undo}
+                aria-label="Undo"
+                title="Undo (Ctrl+Z)"
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Redo2 />}
+                disabled={!history.canRedo}
+                onClick={history.redo}
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+              />
+            </div>
+          )}
           {wide && tab === "design" && (
             <div className="flex items-center gap-1">
               <Button
@@ -492,7 +529,14 @@ export function ForgePage() {
             variant="ghost"
             icon={<Copy />}
             loading={duplicate.isPending}
-            onClick={() => duplicate.mutate(project.id, { onSuccess: (p) => pick(p.id) })}
+            onClick={() =>
+              duplicate.mutate(project.id, {
+                onSuccess: (p) => {
+                  toast(`Duplicated "${p.name}"`, "ok");
+                  pick(p.id);
+                },
+              })
+            }
             title="Make a copy to try a change"
           >
             <span className="max-md:sr-only">Duplicate</span>
@@ -505,7 +549,12 @@ export function ForgePage() {
             onBlur={() => setArmed(false)}
             onClick={() =>
               armed
-                ? remove.mutate(project.id, { onSuccess: () => navigate({ search: {} }) })
+                ? remove.mutate(project.id, {
+                    onSuccess: () => {
+                      toast(`Deleted "${project.name}"`, "info");
+                      navigate({ search: {} });
+                    },
+                  })
                 : setArmed(true)
             }
             aria-label={armed ? `Confirm deleting ${project.name}` : `Delete ${project.name}`}
@@ -532,7 +581,7 @@ export function ForgePage() {
                 specs={specs}
                 analysis={analysis}
                 selected={selected}
-                onChange={change}
+                onChange={editGraph}
                 onSelect={(id) => {
                   setSelected(id);
                   if (id && wide) setInspectorOpen(true);

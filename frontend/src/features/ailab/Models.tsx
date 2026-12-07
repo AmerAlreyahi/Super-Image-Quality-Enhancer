@@ -29,7 +29,7 @@ export const TASKS: { id: ModelTask; label: string }[] = [
   { id: "erase", label: "Erase objects" },
   { id: "background", label: "Remove background" },
   { id: "face", label: "Restore faces" },
-  { id: "embed", label: "Library search and tags" },
+  { id: "embed", label: "Embeddings & tags (API)" },
 ];
 
 /** Tasks AI Lab can run on an image (the search model only powers the Library). */

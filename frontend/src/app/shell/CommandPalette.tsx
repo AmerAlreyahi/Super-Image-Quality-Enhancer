@@ -1,7 +1,21 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
-import { ArrowUpCircle, BookOpen, ListChecks, Monitor, Moon, Play, Settings, Sun } from "lucide-react";
+import {
+  ArrowUpCircle,
+  BookOpen,
+  Boxes,
+  ListChecks,
+  Monitor,
+  Moon,
+  PanelLeft,
+  Play,
+  Settings,
+  Sun,
+  Workflow,
+} from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+import { useFlows } from "@/features/flows/api";
+import { useProjects } from "@/features/forge/api";
 import { useStartSelfTest, useSystem } from "@/lib/api/queries";
 import { useUi } from "@/lib/ui-store";
 import { isAvailable, OVERVIEW, visibleWorkspaces } from "../workspaces";
@@ -38,9 +52,12 @@ export function CommandPalette() {
   const setTheme = useUi((s) => s.setTheme);
   const setUpdatesOpen = useUi((s) => s.setUpdatesOpen);
   const setSettingsOpen = useUi((s) => s.setSettingsOpen);
+  const toggleSidebar = useUi((s) => s.toggleSidebar);
   const navigate = useNavigate();
   const selfTest = useStartSelfTest();
   const { data: system } = useSystem();
+  const { data: flows } = useFlows();
+  const { data: projects } = useProjects();
   const workspaces = visibleWorkspaces(system?.legacy_workspaces ?? true);
 
   useEffect(() => {
@@ -96,7 +113,38 @@ export function CommandPalette() {
             Settings
           </Item>
         </Command.Group>
+        {(flows?.length ?? 0) > 0 && (
+          <Command.Group heading="Flows" className={groupClass}>
+            {(flows ?? []).map((flow) => (
+              <Item
+                key={flow.id}
+                icon={<Workflow className={flow.ai ? "text-gold" : undefined} />}
+                hint={flow.ai ? "AI flow" : "Flow"}
+                onSelect={() => run(() => navigate({ to: "/flows", search: { flow: flow.id } }))}
+              >
+                {flow.name}
+              </Item>
+            ))}
+          </Command.Group>
+        )}
+        {(projects?.length ?? 0) > 0 && (
+          <Command.Group heading="Forge models" className={groupClass}>
+            {(projects ?? []).map((proj) => (
+              <Item
+                key={proj.id}
+                icon={<Boxes />}
+                hint={(proj.analysis.stats.scale ?? 1) > 1 ? `×${proj.analysis.stats.scale}` : "denoise"}
+                onSelect={() => run(() => navigate({ to: "/forge", search: { project: proj.id } }))}
+              >
+                {proj.name}
+              </Item>
+            ))}
+          </Command.Group>
+        )}
         <Command.Group heading="Actions" className={groupClass}>
+          <Item icon={<PanelLeft />} hint="Ctrl+B" onSelect={() => run(toggleSidebar)}>
+            Toggle navigation sidebar
+          </Item>
           <Item icon={<Play />} onSelect={() => run(() => selfTest.mutate())}>
             Run system self-test
           </Item>

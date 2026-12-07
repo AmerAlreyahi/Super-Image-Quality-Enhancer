@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Columns2,
+  Download,
   Eye,
   ImagePlus,
   Library,
@@ -12,10 +13,11 @@ import {
   Sparkles,
   SplitSquareHorizontal,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Filmstrip } from "@/components/Filmstrip";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
+import { toast } from "@/components/ui/Toast";
 import type { Asset } from "@/lib/api/client";
 import { useAssets } from "@/lib/api/shared";
 import { formatDimensions } from "@/lib/format";
@@ -60,6 +62,7 @@ export function AiLabPage() {
   const [tab, setTab] = useState<Tab>("run");
   const [mode, setMode] = useState<CompareMode>("split");
   const [toolsOpen, setToolsOpen] = useState(true);
+  const [dropping, setDropping] = useState(false);
   const filePicker = useRef<HTMLInputElement>(null);
 
   const list = assets ?? [];
@@ -91,6 +94,23 @@ export function AiLabPage() {
   useAutoSelect(children, selectResult);
   const painting = useAiLabStore((s) => s.task === "erase");
   const { upload, rejected, clearRejected, accept } = useUploader((a) => select(a.id));
+
+  const onDropFiles = (e: DragEvent) => {
+    if (!e.dataTransfer.files?.length) return;
+    e.preventDefault();
+    setDropping(false);
+    upload(e.dataTransfer.files);
+  };
+
+  const downloadCurrent = () => {
+    const target = result ?? asset;
+    if (!target) return;
+    const a = document.createElement("a");
+    a.href = target.original_url;
+    a.download = target.original_name;
+    a.click();
+    toast(`Downloading ${target.original_name}`, "ok");
+  };
 
   if (isPending) {
     return (
@@ -143,7 +163,20 @@ export function AiLabPage() {
           toolsOpen ? "grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-1",
         )}
       >
-        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget max-lg:h-[62vh]">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: file drop target for image upload onto AI Lab stage */}
+        <div
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              setDropping(true);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+          }}
+          onDrop={onDropFiles}
+          className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget max-lg:h-[62vh]"
+        >
           <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/80 bg-panel px-3 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
               {asset ? (
@@ -191,6 +224,16 @@ export function AiLabPage() {
                 </button>
               ))}
             </fieldset>
+            {asset?.status === "ready" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Download />}
+                onClick={downloadCurrent}
+                aria-label={result ? "Download result" : "Download image"}
+                title={result ? "Download AI result" : "Download original image"}
+              />
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -201,6 +244,14 @@ export function AiLabPage() {
               className="max-lg:hidden"
             />
           </header>
+          {dropping && (
+            <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-xl border-2 border-dashed border-cyan bg-panel/85 backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-[14px] font-medium text-cyan">
+                <ImagePlus className="size-5" aria-hidden="true" />
+                Drop images to open in AI Lab
+              </div>
+            </div>
+          )}
           {asset?.status === "ready" && painting && !result ? (
             <EraseCanvas key={asset.id} asset={asset} />
           ) : asset?.status === "ready" ? (

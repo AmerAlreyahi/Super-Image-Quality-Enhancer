@@ -11,8 +11,9 @@ import {
   Sun,
   TextSelect,
 } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect } from "react";
 import { ContextMenuHost, openContextMenu } from "@/components/ui/ContextMenu";
+import { ToastHost, toast } from "@/components/ui/Toast";
 import { useAuthStatus } from "@/features/access/api";
 import { SignIn } from "@/features/access/SignIn";
 import { SettingsModal } from "@/features/settings/SettingsModal";
@@ -43,6 +44,17 @@ export function AppShell() {
   const setPaletteOpen = useUi((s) => s.setPaletteOpen);
   const setSettingsOpen = useUi((s) => s.setSettingsOpen);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleSidebar();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleSidebar]);
+
   if (auth?.mode === "keys" && !auth.signed_in) return <SignIn />;
 
   const onShellContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
@@ -60,6 +72,7 @@ export function AppShell() {
           disabled: !field.value,
           onSelect: () => {
             void navigator.clipboard?.writeText(selected || field.value);
+            toast("Copied to clipboard", "ok");
           },
         },
         {
@@ -179,6 +192,7 @@ export function AppShell() {
       <UpdatesDrawer />
       <SettingsModal />
       <ContextMenuHost />
+      <ToastHost />
     </div>
   );
 }

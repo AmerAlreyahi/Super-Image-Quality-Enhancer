@@ -12,10 +12,12 @@ import {
   PanelLeft,
   Play,
   Plus,
+  Redo2,
   Settings2,
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Undo2,
   Workflow,
   X,
 } from "lucide-react";
@@ -24,21 +26,25 @@ import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
 import { Spinner } from "@/components/ui/Spinner";
+import { toast } from "@/components/ui/Toast";
 import { useModels } from "@/features/ailab/api";
 import { errorMessage, type Flow, type FlowDocument, type FlowNode, type FlowRun } from "@/lib/api/client";
 import { useMedia } from "@/lib/media";
+import { useHistory } from "@/lib/useHistory";
 import {
   flowFile,
   useDeleteFlow,
   useDuplicateFlow,
   useFlowCatalog,
   useFlows,
+  useRecipes,
   useRun,
   useRuns,
   useUpdateFlow,
 } from "./api";
 import { Canvas } from "./Canvas";
 import { FlowList, NewFlowDialog } from "./FlowList";
+import { FlowsHub } from "./FlowsHub";
 import {
   countsByNode,
   defaultParams,
@@ -130,22 +136,6 @@ function SaveIndicator({ state }: { state: SaveState }) {
   );
 }
 
-function Empty({ onNew }: { onNew: () => void }) {
-  return (
-    <div className="mx-auto grid max-w-[520px] justify-items-center gap-3 p-10 text-center">
-      <Workflow className="size-9 text-cyan" aria-hidden="true" />
-      <h2 className="font-display text-[20px] font-medium">Automate the work you repeat</h2>
-      <p className="text-[13px] text-fg-2">
-        A flow is a chain of blocks: pick images, sort them with If, edit or enhance them, then export, tag or
-        file them. Run it on a selection, an album or a whole folder as images arrive.
-      </p>
-      <Button variant="primary" icon={<Plus />} onClick={onNew}>
-        Make your first flow
-      </Button>
-    </div>
-  );
-}
-
 export function FlowsPage() {
   const search = useSearch({ from: "/flows" }) as FlowsSearch;
   const navigate = useNavigate({ from: "/flows" });
@@ -156,6 +146,7 @@ export function FlowsPage() {
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const { data: flows, isLoading } = useFlows();
+  const { data: recipes } = useRecipes();
   const { data: catalog } = useFlowCatalog();
   const { data: models } = useModels();
   const [creating, setCreating] = useState(false);
@@ -169,8 +160,33 @@ export function FlowsPage() {
   const remove = useDeleteFlow();
 
   const list = flows ?? [];
-  const flow = list.find((f) => f.id === search.flow) ?? (wide ? list[0] : undefined);
+  const flow = list.find((f) => f.id === search.flow);
   const { doc, change, state: saveState, error: saveError } = useDraft(flow);
+  const history = useHistory(doc, change, flow?.id);
+  const editDoc = history.record;
+
+  useEffect(() => {
+    if (!flow) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) history.redo();
+        else history.undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        history.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [flow, history]);
   const specs = useMemo(() => new Map((catalog ?? []).map((n) => [n.type, n])), [catalog]);
   const blocks = useMemo(() => (catalog ?? []).filter((n) => n.category !== "input"), [catalog]);
   const problems = useMemo(() => problemsByNode(flow?.problems ?? []), [flow?.problems]);
@@ -218,19 +234,19 @@ export function FlowsPage() {
       const free = fromSpec.outputs.find((p) => !edges.some((e) => e.source === from.id && e.port === p));
       edges.push({ source: from.id, target: id, port: free ?? fromSpec.outputs[0] ?? "out" });
     }
-    change({ ...doc, nodes: [...(doc.nodes ?? []), node], edges });
+    editDoc({ ...doc, nodes: [...(doc.nodes ?? []), node], edges });
     setSelected(id);
     setAdding(false);
   };
 
   const changeNode = (node: FlowNode) => {
     if (!doc) return;
-    change({ ...doc, nodes: (doc.nodes ?? []).map((n) => (n.id === node.id ? node : n)) });
+    editDoc({ ...doc, nodes: (doc.nodes ?? []).map((n) => (n.id === node.id ? node : n)) });
   };
 
   const deleteNode = (id: string) => {
     if (!doc) return;
-    change({
+    editDoc({
       ...doc,
       nodes: (doc.nodes ?? []).filter((n) => n.id !== id),
       edges: (doc.edges ?? []).filter((e) => e.source !== id && e.target !== id),
@@ -248,6 +264,7 @@ export function FlowsPage() {
     a.download = `${flow.name.replace(/[^\w\- ]+/g, "").trim() || "flow"}.flow.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`Exported "${flow.name}"`, "ok");
   };
 
   const started = (run: FlowRun) => {
@@ -274,24 +291,19 @@ export function FlowsPage() {
     />
   );
 
-  if (list.length === 0) {
-    return (
-      <>
-        <Empty onNew={() => setCreating(true)} />
-        {newDialog}
-      </>
-    );
-  }
-
   const sidebar = <FlowList flows={list} current={flow?.id} onPick={pick} onNew={() => setCreating(true)} />;
 
   if (!flow || !doc) {
-    // Phone, nothing chosen yet: just the list.
     return (
-      <div className="p-4">
-        {sidebar}
+      <>
+        <FlowsHub
+          flows={list}
+          recipes={recipes ?? []}
+          onOpen={(id, tab) => navigate({ search: tab ? { flow: id, tab } : { flow: id } })}
+          onNew={() => setCreating(true)}
+        />
         {newDialog}
-      </div>
+      </>
     );
   }
 
@@ -336,15 +348,16 @@ export function FlowsPage() {
       )}
       <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={flow.name}>
         <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel/92 px-3.5 py-2 shadow-widget backdrop-blur-md">
-          {!wide && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<ArrowLeft />}
-              onClick={() => navigate({ search: {} })}
-              aria-label="All flows"
-            />
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ArrowLeft />}
+            onClick={() => navigate({ search: {} })}
+            aria-label="All flows"
+            title="Back to all flows"
+          >
+            <span className="max-sm:sr-only">All flows</span>
+          </Button>
           {wide && (
             <Button
               variant="ghost"
@@ -352,10 +365,8 @@ export function FlowsPage() {
               icon={<PanelLeft />}
               onClick={() => setListOpen((v) => !v)}
               aria-pressed={listOpen}
-              title={listOpen ? "Hide flows list" : "Show flows list"}
-            >
-              Flows
-            </Button>
+              title={listOpen ? "Hide flows switcher" : "Switch flows"}
+            />
           )}
           <h1 className="min-w-0 truncate font-display text-[16px] font-medium">{flow.name}</h1>
           {flow.ai && (
@@ -375,6 +386,28 @@ export function FlowsPage() {
           )}
           <SaveIndicator state={saveState} />
           <span className="flex-1" />
+          {tab === "edit" && (
+            <div className="flex items-center gap-0.5">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Undo2 />}
+                disabled={!history.canUndo}
+                onClick={history.undo}
+                aria-label="Undo"
+                title="Undo (Ctrl+Z)"
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Redo2 />}
+                disabled={!history.canRedo}
+                onClick={history.redo}
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+              />
+            </div>
+          )}
           {wide && tab === "edit" && (
             <div className="flex items-center gap-1">
               <Button
@@ -451,7 +484,14 @@ export function FlowsPage() {
             variant="ghost"
             icon={<Copy />}
             loading={duplicate.isPending}
-            onClick={() => duplicate.mutate(flow.id, { onSuccess: (f) => pick(f.id) })}
+            onClick={() =>
+              duplicate.mutate(flow.id, {
+                onSuccess: (f) => {
+                  toast(`Duplicated "${f.name}"`, "ok");
+                  pick(f.id);
+                },
+              })
+            }
             title="Make a copy"
           >
             <span className="max-md:sr-only">Duplicate</span>
@@ -463,7 +503,14 @@ export function FlowsPage() {
             loading={remove.isPending}
             onBlur={() => setArmed(false)}
             onClick={() =>
-              armed ? remove.mutate(flow.id, { onSuccess: () => navigate({ search: {} }) }) : setArmed(true)
+              armed
+                ? remove.mutate(flow.id, {
+                    onSuccess: () => {
+                      toast(`Deleted "${flow.name}"`, "info");
+                      navigate({ search: {} });
+                    },
+                  })
+                : setArmed(true)
             }
             aria-label={armed ? `Confirm deleting ${flow.name}` : `Delete ${flow.name}`}
           >
@@ -501,7 +548,7 @@ export function FlowsPage() {
                 live={live}
                 selected={selected}
                 ctx={ctx}
-                onChange={change}
+                onChange={editDoc}
                 onSelect={(id) => {
                   setSelected(id);
                   if (id && wide) setInspectorOpen(true);

@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { openContextMenu } from "@/components/ui/ContextMenu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Spinner } from "@/components/ui/Spinner";
+import { toast } from "@/components/ui/Toast";
 import type { Asset } from "@/lib/api/client";
 import { useUploads } from "@/lib/api/uploads";
 
@@ -114,7 +115,10 @@ export function Filmstrip({
                       id: "copy-name",
                       label: "Copy filename",
                       icon: <ClipboardCopy />,
-                      onSelect: () => void navigator.clipboard?.writeText(asset.original_name),
+                      onSelect: () => {
+                        void navigator.clipboard?.writeText(asset.original_name);
+                        toast("Copied filename", "ok");
+                      },
                     },
                     {
                       id: "download-image",

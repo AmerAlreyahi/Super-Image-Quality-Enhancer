@@ -290,7 +290,7 @@ NODES: tuple[NodeSpec, ...] = (
         "export",
         "Export",
         "output",
-        "Saves a file to the output folder, with the same format checks as Studio.",
+        "Saves a file to the output folder, with built-in format and size checks.",
         (
             ParamSpec("format", "Format", "choice", "jpeg", choices=FORMATS),
             ParamSpec("quality", "Quality", "integer", 90, 1, 100, 1),

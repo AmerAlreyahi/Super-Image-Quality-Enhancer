@@ -260,9 +260,14 @@ export function RunPanel({
   const [modelId, setModelId] = useState<string | undefined>();
   const [device, setDevice] = useState<"auto" | "cpu">("auto");
   const [faces, setFaces] = useState(false);
+  const [showAllModels, setShowAllModels] = useState(false);
   const faceModel = models.find((m) => m.task === "face");
   const forTask = models.filter((m) => m.task === task);
   const installed = forTask.filter((m) => m.status === "installed");
+  const uninstalled = forTask.filter((m) => m.status !== "installed");
+  const hiddenExtraCount = Math.max(0, uninstalled.length - 2);
+  const visibleModels =
+    showAllModels || hiddenExtraCount === 0 ? forTask : [...installed, ...uninstalled.slice(0, 2)];
   const chosen =
     installed.find((m) => m.id === modelId) ?? installed.find((m) => m.recommended) ?? installed[0];
   const ready = asset.status === "ready";
@@ -314,7 +319,7 @@ export function RunPanel({
 
       <fieldset className="grid gap-1.5">
         <legend className="eyebrow mb-2">Model</legend>
-        {forTask.map((m) =>
+        {visibleModels.map((m) =>
           m.status === "installed" ? (
             <label
               key={m.id}
@@ -345,6 +350,15 @@ export function RunPanel({
               <ModelControl model={m} compact />
             </div>
           ),
+        )}
+        {hiddenExtraCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAllModels((v) => !v)}
+            className="mt-0.5 text-left text-[11.5px] text-cyan hover:underline"
+          >
+            {showAllModels ? "Show fewer models" : `Show ${hiddenExtraCount} more models`}
+          </button>
         )}
       </fieldset>
 
@@ -438,7 +452,7 @@ export function RunPanel({
           </ul>
         ) : (
           <p className="text-[12px] text-muted">
-            Nothing yet. Results become new images in your library; the original stays as it is.
+            Nothing yet. Results appear below; your original stays unchanged.
           </p>
         )}
       </section>

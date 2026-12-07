@@ -80,6 +80,12 @@ export function SettingsContent({ section }: { section?: SettingsTab }) {
                 Open the command palette <Kbd>Ctrl K</Kbd>
               </li>
               <li className="flex items-center justify-between">
+                Collapse or expand sidebar <Kbd>Ctrl B</Kbd>
+              </li>
+              <li className="flex items-center justify-between">
+                Undo / redo on canvas <Kbd>Ctrl Z / ⇧ Z</Kbd>
+              </li>
+              <li className="flex items-center justify-between">
                 Close a panel or dialog <Kbd>Esc</Kbd>
               </li>
             </ul>

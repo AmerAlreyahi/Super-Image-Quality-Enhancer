@@ -1,6 +1,7 @@
 import { Panel, useReactFlow, useViewport } from "@xyflow/react";
 import { clsx } from "clsx";
 import { Grid2x2, LayoutGrid, Map as MapIcon, Maximize2, Minus, Plus } from "lucide-react";
+import { toast } from "@/components/ui/Toast";
 
 interface CanvasToolbarProps {
   snap: boolean;
@@ -29,6 +30,7 @@ export function CanvasToolbar({
     requestAnimationFrame(() => {
       void flow.fitView({ padding: 0.16, maxZoom: 1.05, duration: 220 });
     });
+    toast("Layout tidied", "ok");
   };
 
   return (
