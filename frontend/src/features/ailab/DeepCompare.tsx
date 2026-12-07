@@ -53,6 +53,7 @@ export function DeepCompare({
   const splitRef = useRef(0.5);
   const [zoom, setZoom] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const userMovedRef = useRef(false);
   const side = mode === "side" && after !== null;
 
   /** Clip the top ("before") layer to the left of the divider, in screen space. */
@@ -78,6 +79,8 @@ export function DeepCompare({
   // biome-ignore lint/correctness/useExhaustiveDependencies: applyClip is wired through viewer handlers
   useEffect(() => {
     let disposed = false;
+    let observer: ResizeObserver | undefined;
+    userMovedRef.current = false;
     setError(null);
     setZoom(null);
     void import("openseadragon")
@@ -87,6 +90,9 @@ export function DeepCompare({
         const report = (v: OpenSeadragon.Viewer, item: number) => () => {
           const image = v.world.getItemAt(item);
           if (image) setZoom(image.viewportToImageZoom(v.viewport.getZoom(true)) * window.devicePixelRatio);
+        };
+        const markUserMoved = () => {
+          userMovedRef.current = true;
         };
         const fail = () => setError("The zoom tiles couldn't be loaded.");
         if (side && leftHost.current && rightHost.current && after?.dzi_url && before.dzi_url) {
@@ -104,6 +110,11 @@ export function DeepCompare({
           right.addHandler("viewport-change", mirror(right, left));
           right.addHandler("zoom", report(right, 0));
           right.addHandler("open", report(right, 0));
+          for (const v of [left, right]) {
+            v.addHandler("canvas-drag", markUserMoved);
+            v.addHandler("canvas-scroll", markUserMoved);
+            v.addHandler("canvas-pinch", markUserMoved);
+          }
           left.addHandler("open-failed", fail);
           right.addHandler("open-failed", fail);
           viewers.current = [left, right];
@@ -120,14 +131,28 @@ export function DeepCompare({
             report(v, 0)();
             applyClip();
           });
+          v.addHandler("canvas-drag", markUserMoved);
+          v.addHandler("canvas-scroll", markUserMoved);
+          v.addHandler("canvas-pinch", markUserMoved);
           v.addHandler("update-viewport", applyClip);
           v.addHandler("open-failed", fail);
           viewers.current = [v];
+        }
+
+        const observeTarget = side ? leftHost.current : host.current;
+        if (observeTarget && typeof ResizeObserver !== "undefined") {
+          observer = new ResizeObserver(() => {
+            if (userMovedRef.current) return;
+            for (const v of viewers.current) v.viewport.goHome(true);
+            applyClip();
+          });
+          observer.observe(observeTarget);
         }
       })
       .catch(() => setError("The viewer couldn't start."));
     return () => {
       disposed = true;
+      observer?.disconnect();
       for (const v of viewers.current) v.destroy();
       viewers.current = [];
     };
@@ -146,12 +171,15 @@ export function DeepCompare({
   };
 
   const zoomBy = (factor: number) => {
+    userMovedRef.current = true;
     for (const v of viewers.current.slice(0, 1)) v.viewport.zoomBy(factor);
   };
   const home = () => {
+    userMovedRef.current = false;
     for (const v of viewers.current) v.viewport.goHome();
   };
   const actual = () => {
+    userMovedRef.current = true;
     const v = viewers.current.at(-1);
     const image = v?.world.getItemAt(0);
     if (v && image) v.viewport.zoomTo(image.imageToViewportZoom(1 / window.devicePixelRatio));
@@ -161,7 +189,7 @@ export function DeepCompare({
     "grid size-8 place-items-center rounded-md bg-[var(--overlay)] text-fg backdrop-blur-sm hover:bg-panel [&_svg]:size-4";
   const checker = after?.has_alpha ? "checker" : "bg-stage";
   return (
-    <div className="relative min-h-0 min-w-0">
+    <div className="relative h-full min-h-0 min-w-0">
       {side ? (
         <div className="grid size-full grid-cols-2 gap-0.5 bg-line">
           <div ref={leftHost} className={clsx("relative min-h-0", "bg-stage")} data-testid="compare-before" />

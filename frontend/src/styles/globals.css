@@ -231,30 +231,40 @@
   }
 }
 
-/* Flows canvas (React Flow), drawn with the design tokens. */
+/* Flows and Forge canvases (React Flow): transparent so the single app-wide dot-grid shows cleanly. */
 .flow-canvas .react-flow {
   --xy-edge-stroke: var(--line-2);
   --xy-edge-stroke-selected: var(--cyan);
   --xy-connectionline-stroke: var(--cyan);
   --xy-edge-label-background-color: var(--panel);
   --xy-edge-label-color: var(--fg-2);
-  background: var(--bg);
+  background: transparent;
 }
 .flow-canvas .react-flow__edge-path {
   stroke-width: 2;
+  transition:
+    stroke 140ms ease,
+    stroke-width 140ms ease;
 }
 .flow-canvas .flow-edge-live .react-flow__edge-path {
   stroke: var(--cyan);
 }
+.flow-canvas .forge-edge-err .react-flow__edge-path {
+  stroke: var(--err);
+}
+.flow-canvas .react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--cyan);
+  stroke-width: 2.4;
+}
 .flow-canvas .react-flow__edge-text {
+  font-family: var(--font-mono);
   font-size: 10.5px;
   fill: var(--fg-2);
 }
 .flow-canvas .react-flow__edge-textbg {
   fill: var(--panel);
-}
-.flow-canvas .forge-edge-err .react-flow__edge-path {
-  stroke: var(--err);
+  stroke: var(--line);
+  stroke-width: 1;
 }
 .flow-canvas .forge-edge-err .react-flow__edge-text {
   fill: var(--err);
@@ -262,6 +272,13 @@
 .flow-canvas .react-flow__arrowhead polyline {
   stroke: var(--line-2);
   fill: var(--line-2);
+}
+.flow-canvas .react-flow__minimap {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--widget-shadow);
+  backdrop-filter: blur(10px);
 }
 .flow-canvas .react-flow__controls {
   border: 1px solid var(--line);

@@ -5,10 +5,13 @@ export type Theme = "system" | "light" | "dark";
 
 interface UiState {
   theme: Theme;
+  sidebarCollapsed: boolean;
   paletteOpen: boolean;
   updatesOpen: boolean;
   settingsOpen: boolean;
   setTheme: (theme: Theme) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebar: () => void;
   setPaletteOpen: (open: boolean) => void;
   setUpdatesOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
@@ -25,6 +28,7 @@ export const useUi = create<UiState>()(
   persist(
     (set) => ({
       theme: "system",
+      sidebarCollapsed: true,
       paletteOpen: false,
       updatesOpen: false,
       settingsOpen: false,
@@ -32,6 +36,8 @@ export const useUi = create<UiState>()(
         applyTheme(theme);
         set({ theme });
       },
+      setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       setUpdatesOpen: (updatesOpen) => set({ updatesOpen }),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -39,7 +45,7 @@ export const useUi = create<UiState>()(
     {
       name: "siqe-ui",
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ theme: s.theme }),
+      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed }),
     },
   ),
 );

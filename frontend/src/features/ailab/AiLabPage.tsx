@@ -7,6 +7,8 @@ import {
   Eye,
   ImagePlus,
   Library,
+  PanelRightClose,
+  PanelRightOpen,
   Sparkles,
   SplitSquareHorizontal,
 } from "lucide-react";
@@ -57,6 +59,7 @@ export function AiLabPage() {
   const { data: models } = useModels();
   const [tab, setTab] = useState<Tab>("run");
   const [mode, setMode] = useState<CompareMode>("split");
+  const [toolsOpen, setToolsOpen] = useState(true);
   const filePicker = useRef<HTMLInputElement>(null);
 
   const list = assets ?? [];
@@ -134,7 +137,12 @@ export function AiLabPage() {
         </div>
       )}
       {!rejected.length && <div />}
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_340px] gap-2.5 p-2.5 max-lg:grid-cols-1">
+      <div
+        className={clsx(
+          "grid min-h-0 gap-2.5 max-lg:grid-cols-1",
+          toolsOpen ? "grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-1",
+        )}
+      >
         <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget max-lg:h-[62vh]">
           <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/80 bg-panel px-3 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
@@ -183,6 +191,15 @@ export function AiLabPage() {
                 </button>
               ))}
             </fieldset>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={toolsOpen ? <PanelRightClose /> : <PanelRightOpen />}
+              onClick={() => setToolsOpen((v) => !v)}
+              aria-label={toolsOpen ? "Hide tools panel" : "Show tools panel"}
+              title={toolsOpen ? "Hide tools panel" : "Show tools panel"}
+              className="max-lg:hidden"
+            />
           </header>
           {asset?.status === "ready" && painting && !result ? (
             <EraseCanvas key={asset.id} asset={asset} />
@@ -221,7 +238,10 @@ export function AiLabPage() {
           )}
         </div>
         <aside
-          className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget"
+          className={clsx(
+            "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-widget",
+            !toolsOpen && "lg:hidden",
+          )}
           aria-label="AI tools"
         >
           <div

@@ -7,14 +7,17 @@ import {
   Copy,
   Download,
   FolderInput,
+  Layers,
   ListChecks,
   PanelLeft,
   Play,
   Plus,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Workflow,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -149,9 +152,9 @@ export function FlowsPage() {
   const wide = useMedia("(min-width: 1024px)");
   // The flow list gets its own column only when the canvas still has room beside it.
   const roomy = useMedia("(min-width: 1800px)");
-  // The palette gets its own column a little earlier.
-  const docked = useMedia("(min-width: 1536px)");
   const [listOpen, setListOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const { data: flows, isLoading } = useFlows();
   const { data: catalog } = useFlowCatalog();
   const { data: models } = useModels();
@@ -313,14 +316,26 @@ export function FlowsPage() {
   );
 
   return (
-    <div className="flex h-full min-h-0 gap-2.5 p-2.5">
-      {roomy && (
-        <aside className="w-[248px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
-          {sidebar}
+    <div className="flex h-full min-h-0 gap-2.5">
+      {roomy && listOpen && (
+        <aside className="flex w-[240px] shrink-0 flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/95 p-3 shadow-float backdrop-blur-md">
+          <div className="mb-2 flex items-center justify-between gap-2 px-1">
+            <span className="eyebrow">Flows</span>
+            <button
+              type="button"
+              onClick={() => setListOpen(false)}
+              className="rounded-lg p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
+              aria-label="Close flows list"
+              title="Close flows list"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
         </aside>
       )}
       <section className="flex min-w-0 flex-1 flex-col gap-2.5" aria-label={flow.name}>
-        <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel px-3.5 py-2 shadow-widget">
+        <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/80 bg-panel/92 px-3.5 py-2 shadow-widget backdrop-blur-md">
           {!wide && (
             <Button
               variant="ghost"
@@ -330,8 +345,15 @@ export function FlowsPage() {
               aria-label="All flows"
             />
           )}
-          {wide && !roomy && (
-            <Button variant="ghost" size="sm" icon={<PanelLeft />} onClick={() => setListOpen(true)}>
+          {wide && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<PanelLeft />}
+              onClick={() => setListOpen((v) => !v)}
+              aria-pressed={listOpen}
+              title={listOpen ? "Hide flows list" : "Show flows list"}
+            >
               Flows
             </Button>
           )}
@@ -353,6 +375,32 @@ export function FlowsPage() {
           )}
           <SaveIndicator state={saveState} />
           <span className="flex-1" />
+          {wide && tab === "edit" && (
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Layers />}
+                onClick={() => setPaletteOpen((v) => !v)}
+                aria-pressed={paletteOpen}
+                className={clsx(paletteOpen && "bg-panel-2 text-fg")}
+                title={paletteOpen ? "Hide blocks palette" : "Show blocks palette"}
+              >
+                <span className="max-xl:sr-only">Blocks</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<SlidersHorizontal />}
+                onClick={() => setInspectorOpen((v) => !v)}
+                aria-pressed={inspectorOpen}
+                className={clsx(inspectorOpen && "bg-panel-2 text-fg")}
+                title={inspectorOpen ? "Hide inspector" : "Show inspector"}
+              >
+                <span className="max-xl:sr-only">Inspector</span>
+              </Button>
+            </div>
+          )}
           <div role="tablist" aria-label="View" className="flex rounded-lg border border-line-2 p-0.5">
             {(
               [
@@ -442,13 +490,8 @@ export function FlowsPage() {
         )}
 
         {tab === "edit" ? (
-          <div className="flex min-h-0 flex-1 gap-2.5">
-            {docked && (
-              <aside className="w-[200px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-3 shadow-widget">
-                <Palette catalog={blocks} onAdd={addBlock} />
-              </aside>
-            )}
-            <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl border border-line/80 bg-panel/40 shadow-widget max-lg:min-h-[60vh]">
+          <div className="relative min-h-0 flex-1 max-lg:min-h-[60vh]">
+            <div className="absolute inset-0">
               <Canvas
                 key={flow.id}
                 doc={doc}
@@ -459,31 +502,60 @@ export function FlowsPage() {
                 selected={selected}
                 ctx={ctx}
                 onChange={change}
-                onSelect={setSelected}
+                onSelect={(id) => {
+                  setSelected(id);
+                  if (id && wide) setInspectorOpen(true);
+                }}
                 onDropBlock={addBlock}
               />
-              {!docked && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus />}
-                  className={clsx("absolute", wide ? "top-3 left-3" : "right-3 bottom-3")}
-                  onClick={() => setAdding((v) => !v)}
-                  aria-expanded={adding}
-                >
-                  Add block
-                </Button>
-              )}
-              {wide && !docked && adding && (
-                <div className="absolute top-12 left-3 max-h-[calc(100%-4rem)] w-[220px] overflow-y-auto rounded-2xl border border-line/80 bg-panel/95 p-3 shadow-float backdrop-blur-md">
+            </div>
+            {wide && paletteOpen && (
+              <aside className="animate-fade-in absolute top-2 bottom-2 left-2 z-10 flex w-[212px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/92 p-3 shadow-float backdrop-blur-md">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="eyebrow">Blocks</span>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(false)}
+                    className="rounded-lg p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
+                    aria-label="Close blocks palette"
+                    title="Close blocks palette"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                   <Palette catalog={blocks} onAdd={addBlock} />
                 </div>
-              )}
-            </div>
-            {wide && (
-              <aside className="w-[320px] shrink-0 overflow-y-auto rounded-2xl border border-line/80 bg-panel p-4 shadow-widget">
-                {inspector}
               </aside>
+            )}
+            {wide && inspectorOpen && (
+              <aside className="animate-fade-in absolute top-2 right-2 bottom-2 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border border-line/80 bg-panel/92 p-3.5 shadow-float backdrop-blur-md">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="eyebrow">{selectedNode ? "Block settings" : "Flow settings"}</span>
+                  <button
+                    type="button"
+                    onClick={() => setInspectorOpen(false)}
+                    className="rounded-lg p-1 text-muted transition hover:bg-panel-2 hover:text-fg"
+                    aria-label="Close inspector"
+                    title="Close inspector"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{inspector}</div>
+              </aside>
+            )}
+            {!wide && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Plus />}
+                className="absolute right-3 bottom-3 z-10"
+                onClick={() => setAdding((v) => !v)}
+                aria-expanded={adding}
+              >
+                Add block
+              </Button>
             )}
           </div>
         ) : (

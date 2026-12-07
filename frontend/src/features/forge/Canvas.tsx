@@ -1,12 +1,11 @@
 import "@xyflow/react/dist/base.css";
 import {
   applyNodeChanges,
-  Background,
-  BackgroundVariant,
   type Connection,
-  Controls,
+  ConnectionLineType,
   type Edge,
   type EdgeChange,
+  MiniMap,
   type NodeChange,
   ReactFlow,
   ReactFlowProvider,
@@ -14,11 +13,14 @@ import {
 } from "@xyflow/react";
 import { AlertTriangle } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { CanvasToolbar } from "@/components/CanvasToolbar";
 import type { ForgeAnalysis, ForgeBlockType, ForgeGraph } from "@/lib/api/client";
+import { autoLayoutNodes } from "@/lib/autoLayout";
 import { Block } from "./Block";
-import { type BlockNode, connectionProblem, DRAG_TYPE, edgeId, fromCanvas, toCanvas } from "./graph";
+import { type BlockNode, COLUMN, connectionProblem, DRAG_TYPE, edgeId, fromCanvas, toCanvas } from "./graph";
 
 const NODE_TYPES = { block: Block };
+const SNAP_GRID: [number, number] = [16, 16];
 
 interface CanvasProps {
   graph: ForgeGraph;
@@ -33,6 +35,9 @@ interface CanvasProps {
 function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onDropBlock }: CanvasProps) {
   const flow = useReactFlow();
   const [notice, setNotice] = useState<string | null>(null);
+  const [snap, setSnap] = useState(true);
+  const [minimap, setMinimap] = useState(false);
+
   const { nodes, edges } = useMemo(
     () => toCanvas(graph, specs, analysis, selected),
     [graph, specs, analysis, selected],
@@ -41,8 +46,8 @@ function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onD
     () =>
       edges.map((e) => ({
         ...e,
-        labelBgPadding: [4, 2] as [number, number],
-        labelBgBorderRadius: 4,
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 6,
       })),
     [edges],
   );
@@ -99,12 +104,24 @@ function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onD
     [graph, specs, onChange],
   );
 
+  const handleAutoLayout = useCallback(() => {
+    const blocks = graph.blocks ?? [];
+    const layout = autoLayoutNodes(blocks, graph.links ?? [], { columnGap: COLUMN, rowGap: 128 });
+    onChange({
+      ...graph,
+      blocks: blocks.map((b) => ({ ...b, position: layout.get(b.id) ?? b.position ?? { x: 48, y: 192 } })),
+    });
+  }, [graph, onChange]);
+
   const onDrop = (event: DragEvent) => {
     const type = event.dataTransfer.getData(DRAG_TYPE);
     if (!type) return;
     event.preventDefault();
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    onDropBlock(type, { x: Math.round(position.x - 20), y: Math.round(position.y - 20) });
+    onDropBlock(type, {
+      x: Math.round((position.x - 108) / 16) * 16,
+      y: Math.round((position.y - 24) / 16) * 16,
+    });
   };
 
   return (
@@ -128,20 +145,44 @@ function CanvasInner({ graph, specs, analysis, selected, onChange, onSelect, onD
         onConnect={onConnect}
         onPaneClick={() => onSelect(null)}
         deleteKeyCode={["Delete", "Backspace"]}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        snapToGrid={snap}
+        snapGrid={SNAP_GRID}
+        elevateEdgesOnSelect
         fitView
-        fitViewOptions={{ padding: 0.1, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.16, maxZoom: 1.05 }}
         minZoom={0.2}
         maxZoom={1.75}
         proOptions={{ hideAttribution: true }}
         aria-label="Model canvas"
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--line-2)" />
-        <Controls showInteractive={false} position="bottom-left" />
+        <CanvasToolbar
+          snap={snap}
+          onToggleSnap={() => setSnap((v) => !v)}
+          minimap={minimap}
+          onToggleMinimap={() => setMinimap((v) => !v)}
+          onAutoLayout={handleAutoLayout}
+        />
+        {minimap && (
+          <MiniMap
+            pannable
+            zoomable
+            position="bottom-right"
+            bgColor="var(--panel)"
+            maskColor="var(--overlay)"
+            nodeColor={(n) => {
+              const data = (n as BlockNode).data;
+              if (data?.problems?.length) return "var(--err)";
+              if (data?.spec?.category === "io") return "var(--fg-2)";
+              return "var(--cyan)";
+            }}
+          />
+        )}
       </ReactFlow>
       {notice && (
         <div
           role="status"
-          className="pointer-events-none absolute top-3 left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-lg border border-warn/45 bg-panel px-3 py-1.5 text-[12px] text-warn shadow-float"
+          className="pointer-events-none absolute top-3 left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-xl border border-warn/45 bg-panel/95 px-3 py-1.5 text-[12px] text-warn shadow-float backdrop-blur-md"
         >
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           {notice}

@@ -1,4 +1,4 @@
-import type { Edge, Node } from "@xyflow/react";
+import { type Edge, MarkerType, type Node } from "@xyflow/react";
 import type {
   ForgeAnalysis,
   ForgeBlock,
@@ -9,9 +9,9 @@ import type {
   ForgeShape,
 } from "@/lib/api/client";
 
-export const NODE_WIDTH = 160;
+export const NODE_WIDTH = 216;
 /** Horizontal distance between blocks in a chain (the templates use it too). */
-export const COLUMN = 200;
+export const COLUMN = 272;
 export const DRAG_TYPE = "application/x-siqe-forge-block";
 
 export interface BlockData extends Record<string, unknown> {
@@ -132,6 +132,9 @@ export function toCanvas(
       id: edgeId(link),
       source: link.source,
       target: link.target,
+      type: "smoothstep",
+      pathOptions: { borderRadius: 14 },
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
       label: shapeLabel(shape) || undefined,
       className: broken ? "forge-edge-err" : "forge-edge",
     };

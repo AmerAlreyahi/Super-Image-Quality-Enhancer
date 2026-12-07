@@ -12,15 +12,12 @@ export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (auth?.mode === "keys" && !auth.signed_in) return <SignIn />;
   return (
-    <div className="flex h-full min-h-0 gap-2.5 bg-bg p-2.5 max-md:gap-2 max-md:p-2">
+    <div className="dot-grid flex h-full min-h-0 gap-2.5 bg-bg p-2.5 max-md:gap-2 max-md:p-2">
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 max-md:gap-2">
         <TopBar />
-        <main
-          id="main"
-          className="dot-grid min-h-0 flex-1 overflow-y-auto rounded-2xl border border-line/60 max-md:pb-20"
-        >
-          <div key={pathname} className="animate-page-in min-h-full">
+        <main id="main" className="min-h-0 flex-1 overflow-hidden max-md:overflow-y-auto max-md:pb-20">
+          <div key={pathname} className="animate-page-in h-full min-h-0 max-md:h-auto max-md:min-h-full">
             <Outlet />
           </div>
         </main>

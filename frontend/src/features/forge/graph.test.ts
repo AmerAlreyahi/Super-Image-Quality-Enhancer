@@ -3,6 +3,7 @@ import type { ForgeBlockType, ForgeGraph } from "@/lib/api/client";
 import {
   applyFix,
   blockSummary,
+  COLUMN,
   compact,
   connectionProblem,
   fromCanvas,
@@ -140,8 +141,8 @@ describe("forge graph helpers", () => {
   it("names and places new blocks", () => {
     const g = graph();
     expect(newBlockId("conv", ["conv1", "conv2"])).toBe("conv3");
-    expect(placeNew(g, "c1")).toEqual({ x: 440, y: 110 });
-    expect(placeNew(g, null)).toEqual({ x: 920, y: 0 });
+    expect(placeNew(g, "c1")).toEqual({ x: 240 + COLUMN, y: 110 });
+    expect(placeNew(g, null)).toEqual({ x: 720 + COLUMN, y: 0 });
   });
 
   it("suggests a patch that fits the crops", () => {

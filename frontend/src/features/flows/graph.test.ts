@@ -5,6 +5,7 @@ import {
   countsByNode,
   defaultParams,
   fromCanvas,
+  NODE_WIDTH,
   newNodeId,
   placeNew,
   problemsByNode,
@@ -128,7 +129,7 @@ describe("flow graph", () => {
 
   it("names new blocks uniquely and places them to the right", () => {
     expect(newNodeId("resize", ["resize-1", "resize-2"])).toBe("resize-3");
-    expect(placeNew(DOC, "if")).toEqual({ x: 240 + 196 + 48, y: 80 });
+    expect(placeNew(DOC, "if")).toEqual({ x: 240 + NODE_WIDTH + 48, y: 80 });
     expect(placeNew(DOC).x).toBeGreaterThan(720);
     expect(placeNew({ version: 1, nodes: [], edges: [] })).toEqual({ x: 0, y: 80 });
   });

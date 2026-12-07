@@ -1,4 +1,4 @@
-import type { Connection, Edge, Node } from "@xyflow/react";
+import { type Connection, type Edge, MarkerType, type Node } from "@xyflow/react";
 import type {
   FlowDocument,
   FlowEdge,
@@ -26,7 +26,7 @@ export interface SummaryContext {
   albums?: { id: string; name: string }[];
 }
 
-export const NODE_WIDTH = 196;
+export const NODE_WIDTH = 220;
 
 /** Drag-and-drop type for blocks dragged from the palette onto the canvas. */
 export const DRAG_TYPE = "application/x-siqe-block";
@@ -135,6 +135,9 @@ export function toCanvas(
     target: edge.target,
     sourceHandle: edge.port,
     targetHandle: "in",
+    type: "smoothstep",
+    pathOptions: { borderRadius: 14 },
+    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
     label: edge.port === "yes" ? "Yes" : edge.port === "no" ? "No" : undefined,
   }));
   return { nodes, edges };

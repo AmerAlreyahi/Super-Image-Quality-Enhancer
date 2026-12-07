@@ -99,37 +99,39 @@ export function OverviewPage() {
   const issues = attentionCount(system, live);
   const legacy = system?.legacy_workspaces ?? true;
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-5 p-4 md:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="eyebrow mb-1">SIQE Studio {system ? `v${system.version}` : ""}</div>
-          <h2 className="flex items-center gap-2.5 font-display text-[22px] font-medium text-fg md:text-[26px]">
-            <AttentionIcon count={issues} />
-            {!system
-              ? "Connecting…"
-              : issues === 0
-                ? "Everything is running"
-                : `${issues} ${issues === 1 ? "thing needs" : "things need"} attention`}
-          </h2>
+    <div className="h-full min-h-0 overflow-y-auto max-md:h-auto max-md:overflow-visible">
+      <div className="mx-auto grid max-w-[1440px] gap-3.5 p-4 md:p-5">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="eyebrow mb-0.5">SIQE Studio {system ? `v${system.version}` : ""}</div>
+            <h2 className="flex items-center gap-2.5 font-display text-[21px] font-medium text-fg md:text-[24px]">
+              <AttentionIcon count={issues} />
+              {!system
+                ? "Connecting…"
+                : issues === 0
+                  ? "Everything is running"
+                  : `${issues} ${issues === 1 ? "thing needs" : "things need"} attention`}
+            </h2>
+          </div>
+          <p className="max-w-[52ch] text-[13px] text-fg-2">
+            AI Lab, Flows and Forge are ready: upscale and restore your images, automate the steps you repeat,
+            and design and train your own models in Forge.
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+          <GpuPanel system={system} />
+          <ResourcesPanel system={system} />
+          <ServicesPanel system={system} />
         </div>
-        <p className="max-w-[52ch] text-[13px] text-fg-2">
-          AI Lab, Flows and Forge are ready: upscale and restore your images, automate the steps you repeat,
-          and design and train your own models in Forge.
-        </p>
-      </header>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <GpuPanel system={system} />
-        <ResourcesPanel system={system} />
-        <ServicesPanel system={system} />
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <SelfTestPanel />
+          <RecentJobs />
+        </div>
+
+        <WorkspaceCards legacy={legacy} />
       </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SelfTestPanel />
-        <RecentJobs />
-      </div>
-
-      <WorkspaceCards legacy={legacy} />
     </div>
   );
 }
