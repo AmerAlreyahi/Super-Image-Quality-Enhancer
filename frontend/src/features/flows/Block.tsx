@@ -21,7 +21,7 @@ export const Block = memo(function Block({ data, selected }: NodeProps<BlockNode
   return (
     <div
       className={clsx(
-        "rounded-xl border bg-panel/95 text-left shadow-widget backdrop-blur-sm transition-[border-color,box-shadow] duration-150",
+        "rounded-xl border bg-panel text-left shadow-widget transition-[border-color,box-shadow] duration-150",
         broken
           ? "border-err"
           : ai
@@ -36,7 +36,7 @@ export const Block = memo(function Block({ data, selected }: NodeProps<BlockNode
       {(spec?.inputs ?? 1) > 0 && (
         <Handle type="target" position={Position.Left} id="in" className={HANDLE} style={{ top: 22 }} />
       )}
-      <div className="flex items-center gap-2 px-3 pt-2.5 pb-1">
+      <div className="flex items-center gap-2 border-b border-line/50 px-3 pt-2.5 pb-1.5">
         <span
           aria-hidden="true"
           className={clsx(
@@ -54,7 +54,7 @@ export const Block = memo(function Block({ data, selected }: NodeProps<BlockNode
           </span>
         )}
       </div>
-      <div className="px-3 pb-2.5">
+      <div className="px-3 py-2">
         <p className="line-clamp-2 text-[11.5px] leading-snug text-muted">{summary}</p>
       </div>
       {named && (

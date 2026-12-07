@@ -12,7 +12,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { AlertTriangle } from "lucide-react";
-import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasToolbar } from "@/components/CanvasToolbar";
 import type { FlowDocument, FlowNodeType } from "@/lib/api/client";
 import { autoLayoutNodes } from "@/lib/autoLayout";
@@ -60,10 +60,31 @@ function CanvasInner({
   const [snap, setSnap] = useState(true);
   const [minimap, setMinimap] = useState(false);
 
-  const { nodes, edges } = useMemo(
+  const { nodes: derivedNodes, edges } = useMemo(
     () => toCanvas(doc, specs, { problems, counts, selected, ctx }),
     [doc, specs, problems, counts, selected, ctx],
   );
+  const [localNodes, setLocalNodes] = useState<BlockNode[]>(derivedNodes);
+  const localNodesRef = useRef<BlockNode[]>(derivedNodes);
+  localNodesRef.current = localNodes;
+  const draggingRef = useRef(false);
+
+  useEffect(() => {
+    setLocalNodes((prev) => {
+      const prevById = new Map(prev.map((n) => [n.id, n]));
+      return derivedNodes.map((n) => {
+        const cur = prevById.get(n.id);
+        if (!cur) return n;
+        return {
+          ...n,
+          measured: cur.measured,
+          position: draggingRef.current ? cur.position : n.position,
+          dragging: draggingRef.current ? cur.dragging : undefined,
+        };
+      });
+    });
+  }, [derivedNodes]);
+
   const styledEdges = useMemo<Edge[]>(
     () =>
       edges.map((e) => ({
@@ -84,25 +105,51 @@ function CanvasInner({
 
   const onNodesChange = useCallback(
     (changes: NodeChange<BlockNode>[]) => {
-      let touched = false;
+      const wasDragging = draggingRef.current;
+      let removedIds: Set<string> | null = null;
+      let keyboardMove = false;
       for (const change of changes) {
         if (change.type === "select") {
           if (change.selected) onSelect(change.id);
           else if (change.id === selected) onSelect(null);
+        } else if (change.type === "position") {
+          if (change.dragging) draggingRef.current = true;
+          else if (!wasDragging) keyboardMove = true;
+        } else if (change.type === "remove") {
+          removedIds ??= new Set();
+          removedIds.add(change.id);
         }
-        if (change.type === "position" || change.type === "remove") touched = true;
       }
-      if (!touched) return;
-      const removed = new Set(changes.filter((c) => c.type === "remove").map((c) => c.id));
-      const next = applyNodeChanges(
-        changes.filter((c) => c.type !== "select"),
-        nodes,
-      );
-      const keptEdges = edges.filter((e) => !removed.has(e.source) && !removed.has(e.target));
-      onChange(fromCanvas(next, keptEdges));
-      if (selected && removed.has(selected)) onSelect(null);
+
+      const next = applyNodeChanges(changes, localNodesRef.current);
+      localNodesRef.current = next;
+      setLocalNodes(next);
+
+      if (removedIds || keyboardMove) {
+        const keptEdges = removedIds
+          ? edges.filter((e) => !removedIds.has(e.source) && !removedIds.has(e.target))
+          : edges;
+        onChange(fromCanvas(next, keptEdges));
+        if (selected && removedIds?.has(selected)) onSelect(null);
+      }
     },
-    [nodes, edges, onChange, onSelect, selected],
+    [edges, onChange, onSelect, selected],
+  );
+
+  const onNodeDragStart = useCallback(() => {
+    draggingRef.current = true;
+  }, []);
+
+  const onNodeDragStop = useCallback(
+    (_event: unknown, _node: BlockNode, draggedNodes: BlockNode[]) => {
+      draggingRef.current = false;
+      const byId = new Map(draggedNodes.map((n) => [n.id, n]));
+      const merged = localNodesRef.current.map((n) => byId.get(n.id) ?? n);
+      localNodesRef.current = merged;
+      setLocalNodes(merged);
+      onChange(fromCanvas(merged, edges));
+    },
+    [edges, onChange],
   );
 
   const onEdgesChange = useCallback(
@@ -170,14 +217,17 @@ function CanvasInner({
       onDrop={onDrop}
     >
       <ReactFlow<BlockNode>
-        nodes={nodes}
+        nodes={localNodes}
         edges={styledEdges}
         nodeTypes={NODE_TYPES}
         onNodesChange={onNodesChange}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDragStop={onNodeDragStop}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         isValidConnection={isValidConnection}
         onPaneClick={() => onSelect(null)}
+        zoomOnDoubleClick={false}
         deleteKeyCode={["Delete", "Backspace"]}
         connectionLineType={ConnectionLineType.SmoothStep}
         snapToGrid={snap}
