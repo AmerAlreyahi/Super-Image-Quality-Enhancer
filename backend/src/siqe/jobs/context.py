@@ -14,6 +14,8 @@ class ActiveJobContext(Protocol):
 
     def register_cancel_callback(self, cb: Callable[[], Any]) -> None: ...
 
+    def unregister_cancel_callback(self, cb: Callable[[], Any]) -> None: ...
+
     async def report(
         self,
         progress: float,

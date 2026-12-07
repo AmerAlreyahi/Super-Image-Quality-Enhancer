@@ -8,7 +8,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import case, select
@@ -100,6 +100,11 @@ class JobContext:
         self._cancel_callbacks.append(cb)
         if self._cancel_event.is_set():
             self._invoke_callback(cb)
+
+    def unregister_cancel_callback(self, cb: CancelCallback) -> None:
+        """Remove a previously registered cancel hook once the step releases its resource."""
+        with contextlib.suppress(ValueError):
+            self._cancel_callbacks.remove(cb)
 
     def _trigger_cancel(self) -> None:
         self._cancel_event.set()
@@ -386,11 +391,39 @@ class JobScheduler:
     def _active_in_queue(self, queue: str) -> int:
         return sum(1 for _task, ctx in self._active.values() if ctx.queue == queue)
 
+    async def _reclaim_expired_leases(self, session: AsyncSession, now: datetime) -> int:
+        """Requeue any ``running`` rows whose lease expired while no longer in ``_active``."""
+        rows = list(
+            (
+                await session.execute(
+                    select(Job).where(
+                        Job.state == JobState.running,
+                        Job.lease_until.is_not(None),
+                        Job.lease_until < now,
+                    )
+                )
+            ).scalars()
+        )
+        reclaimed = 0
+        for job in rows:
+            if job.id in self._active:
+                continue
+            job.state = JobState.queued
+            job.lease_until = None
+            job.run_after = None
+            job.message = "Requeued after worker lease expired."
+            job.updated_at = now
+            session.add(JobEvent(job_id=job.id, event="lease_expired", detail={"attempt": job.attempt}))
+            await publish(session, JOB_EVENT, job_to_dict(job))
+            reclaimed += 1
+        return reclaimed
+
     async def _dispatch_ready(self) -> Any:
         now = utcnow()
         priority_expr = case(PRIORITY_RANK, value=Job.priority, else_=99)
 
         async with self._sm()() as session:
+            await self._reclaim_expired_leases(session, now)
             for queue_name, limit in self._limits.items():
                 while self._active_in_queue(queue_name) < limit:
                     stmt = (

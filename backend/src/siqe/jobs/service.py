@@ -1,14 +1,16 @@
 """Thin job service layer used by /api/v1 routes."""
 
+import asyncio
 import dataclasses
 import hashlib
 import json
 import shutil
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.core.config import Settings
@@ -157,6 +159,48 @@ async def delete_v1_job(
         raise AppError("job.not_found", f"No job with id {job_id}.", status=404, title="Job not found")
     if not job.state.is_final:
         await scheduler.cancel(session, job_id)
-    shutil.rmtree(v1_output_dir(settings.data_dir, job_id), ignore_errors=True)
     await session.delete(job)
     await session.commit()
+    await asyncio.to_thread(shutil.rmtree, v1_output_dir(settings.data_dir, job_id), True)
+
+
+def _scan_output_uuids(outputs_root: Path) -> list[tuple[uuid.UUID, Path]]:
+    if not outputs_root.is_dir():
+        return []
+    out: list[tuple[uuid.UUID, Path]] = []
+    for entry in outputs_root.iterdir():
+        if not entry.is_dir():
+            continue
+        try:
+            out.append((uuid.UUID(entry.name), entry))
+        except ValueError:
+            continue
+    return out
+
+
+async def cleanup_expired_v1(session: AsyncSession, data_dir: Path, retention_days: int) -> dict[str, int]:
+    """Purge expired idempotency keys and expired v1 job output directories."""
+    now = utcnow()
+    idem_res = await session.execute(delete(V1Idempotency).where(V1Idempotency.expires_at < now))
+    idempotency_deleted = int(getattr(idem_res, "rowcount", 0) or 0)
+
+    outputs_removed = 0
+    if retention_days > 0:
+        outputs_root = data_dir / "v1" / "outputs"
+        candidates = await asyncio.to_thread(_scan_output_uuids, outputs_root)
+        if candidates:
+            cutoff = now - timedelta(days=retention_days)
+            ids = [jid for jid, _ in candidates]
+            rows = (await session.execute(select(Job).where(Job.id.in_(ids)))).scalars()
+            expired_ids = {
+                job.id
+                for job in rows
+                if job.state.is_final and job.finished_at is not None and job.finished_at < cutoff
+            }
+            for jid, folder in candidates:
+                if jid in expired_ids:
+                    await asyncio.to_thread(shutil.rmtree, folder, True)
+                    outputs_removed += 1
+
+    await session.commit()
+    return {"idempotency_deleted": idempotency_deleted, "outputs_removed": outputs_removed}

@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from typing import Any
 
@@ -99,7 +100,7 @@ async def start_run(
             title="Nothing to erase",
             fix="Use the brush to cover the object, then run it again.",
         )
-    get_store().ensure_space(settings, int(result["disk_bytes"]))
+    await asyncio.to_thread(get_store().ensure_space, settings, int(result["disk_bytes"]))
     title = f"{TASK_LABELS[spec.task]} {asset.original_name}"
     if spec.task == "upscale":
         title += f" ×{spec.scale} with {spec.name}"

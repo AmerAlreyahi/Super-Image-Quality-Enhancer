@@ -148,8 +148,11 @@ class MediaStore:
 
     # --------------------------------------------------------------------- removal
 
-    def remove_asset(self, asset_id: uuid.UUID, sha256: str, extension: str) -> None:
-        self.original(sha256, extension).unlink(missing_ok=True)
+    def remove_asset(
+        self, asset_id: uuid.UUID, sha256: str, extension: str, *, remove_original: bool = True
+    ) -> None:
+        if remove_original:
+            self.original(sha256, extension).unlink(missing_ok=True)
         shutil.rmtree(self.previews(asset_id), ignore_errors=True)
         shutil.rmtree(self.renditions(asset_id), ignore_errors=True)
 

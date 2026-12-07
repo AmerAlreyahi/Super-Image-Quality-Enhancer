@@ -165,10 +165,17 @@ class GpuWorkerClient:
             self._cancel_idle_timer()
             if ctx is not None:
                 ctx.raise_if_cancelled()
-                ctx.register_cancel_callback(self.kill_current)
 
             proc = await self._ensure_started()
             assert proc.stdin is not None and proc.stdout is not None
+
+            def _cancel_this_proc() -> None:
+                if self._proc is proc and proc.returncode is None:
+                    self.kill_current()
+
+            if ctx is not None:
+                ctx.register_cancel_callback(_cancel_this_proc)
+
             self._seq += 1
             req_id = f"g-{self._seq}"
             payload = {
@@ -179,17 +186,17 @@ class GpuWorkerClient:
                 "checkpoint": dict(ctx.checkpoint) if ctx is not None else {},
             }
             try:
-                line = (json.dumps(payload, default=str, separators=(",", ":")) + "\n").encode("utf-8")
-                proc.stdin.write(line)
-                await proc.stdin.drain()
-            except (BrokenPipeError, ConnectionResetError, OSError) as exc:
-                await proc.wait()
-                self._proc = None
-                if (ctx is not None and ctx.is_cancelled()) or self._killing:
-                    raise JobCancelledError("GPU job cancelled") from exc
-                raise GpuWorkerCrashedError(f"GPU worker pipe closed before running {fn}") from exc
+                try:
+                    line = (json.dumps(payload, default=str, separators=(",", ":")) + "\n").encode("utf-8")
+                    proc.stdin.write(line)
+                    await proc.stdin.drain()
+                except (BrokenPipeError, ConnectionResetError, OSError) as exc:
+                    await proc.wait()
+                    self._proc = None
+                    if (ctx is not None and ctx.is_cancelled()) or self._killing:
+                        raise JobCancelledError("GPU job cancelled") from exc
+                    raise GpuWorkerCrashedError(f"GPU worker pipe closed before running {fn}") from exc
 
-            try:
                 while True:
                     raw = await proc.stdout.readline()
                     if not raw:
@@ -225,6 +232,8 @@ class GpuWorkerClient:
                             retryable=bool(msg.get("retryable", False)),
                         )
             finally:
+                if ctx is not None:
+                    ctx.unregister_cancel_callback(_cancel_this_proc)
                 self._killing = False
                 if self.is_running:
                     self._schedule_idle_timer()
@@ -255,6 +264,9 @@ class _SubprocessJobContext:
         return None
 
     def register_cancel_callback(self, cb: Callable[[], Any]) -> None:
+        return None
+
+    def unregister_cancel_callback(self, cb: Callable[[], Any]) -> None:
         return None
 
     async def report(

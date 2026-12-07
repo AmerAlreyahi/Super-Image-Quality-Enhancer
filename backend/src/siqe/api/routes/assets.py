@@ -82,7 +82,7 @@ async def upload_asset(
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> UploadOut:
     store = get_store()
-    store.ensure_space(settings)
+    await asyncio.to_thread(store.ensure_space, settings)
     staged = await store.receive(request.stream(), settings.max_upload_mb * 1024 * 1024)
     added = await add_file(session, staged, filename, source={"kind": "upload"})
     if added.duplicate:
@@ -126,7 +126,11 @@ async def delete_asset(asset_id: uuid.UUID, session: SessionDep) -> Response:
     await session.delete(asset)
     await publish_deleted(session, ASSET_DELETED_EVENT, asset_id)
     await session.flush()
-    await asyncio.to_thread(get_store().remove_asset, asset_id, sha, ext)
+    still_used = (
+        await session.execute(select(Asset.id).where(Asset.sha256 == sha).limit(1))
+    ).scalar_one_or_none()
+    await session.commit()
+    await asyncio.to_thread(get_store().remove_asset, asset_id, sha, ext, remove_original=still_used is None)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

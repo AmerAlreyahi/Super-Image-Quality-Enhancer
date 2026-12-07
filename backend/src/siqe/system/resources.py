@@ -5,8 +5,10 @@ come from cgroups, so every reading here takes the smaller of the two.
 """
 
 import os
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import psutil
@@ -114,8 +116,21 @@ def cpu_info(root: Path = CGROUP_ROOT) -> CpuInfo:
     return CpuInfo(logical, round(usable, 2), psutil.cpu_percent(interval=None))
 
 
-def gpu_devices() -> list[dict[str, Any]]:
-    """Return available NVIDIA GPU info via pynvml without loading torch."""
+_GPU_CACHE_TTL = 2.0
+_gpu_cache_lock = Lock()
+_gpu_cache_expires = 0.0
+_gpu_cache_value: list[dict[str, Any]] = []
+
+
+def clear_gpu_cache() -> None:
+    """Clear the cached GPU device snapshot."""
+    global _gpu_cache_expires, _gpu_cache_value
+    with _gpu_cache_lock:
+        _gpu_cache_expires = 0.0
+        _gpu_cache_value = []
+
+
+def _probe_gpu_devices() -> list[dict[str, Any]]:
     try:
         import pynvml
     except Exception:
@@ -147,6 +162,21 @@ def gpu_devices() -> list[dict[str, Any]]:
     except Exception:
         return []
     return out
+
+
+def gpu_devices(*, ttl: float = _GPU_CACHE_TTL) -> list[dict[str, Any]]:
+    """Return available NVIDIA GPU info via pynvml without loading torch (cached for 2s)."""
+    global _gpu_cache_expires, _gpu_cache_value
+    now = time.monotonic()
+    if ttl > 0:
+        with _gpu_cache_lock:
+            if now < _gpu_cache_expires:
+                return [dict(item) for item in _gpu_cache_value]
+    probed = _probe_gpu_devices()
+    with _gpu_cache_lock:
+        _gpu_cache_value = [dict(item) for item in probed]
+        _gpu_cache_expires = time.monotonic() + max(0.0, ttl)
+    return probed
 
 
 def snapshot(data_dir: Path) -> dict[str, Any]:

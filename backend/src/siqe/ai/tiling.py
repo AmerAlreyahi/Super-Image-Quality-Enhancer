@@ -168,8 +168,15 @@ def _prepare_batch(
 ) -> tuple[list[Window], np.ndarray]:
     size = padded_size(tile, context, multiple)
     windows = [window_for(c, width, height, context, size) for c in cores]
-    inputs = np.stack([pad_hwc(read(w.source), w.pad).transpose(2, 0, 1) for w in windows])
-    return windows, np.ascontiguousarray(inputs, dtype=np.float32)
+    if not windows:
+        return windows, np.empty((0, 3, size, size), dtype=np.float32)
+    first = pad_hwc(read(windows[0].source), windows[0].pad).transpose(2, 0, 1)
+    channels = first.shape[0]
+    inputs = np.empty((len(windows), channels, size, size), dtype=np.float32)
+    inputs[0] = first
+    for idx, window in enumerate(windows[1:], start=1):
+        inputs[idx] = pad_hwc(read(window.source), window.pad).transpose(2, 0, 1)
+    return windows, inputs
 
 
 def run_tiled(

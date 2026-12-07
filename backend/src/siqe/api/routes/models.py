@@ -80,7 +80,7 @@ async def install_model(
                 model=ModelOut.model_validate(model_to_dict(spec, row)),
                 job=JobOut.model_validate(job_to_dict(job)),
             )
-    get_store().ensure_space(settings, spec.size_bytes)
+    await asyncio.to_thread(get_store().ensure_space, settings, spec.size_bytes)
     if row is None:
         row = AiModel(id=spec.id, status=ModelStatus.downloading)
         session.add(row)
@@ -116,10 +116,11 @@ async def remove_model(model_id: str, session: SessionDep) -> Response:
             title="Model busy",
             fix="Wait for the download to finish, or cancel it on the Jobs page.",
         )
-    await asyncio.to_thread(remove_files, spec)
     if row is not None:
         await session.delete(row)
     await publish_model(session, spec, None)
+    await session.commit()
+    await asyncio.to_thread(remove_files, spec)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -177,7 +178,7 @@ async def import_onnx_model(
             fix="Export the model to ONNX (for example with torch.onnx.export) and add the .onnx file.",
         )
     store = get_store()
-    store.ensure_space(settings)
+    await asyncio.to_thread(store.ensure_space, settings)
     staged = await store.receive(
         request.stream(),
         MAX_ONNX_MB * 1024 * 1024,

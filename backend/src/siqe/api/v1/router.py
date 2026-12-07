@@ -170,6 +170,7 @@ async def v1_capabilities(
     settings: SettingsDep,
 ) -> V1CapabilitiesOut | Response:
     devices: list[V1DeviceInfo] = []
+    online_gpu: WorkerHeartbeat | None = None
     local_gpus = await asyncio.to_thread(gpu_devices)
     if local_gpus:
         g0 = local_gpus[0]
@@ -225,7 +226,7 @@ async def v1_capabilities(
     }
     by_task: dict[str, list[V1ModelInfo]] = {}
     defaults: dict[str, str] = {}
-    has_gpu = online_gpu is not None
+    has_gpu = bool(local_gpus) or online_gpu is not None
     for spec in MODELS:
         v1_task = _INTERNAL_TO_TASK.get(spec.task, spec.task)
         version_sha = spec.weights.sha256[:12] if spec.files else "unknown"
@@ -774,9 +775,12 @@ async def _sse_stream(
 ) -> AsyncIterator[str]:
     queue = hub.subscribe()
     last_sent: dict[str, float] = {}
+    last_sent_id = last_event_id or 0
     try:
         if last_event_id is not None:
             for eid, ev in hub.replay_since(last_event_id):
+                if eid > last_sent_id:
+                    last_sent_id = eid
                 if ev.get("type") != "job.updated":
                     continue
                 data = ev.get("data") or {}
@@ -790,6 +794,11 @@ async def _sse_stream(
             except TimeoutError:
                 yield ": keep-alive\n\n"
                 continue
+            raw_eid = ev.get("_event_id")
+            if isinstance(raw_eid, int):
+                if raw_eid <= last_sent_id:
+                    continue
+                last_sent_id = raw_eid
             if ev.get("type") != "job.updated":
                 continue
             data = ev.get("data") or {}
@@ -802,7 +811,6 @@ async def _sse_stream(
             if state not in ("succeeded", "failed", "cancelled") and now - last_sent.get(jid, 0.0) < 0.25:
                 continue
             last_sent[jid] = now
-            raw_eid = ev.get("_event_id")
             yield _sse_format(
                 "job", _v1_event_payload(data), event_id=int(raw_eid) if raw_eid is not None else None
             )

@@ -25,10 +25,11 @@ from siqe.auth.middleware import ApiKeyAuth
 from siqe.core.config import get_settings
 from siqe.core.errors import register_error_handlers
 from siqe.core.logging import configure_logging, get_logger
-from siqe.db.session import dispose_engine, get_engine, init_sqlite_schema, is_sqlite_url
+from siqe.db.session import dispose_engine, get_engine, get_sessionmaker, init_sqlite_schema, is_sqlite_url
 from siqe.events.bus import EventHub
 from siqe.jobs.handlers import register_all_handlers
 from siqe.jobs.scheduler import JobScheduler
+from siqe.jobs.service import cleanup_expired_v1
 from siqe.library import embedder
 from siqe.storage.store import get_store
 from siqe.workers.gpu_proc import GpuWorkerClient
@@ -72,6 +73,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     removed = await asyncio.to_thread(get_store().clean_tmp)
     if removed:
         log.info("server.tmp_cleaned", removed=removed)
+    try:
+        async with get_sessionmaker()() as session:
+            cleaned = await cleanup_expired_v1(session, settings.data_dir, settings.output_retention_days)
+        if cleaned["idempotency_deleted"] or cleaned["outputs_removed"]:
+            log.info("server.v1_cleaned", **cleaned)
+    except Exception as exc:
+        log.warning("server.v1_cleanup_failed", error=str(exc))
 
     hub: EventHub = app.state.events
     scheduler: JobScheduler = app.state.scheduler

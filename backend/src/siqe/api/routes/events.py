@@ -29,10 +29,13 @@ async def events_stream(request: Request, hub: EventsDep, settings: SettingsDep)
 
     async def generate() -> AsyncIterator[str]:
         queue: asyncio.Queue[dict[str, Any]] = hub.subscribe()
+        last_sent_id = last_id or 0
         try:
             yield _sse_frame("message", {"type": "events.hello", "data": {"version": settings.version}})
             if last_id is not None:
                 for eid, ev in hub.replay_since(last_id):
+                    if eid > last_sent_id:
+                        last_sent_id = eid
                     yield _sse_frame("message", {"type": ev.get("type"), "data": ev.get("data", {})}, eid)
             while True:
                 if await request.is_disconnected():
@@ -43,6 +46,10 @@ async def events_stream(request: Request, hub: EventsDep, settings: SettingsDep)
                     yield ": keep-alive\n\n"
                     continue
                 ev_id = ev.get("_event_id")
+                if isinstance(ev_id, int):
+                    if ev_id <= last_sent_id:
+                        continue
+                    last_sent_id = ev_id
                 yield _sse_frame(
                     "message",
                     {"type": ev.get("type"), "data": ev.get("data", {})},
