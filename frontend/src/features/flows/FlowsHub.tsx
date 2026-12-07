@@ -1,9 +1,11 @@
 import { clsx } from "clsx";
 import {
   AlertTriangle,
+  ArrowRight,
   Copy,
   Download,
   FolderInput,
+  ListChecks,
   Plus,
   Search,
   Sparkles,
@@ -21,12 +23,45 @@ import { relativeTime } from "@/lib/format";
 import { flowFile, useCreateFlow, useDeleteFlow, useDuplicateFlow } from "./api";
 
 type FlowFilter = "all" | "ai" | "watching";
+type HubTab = "mine" | "recipes";
 
 const FILTERS: { id: FlowFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "ai", label: "Uses AI" },
   { id: "watching", label: "Watching folder" },
 ];
+
+const TYPE_LABELS: Record<string, string> = {
+  input: "Images",
+  condition: "If",
+  adjust: "Adjust",
+  resize: "Resize",
+  crop: "Crop",
+  rotate: "Rotate",
+  trim: "Trim",
+  canvas: "Canvas",
+  watermark: "Watermark",
+  upscale: "Upscale",
+  denoise: "Denoise",
+  deblur: "Deblur",
+  colorize: "Colorize",
+  remove_background: "Cutout",
+  restore_faces: "Faces",
+  export: "Export",
+};
+
+const AI_NODE_TYPES = new Set([
+  "upscale",
+  "denoise",
+  "deblur",
+  "colorize",
+  "remove_background",
+  "restore_faces",
+]);
+
+function stepLabel(node: { label?: string | null; type: string }): string {
+  return node.label?.trim() || TYPE_LABELS[node.type] || node.type;
+}
 
 async function downloadFlow(flow: Flow) {
   const file = await flowFile(flow.id);
@@ -40,6 +75,36 @@ async function downloadFlow(flow: Flow) {
   toast(`Exported "${flow.name}"`, "ok");
 }
 
+function StepChain({ nodes }: { nodes: { id: string; label?: string | null; type: string }[] }) {
+  const shown = nodes.slice(0, 5);
+  const extra = nodes.length - shown.length;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {shown.map((n, i) => {
+        const isAi = AI_NODE_TYPES.has(n.type);
+        return (
+          <span key={n.id} className="inline-flex items-center gap-1">
+            {i > 0 && <ArrowRight className="size-3 shrink-0 text-muted" aria-hidden="true" />}
+            <span
+              className={clsx(
+                "rounded-md border px-2 py-0.5 font-mono text-[10.5px]",
+                isAi
+                  ? "border-gold/40 bg-gold-soft text-gold"
+                  : n.type === "input" || n.type === "export"
+                    ? "border-line bg-bg text-fg-2"
+                    : "border-cyan/35 bg-cyan-soft/60 text-fg",
+              )}
+            >
+              {stepLabel(n)}
+            </span>
+          </span>
+        );
+      })}
+      {extra > 0 && <span className="ml-1 font-mono text-[10.5px] text-muted">+{extra} more</span>}
+    </div>
+  );
+}
+
 export function FlowsHub({
   flows,
   recipes,
@@ -51,6 +116,7 @@ export function FlowsHub({
   onOpen: (id: string, tab?: "runs") => void;
   onNew: () => void;
 }) {
+  const [tab, setTab] = useState<HubTab>("mine");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FlowFilter>("all");
   const createFromRecipe = useCreateFlow();
@@ -93,14 +159,41 @@ export function FlowsHub({
 
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-3 p-4 max-md:h-auto md:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/80 bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-l-4 border-line/80 border-l-cyan bg-panel/92 px-4 py-3 shadow-widget backdrop-blur-md">
         <div className="min-w-0">
+          <div className="eyebrow flex items-center gap-1.5 text-cyan">
+            <Workflow className="size-3.5" aria-hidden="true" />
+            Automation Pipelines
+          </div>
           <h2 className="font-display text-[19px] font-medium text-fg">Flows</h2>
-          <p className="text-[12.5px] text-fg-2">
-            Open an existing workflow to inspect or edit it, or start in one click from a pre-made recipe.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Flows sections"
+            className="flex rounded-xl border border-line-2 p-0.5"
+          >
+            {(
+              [
+                ["mine", `My flows (${flows.length})`],
+                ["recipes", `Pre-made recipes (${recipes.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={clsx(
+                  "rounded-lg px-3 py-1 text-[12px] font-medium transition",
+                  tab === id ? "bg-cyan-soft text-cyan" : "text-fg-2 hover:text-fg",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <label className="relative">
             <Search
               className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted"
@@ -109,9 +202,9 @@ export function FlowsHub({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search flows & recipes…"
+              placeholder={tab === "mine" ? "Filter my flows…" : "Filter recipes…"}
               aria-label="Search flows and recipes"
-              className="h-8 w-52 rounded-xl border border-line-2 bg-bg pr-3 pl-8 text-[12.5px] text-fg outline-none transition focus:border-cyan"
+              className="h-8 w-44 rounded-xl border border-line-2 bg-bg pr-3 pl-8 text-[12.5px] text-fg outline-none transition focus:border-cyan"
             />
           </label>
           <fieldset className="flex rounded-xl border border-line p-0.5">
@@ -124,7 +217,7 @@ export function FlowsHub({
                 onClick={() => setFilter(f.id)}
                 className={clsx(
                   "rounded-lg px-2.5 py-1 text-[12px] transition",
-                  filter === f.id ? "bg-cyan-soft font-medium text-fg" : "text-fg-2 hover:text-fg",
+                  filter === f.id ? "bg-panel-2 font-medium text-fg" : "text-fg-2 hover:text-fg",
                 )}
               >
                 {f.label}
@@ -137,30 +230,27 @@ export function FlowsHub({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
-        <section aria-labelledby="your-flows-heading" className="grid gap-2.5">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h3 id="your-flows-heading" className="eyebrow">
-              Your flows ({filteredFlows.length})
-            </h3>
-          </div>
-          {filteredFlows.length === 0 ? (
-            <div className="grid place-items-center gap-2 rounded-2xl border border-dashed border-line-2 bg-panel/60 p-8 text-center">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {tab === "mine" ? (
+          filteredFlows.length === 0 ? (
+            <div className="grid place-items-center gap-3 rounded-2xl border border-dashed border-line-2 bg-panel/60 p-10 text-center">
               <p className="text-[13px] text-fg-2">
                 {flows.length === 0
-                  ? "No flows yet. Pick a recipe below or create a blank flow."
+                  ? "No flows yet. Pick a pre-made recipe or create a blank pipeline."
                   : "No saved flows match your search or filter."}
               </p>
+              <Button variant="primary" size="sm" onClick={() => setTab("recipes")}>
+                Browse 10 pre-made recipes
+              </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid gap-2.5 pb-2">
               {filteredFlows.map((flow) => {
-                const count = flow.document.nodes?.length ?? 0;
+                const nodes = flow.document.nodes ?? [];
                 return (
-                  <button
+                  // biome-ignore lint/a11y/noStaticElementInteractions: pipeline row provides desktop right-click context menu
+                  <div
                     key={flow.id}
-                    type="button"
-                    onClick={() => onOpen(flow.id)}
                     onContextMenu={(e) =>
                       openContextMenu(e, [
                         {
@@ -169,7 +259,12 @@ export function FlowsHub({
                           icon: <Workflow />,
                           onSelect: () => onOpen(flow.id),
                         },
-                        { id: "runs", label: "View runs", onSelect: () => onOpen(flow.id, "runs") },
+                        {
+                          id: "runs",
+                          label: "View run history",
+                          icon: <ListChecks />,
+                          onSelect: () => onOpen(flow.id, "runs"),
+                        },
                         {
                           id: "dup",
                           label: "Duplicate",
@@ -202,100 +297,120 @@ export function FlowsHub({
                       ])
                     }
                     className={clsx(
-                      "group flex flex-col gap-2 rounded-2xl border bg-panel/92 p-4 text-left shadow-widget backdrop-blur-sm transition hover:-translate-y-0.5 hover:shadow-float",
-                      flow.ai ? "border-gold/40 hover:border-gold" : "border-line/80 hover:border-cyan/60",
+                      "flex flex-wrap items-center gap-4 rounded-2xl border bg-panel/92 px-4 py-3.5 shadow-widget backdrop-blur-sm transition",
+                      flow.ai ? "border-line/80 hover:border-gold/70" : "border-line/80 hover:border-cyan/70",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(flow.id)}
+                      className="flex min-w-[220px] flex-1 items-center gap-3 text-left"
+                    >
                       <span
                         className={clsx(
-                          "grid size-9 shrink-0 place-items-center rounded-xl",
+                          "grid size-10 shrink-0 place-items-center rounded-xl",
                           flow.ai ? "bg-gold-soft text-gold" : "bg-cyan-soft text-cyan",
                         )}
                       >
-                        <Workflow className="size-[18px]" aria-hidden="true" />
+                        <Workflow className="size-5" aria-hidden="true" />
                       </span>
-                      <div className="flex flex-wrap items-center justify-end gap-1">
-                        {flow.ai && (
-                          <Chip tone="gold" icon={<Sparkles />}>
-                            AI
-                          </Chip>
-                        )}
-                        {flow.watch_enabled && (
-                          <Chip tone="ok" icon={<FolderInput />}>
-                            Watching
-                          </Chip>
-                        )}
-                        {flow.problems.length > 0 && (
-                          <Chip tone="warn" icon={<AlertTriangle />}>
-                            {flow.problems.length} {flow.problems.length === 1 ? "issue" : "issues"}
-                          </Chip>
-                        )}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-[14.5px] font-medium text-fg group-hover:text-cyan">
-                        {flow.name}
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-[12px] text-fg-2">
-                        {flow.description || `${count} block${count === 1 ? "" : "s"}`}
-                      </p>
-                    </div>
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-line/60 pt-2 text-[11px] text-muted">
-                      <span className="font-mono">{count} blocks</span>
-                      {flow.last_run ? (
-                        <span className="flex items-center gap-1.5">
-                          <JobStateChip state={flow.last_run.state} />
-                          <span>{relativeTime(flow.last_run.created_at)}</span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-display text-[15px] font-medium text-fg">
+                            {flow.name}
+                          </span>
+                          {flow.ai && (
+                            <Chip tone="gold" icon={<Sparkles />}>
+                              AI
+                            </Chip>
+                          )}
+                          {flow.watch_enabled && (
+                            <Chip tone="ok" icon={<FolderInput />}>
+                              Watching
+                            </Chip>
+                          )}
+                          {flow.problems.length > 0 && (
+                            <Chip tone="warn" icon={<AlertTriangle />}>
+                              {flow.problems.length} {flow.problems.length === 1 ? "issue" : "issues"}
+                            </Chip>
+                          )}
                         </span>
-                      ) : (
-                        <span>Updated {relativeTime(flow.updated_at)}</span>
-                      )}
+                        <span className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+                          <span>{flow.description || `${nodes.length} blocks`}</span>
+                          {flow.last_run ? (
+                            <>
+                              <span>·</span>
+                              <JobStateChip state={flow.last_run.state} />
+                              <span>{relativeTime(flow.last_run.created_at)}</span>
+                            </>
+                          ) : (
+                            <span>· Updated {relativeTime(flow.updated_at)}</span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="min-w-0 flex-1 max-md:basis-full">
+                      <StepChain nodes={nodes} />
                     </div>
-                  </button>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<ListChecks />}
+                        onClick={() => onOpen(flow.id, "runs")}
+                      >
+                        Runs
+                      </Button>
+                      <Button size="sm" variant="primary" onClick={() => onOpen(flow.id)}>
+                        Open canvas
+                      </Button>
+                    </div>
+                  </div>
                 );
               })}
             </div>
-          )}
-        </section>
-
-        <section aria-labelledby="recipes-heading" className="grid gap-2.5 pb-2">
-          <h3 id="recipes-heading" className="eyebrow px-0.5">
-            Pre-made recipes ({filteredRecipes.length})
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          )
+        ) : (
+          <div className="grid grid-cols-1 gap-3 pb-2 md:grid-cols-2">
             {filteredRecipes.map((r) => (
-              <button
+              <div
                 key={r.id}
-                type="button"
-                disabled={createFromRecipe.isPending}
-                onClick={() => startFromRecipe(r)}
                 className={clsx(
-                  "group flex flex-col gap-2 rounded-2xl border border-dashed bg-panel/70 p-3.5 text-left transition hover:border-solid hover:bg-panel hover:shadow-widget disabled:opacity-60",
-                  r.ai ? "border-gold/45 hover:border-gold" : "border-line-2 hover:border-cyan/70",
+                  "flex flex-col gap-3 rounded-2xl border bg-panel/88 p-4 shadow-widget transition",
+                  r.ai ? "border-gold/40 hover:border-gold" : "border-line/80 hover:border-cyan/70",
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-display text-[13.5px] font-medium text-fg">{r.name}</span>
-                  {r.ai ? (
-                    <span className="rounded-md border border-gold/40 bg-gold-soft px-1.5 py-0.5 font-mono text-[9.5px] text-gold">
-                      AI
-                    </span>
-                  ) : (
-                    <span className="rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
-                      Edit
-                    </span>
-                  )}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="truncate font-display text-[14.5px] font-medium text-fg">{r.name}</h3>
+                      {r.ai ? (
+                        <Chip tone="gold" icon={<Sparkles />}>
+                          AI
+                        </Chip>
+                      ) : (
+                        <Chip>Edit</Chip>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[12px] text-fg-2">{r.summary}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={r.ai ? "ai" : "primary"}
+                    icon={<Plus />}
+                    loading={createFromRecipe.isPending}
+                    onClick={() => startFromRecipe(r)}
+                  >
+                    Use recipe
+                  </Button>
                 </div>
-                <p className="line-clamp-2 text-[11.5px] text-fg-2">{r.summary}</p>
-                <span className="mt-auto inline-flex items-center gap-1 text-[11.5px] font-medium text-cyan opacity-85 group-hover:opacity-100">
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  Use recipe
-                </span>
-              </button>
+                <StepChain nodes={r.document.nodes ?? []} />
+              </div>
             ))}
           </div>
-        </section>
+        )}
       </div>
     </div>
   );

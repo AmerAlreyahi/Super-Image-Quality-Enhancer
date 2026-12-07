@@ -1,8 +1,8 @@
-import { LayoutDashboard, type LucideIcon, Sparkles, Workflow } from "lucide-react";
+import { Database, LayoutDashboard, type LucideIcon, Package, Sparkles, Workflow } from "lucide-react";
 import type { ComponentType } from "react";
 import { ForgeIcon } from "@/components/ui/Logo";
 
-export type WorkspaceId = "ai-lab" | "flows" | "forge";
+export type WorkspaceId = "ai-lab" | "models" | "flows" | "forge" | "datasets";
 
 export interface Workspace {
   id: WorkspaceId;
@@ -48,6 +48,20 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
+    id: "models",
+    path: "/models",
+    label: "Models",
+    icon: Package,
+    phase: 2,
+    ai: true,
+    summary: "Download, verify, and import ONNX or PyTorch model weights.",
+    capabilities: [
+      "Pre-verified commercial-safe catalog for upscale, denoise, deblur, colorize, and face restoration",
+      "Import custom ONNX weights or inspect your trained Forge models",
+      "Shows checksum status, disk footprint, benchmark PSNR, and CPU speed probe",
+    ],
+  },
+  {
     id: "flows",
     path: "/flows",
     label: "Flows",
@@ -77,6 +91,20 @@ export const WORKSPACES: Workspace[] = [
       "Dataset builder with a visual degradation chain",
       "Live training charts, checkpoints and exact resume",
       "Publish a trained model to AI Lab, or export a checked ONNX file",
+    ],
+  },
+  {
+    id: "datasets",
+    path: "/datasets",
+    label: "Datasets",
+    icon: Database,
+    phase: 5,
+    ai: false,
+    summary: "Build clean image crops and live degradation pipelines for training.",
+    capabilities: [
+      "Create datasets from local folders or uploaded .zip archives",
+      "Preview live blur, noise, JPEG compression, and downscale degradations",
+      "Reuse any dataset directly across your Forge model architectures",
     ],
   },
 ];

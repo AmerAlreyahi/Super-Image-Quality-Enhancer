@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, lazyRouteComponent } from "@tanstack/react-router";
+import type { DatasetsSearch } from "@/features/datasets/DatasetsPage";
 import type { FlowsSearch } from "@/features/flows/FlowsPage";
 import type { ForgeSearch } from "@/features/forge/ForgePage";
 import { JobsPage } from "@/features/jobs/JobsPage";
@@ -33,6 +34,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/models",
+    component: lazyRouteComponent(() => import("@/features/models/ModelsPage"), "ModelsPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/flows",
     validateSearch: (search: Record<string, unknown>): FlowsSearch => {
       const out: FlowsSearch = {};
@@ -55,6 +61,14 @@ const routeTree = rootRoute.addChildren([
       return out;
     },
     component: lazyRouteComponent(() => import("@/features/forge/ForgePage"), "ForgePage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/datasets",
+    validateSearch: (search: Record<string, unknown>): DatasetsSearch => ({
+      ...(typeof search.dataset === "string" && search.dataset ? { dataset: search.dataset } : {}),
+    }),
+    component: lazyRouteComponent(() => import("@/features/datasets/DatasetsPage"), "DatasetsPage"),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/jobs", component: JobsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage }),
