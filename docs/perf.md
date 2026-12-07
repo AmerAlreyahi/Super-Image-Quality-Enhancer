@@ -128,3 +128,15 @@ Notes:
 - SQLite idle verification sampled `/data/siqe.db`, `siqe.db-shm`, and `siqe.db-wal` inside the running `siqe` container across 15 s idle: exact `mtime_ns` and file sizes remained unchanged (0 bytes written).
 - `POST /api/jobs/self-test` ran CPU + lazy GPU subprocess checks to `succeeded` in 1.219 s total (`All checks passed · No PyTorch` on this CPU image).
 - `siqe-cuda` GPU image build and RTX 3090 benchmarks remain **unverified** on this WSL2 host (lacks host CUDA libs).
+
+## 10. S4 Performance Optimizations (Before → After)
+
+Implemented and unit-tested (`tests/unit/test_s4_perf.py`) for ONNX Runtime CUDA acceleration, warm LRU caching, optional `torch.compile`, and overlapped CPU/GPU tiling:
+
+| Optimization | Scope & Behaviour | Measured Delta (CPU / synthetic) | GPU Status (RTX 3090) |
+|---|---|---|---|
+| **Pipelined tiling (`run_tiled(..., prefetch=True)`)** | Single-worker background thread overlaps next-batch tile decode/pad with `backend.forward`; resets cleanly on OOM ladder | **0.5384 s → 0.3575 s** (**33.6% faster**, **1.51×** on 16-tile 256×256 benchmark with 20 ms read / 25 ms forward) | Expected higher overlap on RTX 3090 (**unverified** on WSL2) |
+| **Warm LRU model pool (`siqe.ai.pool.ModelPool`)** | Keeps `SIQE_WARM_MODEL_POOL_SIZE` (default `2`) loaded `TorchBackend` instances in the GPU subprocess, avoiding disk reloads when alternating models | Warm hit eliminates repeat checkpoint disk I/O and state_dict loading | CUDA warm VRAM residency **unverified** on WSL2 |
+| **ONNX Runtime CUDA / TensorRT EP (`select_ort_providers`)** | Selects `CUDAExecutionProvider` (and opt-in `TensorrtExecutionProvider` when `SIQE_ORT_TENSORRT=true`) with automatic `CPUExecutionProvider` fallback and `OnnxBackend.to_cpu()` | Verified provider precedence and fallback in unit tests | ISNet / LaMa / NAFNet / user ONNX CUDA & TRT speedups **unverified** on WSL2 |
+| **Opt-in `torch.compile` (`SIQE_TORCH_COMPILE=true`)** | Wraps CUDA `TorchBackend` modules with `torch.compile(mode="reduce-overhead")`, guarded off by default pending ≥ 1.5× verification | Guarded fallback verified | RTX 3090 speedup vs fp16 baseline **unverified** on WSL2 |
+| **CLIP batch throughput (100k thumbnails)** | — | — | **unverified** (CLIP weights not cached locally / no CUDA on WSL2) |

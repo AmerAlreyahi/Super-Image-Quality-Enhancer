@@ -42,6 +42,20 @@ class Settings(BaseSettings):
         default=10.0,
         description="Minutes of inactivity before the lazy GPU worker subprocess exits.",
     )
+    warm_model_pool_size: int = Field(
+        default=2,
+        ge=1,
+        le=8,
+        description="Maximum number of PyTorch models kept warm in the GPU worker subprocess.",
+    )
+    ort_tensorrt: bool = Field(
+        default=False,
+        description="Enable ONNX Runtime TensorrtExecutionProvider when available on CUDA.",
+    )
+    torch_compile: bool = Field(
+        default=False,
+        description="Opt in to torch.compile(mode='reduce-overhead') for PyTorch models on CUDA.",
+    )
 
     # Resource limits (see docs/robustness.md)
     max_input_megapixels: int = 250

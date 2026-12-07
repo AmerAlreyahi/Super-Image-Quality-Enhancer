@@ -17,6 +17,7 @@ This module needs only numpy; the model is behind the small ``Backend`` protocol
 import math
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -156,6 +157,21 @@ class Cancelled(Exception):
     """Raised between batches when ``should_stop`` returns true."""
 
 
+def _prepare_batch(
+    cores: list[Rect],
+    width: int,
+    height: int,
+    context: int,
+    multiple: int,
+    tile: int,
+    read: ReadRegion,
+) -> tuple[list[Window], np.ndarray]:
+    size = padded_size(tile, context, multiple)
+    windows = [window_for(c, width, height, context, size) for c in cores]
+    inputs = np.stack([pad_hwc(read(w.source), w.pad).transpose(2, 0, 1) for w in windows])
+    return windows, np.ascontiguousarray(inputs, dtype=np.float32)
+
+
 def run_tiled(
     *,
     width: int,
@@ -168,6 +184,7 @@ def run_tiled(
     done: set[Rect] | None = None,
     on_progress: Callable[[float, set[Rect], TileSettings], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    prefetch: bool = True,
 ) -> TiledResult:
     """Run ``backend`` over the whole image in tiles. ``done`` holds cores already written."""
     s = TileSettings(**settings.__dict__)
@@ -183,50 +200,65 @@ def run_tiled(
     retried = False
     start = time.perf_counter()
 
-    while queue:
-        if should_stop and should_stop():
-            raise Cancelled
-        size = padded_size(s.tile, s.context, s.multiple)
-        cores = queue[: s.batch]
-        windows = [window_for(c, width, height, s.context, size) for c in cores]
-        inputs = np.stack([pad_hwc(read(w.source), w.pad).transpose(2, 0, 1) for w in windows])
-        try:
-            outputs = backend.forward(np.ascontiguousarray(inputs, dtype=np.float32))
-        except Exception as exc:
-            if not is_oom_error(exc):
-                raise
-            del inputs
-            backend.release()
-            step = _next_step(s, backend, retried)
-            if step is None:
-                raise InsufficientMemoryError(
-                    f"Out of memory even with {s.tile} px tiles on the {backend.device}; "
-                    "close other programs using the GPU or try a smaller image."
-                ) from exc
-            retried = step.kind == "retry"
-            if step.kind == "tile":
-                queue = [piece for r in queue for piece in grid(r, s.tile)]
-            elif step.kind == "cpu":
-                result.device = backend.device
-            log.warning("tiling.fallback", kind=step.kind, detail=step.detail)
-            result.steps.append(step)
-            continue
-        retried = False
-        bad = ~np.isfinite(outputs)
-        if bad.any():
-            result.nonfinite += int(bad.sum())
-            outputs = np.nan_to_num(outputs, nan=0.0, posinf=1.0, neginf=0.0)
-        for window, out in zip(windows, outputs, strict=True):
-            ox, oy = window.core_offset
-            c = window.core
-            core = out[:, oy * scale : (oy + c.h) * scale, ox * scale : (ox + c.w) * scale]
-            write(c, core.transpose(1, 2, 0))
-            finished.add(c)
-            done_area += c.area
-        queue = queue[len(cores) :]
-        result.tiles_run += len(cores)
-        if on_progress:
-            on_progress(done_area / total, finished, s)
+    executor = ThreadPoolExecutor(max_workers=1) if prefetch else None
+    prefetched: Future[tuple[list[Window], np.ndarray]] | None = None
+    try:
+        while queue:
+            if should_stop and should_stop():
+                raise Cancelled
+            cores = queue[: s.batch]
+            if prefetched is not None:
+                windows, inputs = prefetched.result()
+                prefetched = None
+            else:
+                windows, inputs = _prepare_batch(cores, width, height, s.context, s.multiple, s.tile, read)
+            remaining = queue[len(cores) :]
+            if executor is not None and remaining and not retried:
+                next_cores = remaining[: s.batch]
+                prefetched = executor.submit(
+                    _prepare_batch, next_cores, width, height, s.context, s.multiple, s.tile, read
+                )
+            try:
+                outputs = backend.forward(inputs)
+            except Exception as exc:
+                prefetched = None
+                if not is_oom_error(exc):
+                    raise
+                del inputs
+                backend.release()
+                step = _next_step(s, backend, retried)
+                if step is None:
+                    raise InsufficientMemoryError(
+                        f"Out of memory even with {s.tile} px tiles on the {backend.device}; "
+                        "close other programs using the GPU or try a smaller image."
+                    ) from exc
+                retried = step.kind == "retry"
+                if step.kind == "tile":
+                    queue = [piece for r in queue for piece in grid(r, s.tile)]
+                elif step.kind == "cpu":
+                    result.device = backend.device
+                log.warning("tiling.fallback", kind=step.kind, detail=step.detail)
+                result.steps.append(step)
+                continue
+            retried = False
+            bad = ~np.isfinite(outputs)
+            if bad.any():
+                result.nonfinite += int(bad.sum())
+                outputs = np.nan_to_num(outputs, nan=0.0, posinf=1.0, neginf=0.0)
+            for window, out in zip(windows, outputs, strict=True):
+                ox, oy = window.core_offset
+                c = window.core
+                core = out[:, oy * scale : (oy + c.h) * scale, ox * scale : (ox + c.w) * scale]
+                write(c, core.transpose(1, 2, 0))
+                finished.add(c)
+                done_area += c.area
+            queue = remaining
+            result.tiles_run += len(cores)
+            if on_progress:
+                on_progress(done_area / total, finished, s)
+    finally:
+        if executor is not None:
+            executor.shutdown(wait=False)
 
     result.seconds = time.perf_counter() - start
     return result

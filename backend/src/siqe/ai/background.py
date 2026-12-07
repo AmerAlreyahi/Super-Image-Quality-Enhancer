@@ -13,19 +13,21 @@ import numpy as np
 import onnxruntime as ort
 import pyvips
 
+from siqe.ai.onnx_model import select_ort_providers
 from siqe.imaging.io import open_image
 from siqe.imaging.working import to_working
 
 SIZE = 1024
-_sessions: dict[str, Any] = {}
+_sessions: dict[tuple[str, str], Any] = {}
 
 
-def session(model_path: Path) -> Any:
-    key = str(model_path)
+def session(model_path: Path, *, device: str = "auto") -> Any:
+    key = (str(model_path), device)
     if key not in _sessions:
         options = ort.SessionOptions()
         options.log_severity_level = 3
-        _sessions[key] = ort.InferenceSession(key, options, providers=["CPUExecutionProvider"])
+        providers = select_ort_providers(device)
+        _sessions[key] = ort.InferenceSession(str(model_path), options, providers=providers)
     return _sessions[key]
 
 

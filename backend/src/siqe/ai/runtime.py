@@ -123,11 +123,16 @@ def load_forge(path: Path, info: dict[str, Any]) -> LoadedModel:
 class TorchBackend:
     """``siqe.ai.tiling.Backend`` for a PyTorch module."""
 
-    def __init__(self, model: LoadedModel, device: Device, *, half: bool = True) -> None:
+    def __init__(
+        self, model: LoadedModel, device: Device, *, half: bool = True, compile_model: bool = False
+    ) -> None:
         self.model = model
         self.device: str = device
         self.half = half and model.half_ok and device == "cuda"
         model.module.to(device)
+        if compile_model and device == "cuda" and hasattr(torch, "compile"):
+            with contextlib.suppress(Exception):
+                model.module = torch.compile(model.module, mode="reduce-overhead")
 
     def forward(self, batch: np.ndarray) -> np.ndarray:
         with torch.inference_mode():

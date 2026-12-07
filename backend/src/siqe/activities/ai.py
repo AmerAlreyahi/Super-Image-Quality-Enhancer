@@ -19,6 +19,7 @@ from siqe.ai.governor import Calibration, choose_settings, cpu_settings
 from siqe.ai.manifest import FACE_MODEL_ID, ModelSpec
 from siqe.ai.oom import InsufficientMemoryError
 from siqe.ai.plan import device_key
+from siqe.ai.pool import ModelPool
 from siqe.ai.registry import file_path, forge_info, get_row, get_spec, require_installed, weights_path
 from siqe.ai.tiling import Rect, TileSettings
 from siqe.assets.records import get_asset, megapixel_limit, publish_asset
@@ -90,30 +91,50 @@ async def _source(request: AiRunRequest) -> tuple[ModelSpec, Path, int | None, i
 
 # --------------------------------------------------------------------- GPU worker
 
-_loaded: dict[str, Any] = {}
+_torch_pool: ModelPool[Any] | None = None
+
+
+def _get_pool() -> ModelPool[Any]:
+    global _torch_pool
+    if _torch_pool is None:
+        _torch_pool = ModelPool(max_models=get_settings().warm_model_pool_size)
+    return _torch_pool
+
+
+def _release_backend(backend: Any) -> None:
+    if hasattr(backend, "release"):
+        backend.release()
 
 
 def _backend(spec: ModelSpec, device: str) -> Any:
-    """Load (or reuse) the model. Only one stays loaded, so models never compete for VRAM."""
+    """Load (or reuse) a model from the bounded warm LRU pool."""
     from siqe.ai import runtime
 
+    pool = _get_pool()
     key = f"{spec.id}:{device}"
-    cached = _loaded.get(key)
-    if cached is not None and cached.device == device:
-        return cached
-    for old in list(_loaded):
-        _loaded.pop(old).release()
-    path = weights_path(spec)
-    if spec.arch == "forge":
-        model = runtime.load_forge(path, forge_info(spec.id))
-    elif spec.arch == "siqe_classic":
-        model = runtime.load_siqe_classic(path)
-    else:
-        model = runtime.load_spandrel(path)
-    if model.scale != spec.scale:
-        raise AppError("model.unexpected", f"{spec.name} has scale ×{model.scale}, expected ×{spec.scale}.")
-    backend = runtime.TorchBackend(model, device)  # type: ignore[arg-type]
-    _loaded[key] = backend
+
+    def _load() -> Any:
+        path = weights_path(spec)
+        if spec.arch == "forge":
+            model = runtime.load_forge(path, forge_info(spec.id))
+        elif spec.arch == "siqe_classic":
+            model = runtime.load_siqe_classic(path)
+        else:
+            model = runtime.load_spandrel(path)
+        if model.scale != spec.scale:
+            raise AppError(
+                "model.unexpected", f"{spec.name} has scale ×{model.scale}, expected ×{spec.scale}."
+            )
+        return runtime.TorchBackend(
+            model,
+            device,  # type: ignore[arg-type]
+            compile_model=get_settings().torch_compile,
+        )
+
+    backend = pool.get_or_load(key, _load, size_bytes=spec.size_bytes, on_evict=_release_backend)
+    if backend.device != device:
+        pool.remove(key, on_evict=_release_backend)
+        backend = pool.get_or_load(key, _load, size_bytes=spec.size_bytes, on_evict=_release_backend)
     return backend
 
 
@@ -285,7 +306,9 @@ async def run_model_file(
     finally:
         backend.release()
     if backend.device != device:
-        _loaded.clear()  # it fell back to the CPU; load fresh next time
+        _get_pool().remove(
+            f"{spec.id}:{device}", on_evict=_release_backend
+        )  # fell back to CPU; drop warm slot
     await _save_model_stats(spec, key, calibration=calibration, used=out.tiled.settings)
     return {
         "path": str(out.path),
