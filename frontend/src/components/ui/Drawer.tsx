@@ -50,21 +50,21 @@ export function Drawer({
         tabIndex={-1}
         className="animate-drawer-in liquid-glass-strong relative flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-3xl border outline-none"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3.5">
-          <h2 id={titleId} className="min-w-0 text-[15px] font-semibold">
+        <header className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
+          <h2 id={titleId} className="min-w-0 font-display text-[15px] font-semibold">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-muted hover:bg-panel-2 hover:text-fg"
+            className="grid size-8 place-items-center rounded-2xl text-muted transition hover:bg-panel-2/80 hover:text-fg"
             aria-label="Close"
           >
             <X className="size-4" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <footer className="border-t border-line/80 px-5 py-3">{footer}</footer>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-5">{children}</div>
+        {footer && <footer className="px-5 py-3.5">{footer}</footer>}
       </div>
     </div>
   );

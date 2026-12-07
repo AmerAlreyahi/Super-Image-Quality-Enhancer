@@ -12,15 +12,7 @@ function token(name: string): string {
 }
 
 /** Paint over what to erase. The preview fits the stage; strokes are kept in image units. */
-export function EraseCanvas({
-  asset,
-  floatingChrome = false,
-  filmstripOpen = false,
-}: {
-  asset: Asset;
-  floatingChrome?: boolean;
-  filmstripOpen?: boolean;
-}) {
+export function EraseCanvas({ asset }: { asset: Asset }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [rect, setRect] = useState({ x: 0, y: 0, w: 0, h: 0 });
@@ -88,7 +80,7 @@ export function EraseCanvas({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: brush context menu mirrors Undo, Clear, and brush size controls
     <div
-      className="relative min-h-0 overflow-hidden bg-stage"
+      className="relative size-full min-h-0 overflow-hidden bg-transparent"
       data-testid="erase-canvas"
       onContextMenu={(e) => {
         openContextMenu(e, [
@@ -154,12 +146,7 @@ export function EraseCanvas({
           </>
         )}
       </div>
-      <div
-        className={clsx(
-          "liquid-glass absolute left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border px-3 py-1.5 text-[12px] transition-all duration-200",
-          floatingChrome && filmstripOpen ? "bottom-3 lg:bottom-[94px]" : "bottom-3",
-        )}
-      >
+      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border px-3 py-1.5 text-[12px]">
         <Brush className="size-3.5 text-gold" aria-hidden="true" />
         <span className="text-fg-2 max-sm:sr-only">Paint over what to remove</span>
         <fieldset className="flex rounded-xl border border-line p-0.5">

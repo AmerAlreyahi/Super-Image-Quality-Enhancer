@@ -58,17 +58,11 @@ export function DeepCompare({
   after,
   mode,
   onModeChange,
-  floatingChrome = false,
-  toolsOpen = false,
-  filmstripOpen = false,
 }: {
   before: Asset;
   after: Asset | null;
   mode: CompareMode;
   onModeChange?: (mode: CompareMode) => void;
-  floatingChrome?: boolean;
-  toolsOpen?: boolean;
-  filmstripOpen?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const leftHost = useRef<HTMLDivElement>(null);
@@ -212,7 +206,7 @@ export function DeepCompare({
 
   const tool =
     "grid size-7 place-items-center rounded-xl text-fg-2 transition hover:bg-panel-2/80 hover:text-fg active:scale-95 [&_svg]:size-3.5";
-  const checker = after?.has_alpha ? "checker" : "bg-stage";
+  const checker = after?.has_alpha ? "checker" : "bg-transparent";
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: viewer context menu mirrors zoom, compare, and download toolbar controls
     <div
@@ -275,9 +269,17 @@ export function DeepCompare({
       }}
     >
       {side ? (
-        <div className="grid size-full grid-cols-2 gap-0.5 bg-line">
-          <div ref={leftHost} className={clsx("relative min-h-0", "bg-stage")} data-testid="compare-before" />
-          <div ref={rightHost} className={clsx("relative min-h-0", checker)} data-testid="compare-after" />
+        <div className="grid size-full grid-cols-2 gap-2">
+          <div
+            ref={leftHost}
+            className="relative min-h-0 overflow-hidden rounded-2xl border border-line/60 bg-transparent"
+            data-testid="compare-before"
+          />
+          <div
+            ref={rightHost}
+            className={clsx("relative min-h-0 overflow-hidden rounded-2xl border border-line/60", checker)}
+            data-testid="compare-after"
+          />
         </div>
       ) : (
         <div ref={host} className={clsx("absolute inset-0", checker)} data-testid="compare" />
@@ -285,23 +287,13 @@ export function DeepCompare({
 
       {after && (mode === "split" || side) && (
         <>
-          <span
-            className={clsx(
-              "liquid-glass pointer-events-none absolute left-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-fg uppercase",
-              floatingChrome ? "top-16 max-lg:top-14" : "top-3",
-            )}
-          >
+          <span className="liquid-glass pointer-events-none absolute top-3 left-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-fg uppercase">
             Before
           </span>
           <span
             className={clsx(
-              "liquid-glass pointer-events-none absolute rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-gold uppercase transition-all duration-200",
-              floatingChrome ? "top-16 max-lg:top-14" : "top-3",
-              side
-                ? "left-[calc(50%+12px)]"
-                : floatingChrome && toolsOpen
-                  ? "lg:right-[368px] right-3"
-                  : "right-3",
+              "liquid-glass pointer-events-none absolute top-3 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium tracking-wider text-gold uppercase",
+              side ? "left-[calc(50%+12px)]" : "right-3",
             )}
           >
             After
@@ -329,12 +321,7 @@ export function DeepCompare({
         </div>
       )}
 
-      <div
-        className={clsx(
-          "liquid-glass absolute bottom-3 flex items-center gap-0.5 rounded-2xl border p-1 transition-all duration-200",
-          floatingChrome && toolsOpen ? "right-3 lg:right-[368px]" : "right-3",
-        )}
-      >
+      <div className="liquid-glass absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-2xl border p-1">
         <span className="px-2 font-mono text-[11px] font-medium text-fg tabular-nums">
           {zoom ? `${Math.round(zoom * 100)}%` : "…"}
         </span>
@@ -357,12 +344,7 @@ export function DeepCompare({
         </button>
       </div>
       {after && mode === "split" && (
-        <label
-          className={clsx(
-            "liquid-glass absolute left-3 flex items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-[11px] font-medium text-fg transition-all duration-200",
-            floatingChrome && filmstripOpen ? "bottom-3 lg:bottom-[94px]" : "bottom-3",
-          )}
-        >
+        <label className="liquid-glass absolute bottom-14 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-[11px] font-medium text-fg">
           Divider
           <input
             type="range"
