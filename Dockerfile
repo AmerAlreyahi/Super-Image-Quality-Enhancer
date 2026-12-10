@@ -9,7 +9,7 @@
 
 ARG PYTHON_IMAGE=python:3.12-slim
 
-FROM node:24-alpine AS web-build
+FROM node:25-alpine AS web-build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
