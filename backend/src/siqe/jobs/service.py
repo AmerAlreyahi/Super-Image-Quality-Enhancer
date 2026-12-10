@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import json
 import shutil
+import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -16,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from siqe.core.config import Settings
 from siqe.core.errors import AppError
 from siqe.db.base import utcnow
-from siqe.db.models import Job, JobState, V1Idempotency
+from siqe.db.models import ForgeDataset, Job, JobState, V1Idempotency, V1Input
 from siqe.jobs.records import get_job
 from siqe.jobs.scheduler import JobScheduler
 from siqe.storage.v1 import v1_output_dir
@@ -178,13 +179,54 @@ def _scan_output_uuids(outputs_root: Path) -> list[tuple[uuid.UUID, Path]]:
     return out
 
 
+def _unlink_expired_inputs(inputs_root: Path, paths: list[str]) -> int:
+    if not paths:
+        return 0
+    resolved_root = inputs_root.resolve()
+    removed = 0
+    for raw_path in paths:
+        try:
+            target = Path(raw_path).resolve()
+            if resolved_root in target.parents and target.is_file():
+                target.unlink(missing_ok=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def _unlink_orphan_zips(uploads_dir: Path, referenced_names: set[str], older_than_seconds: float) -> int:
+    if not uploads_dir.is_dir():
+        return 0
+    cutoff = time.time() - older_than_seconds
+    removed = 0
+    for entry in uploads_dir.iterdir():
+        try:
+            if not entry.is_file():
+                continue
+            if entry.name in referenced_names:
+                continue
+            if entry.stat().st_mtime < cutoff:
+                entry.unlink(missing_ok=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
 async def cleanup_expired_v1(session: AsyncSession, data_dir: Path, retention_days: int) -> dict[str, int]:
-    """Purge expired idempotency keys and expired v1 job output directories."""
+    """Purge expired idempotency keys, expired v1 inputs, and expired v1 job output directories."""
     now = utcnow()
     idem_res = await session.execute(delete(V1Idempotency).where(V1Idempotency.expires_at < now))
     idempotency_deleted = int(getattr(idem_res, "rowcount", 0) or 0)
 
-    outputs_removed = 0
+    expired_input_paths = list(
+        (await session.execute(select(V1Input.storage_path).where(V1Input.expires_at < now))).scalars()
+    )
+    if expired_input_paths:
+        await session.execute(delete(V1Input).where(V1Input.expires_at < now))
+
+    expired_output_dirs: list[Path] = []
     if retention_days > 0:
         outputs_root = data_dir / "v1" / "outputs"
         candidates = await asyncio.to_thread(_scan_output_uuids, outputs_root)
@@ -197,10 +239,42 @@ async def cleanup_expired_v1(session: AsyncSession, data_dir: Path, retention_da
                 for job in rows
                 if job.state.is_final and job.finished_at is not None and job.finished_at < cutoff
             }
-            for jid, folder in candidates:
-                if jid in expired_ids:
-                    await asyncio.to_thread(shutil.rmtree, folder, True)
-                    outputs_removed += 1
+            expired_output_dirs = [folder for jid, folder in candidates if jid in expired_ids]
 
     await session.commit()
-    return {"idempotency_deleted": idempotency_deleted, "outputs_removed": outputs_removed}
+
+    inputs_removed = await asyncio.to_thread(
+        _unlink_expired_inputs, data_dir / "v1" / "inputs", expired_input_paths
+    )
+    outputs_removed = 0
+    for folder in expired_output_dirs:
+        await asyncio.to_thread(shutil.rmtree, folder, True)
+        outputs_removed += 1
+
+    return {
+        "idempotency_deleted": idempotency_deleted,
+        "inputs_removed": inputs_removed,
+        "outputs_removed": outputs_removed,
+    }
+
+
+async def cleanup_orphaned_dataset_zips(
+    session: AsyncSession, data_dir: Path, older_than_seconds: float = 6 * 3600
+) -> int:
+    """Remove abandoned uploaded dataset .zip archives not referenced by any ForgeDataset."""
+    uploads_dir = data_dir / "dataset_uploads"
+    if not await asyncio.to_thread(uploads_dir.is_dir):
+        return 0
+    sources: list[dict[str, Any]] = list((await session.execute(select(ForgeDataset.source))).scalars())
+    referenced_names: set[str] = set()
+    for src in sources:
+        if not isinstance(src, dict) or src.get("kind") != "zip":
+            continue
+        zip_key = src.get("zip_key")
+        if not zip_key:
+            continue
+        try:
+            referenced_names.add(f"{uuid.UUID(str(zip_key).strip()).hex}.zip")
+        except ValueError:
+            continue
+    return await asyncio.to_thread(_unlink_orphan_zips, uploads_dir, referenced_names, older_than_seconds)

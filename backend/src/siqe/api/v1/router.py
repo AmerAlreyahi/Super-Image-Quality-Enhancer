@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import contextlib
 import hashlib
 import json
 import re
@@ -17,6 +18,7 @@ import numpy as np
 from fastapi import APIRouter, File, Form, Header, Query, Request, Response, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.activities.ai import TORCH_ARCHS, V1AiRunRequest
@@ -262,9 +264,18 @@ async def v1_capabilities(
         for task_name, models_list in by_task.items()
     ]
     roots = parse_path_roots(settings.path_roots)
-    analyze = ["tags", "faces"] if settings.fake_models else (["tags"] if embedder.installed() else [])
-    if not settings.fake_models and detector_ready():
-        analyze.append("faces")
+    if settings.fake_models:
+        analyze = ["tags", "faces"]
+    else:
+        tags_ready, faces_ready = await asyncio.gather(
+            asyncio.to_thread(embedder.installed),
+            asyncio.to_thread(detector_ready),
+        )
+        analyze = []
+        if tags_ready:
+            analyze.append("tags")
+        if faces_ready:
+            analyze.append("faces")
 
     instance_id = hashlib.sha256(str(settings.data_dir.resolve()).encode()).hexdigest()[:12]
     payload = V1CapabilitiesOut(
@@ -316,6 +327,14 @@ async def v1_head_input(input_id: str, session: SessionDep) -> Response:
     return Response(status_code=status.HTTP_200_OK)
 
 
+def _place_input_file(staged_path: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        staged_path.unlink(missing_ok=True)
+    else:
+        staged_path.replace(target)
+
+
 @router.put(
     "/inputs/{input_id}",
     response_model=V1InputOut,
@@ -331,7 +350,7 @@ async def v1_put_input(
 ) -> V1InputOut:
     expected_sha = _parse_sha(input_id)
     store = get_store()
-    store.ensure_space(settings)
+    await asyncio.to_thread(store.ensure_space, settings)
     staged = await store.receive(request.stream(), settings.max_upload_mb * 1024 * 1024)
     try:
         if staged.sha256 != expected_sha:
@@ -345,43 +364,51 @@ async def v1_put_input(
         info = await asyncio.to_thread(inspect, staged.path, max_megapixels=settings.max_input_megapixels)
         ext = OUTPUT_FORMATS[info.format].extension if info.format in OUTPUT_FORMATS else f".{info.format}"
         target = v1_input_path(settings.data_dir, expected_sha, ext)
-        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-        if target.exists():
-            await asyncio.to_thread(staged.path.unlink, missing_ok=True)
-        else:
-            await asyncio.to_thread(staged.path.replace, target)
+        await asyncio.to_thread(_place_input_file, staged.path, target)
     except BaseException:
         await asyncio.to_thread(staged.path.unlink, missing_ok=True)
         raise
 
     w, h = info.oriented_size
     expires_at = utcnow() + timedelta(hours=settings.input_retention_hours)
+
+    def _apply_v1_input(entry: V1Input) -> None:
+        entry.width = w
+        entry.height = h
+        entry.format = info.format
+        entry.bit_depth = info.bit_depth
+        entry.has_alpha = info.has_alpha
+        entry.size_bytes = staged.size_bytes
+        entry.extension = ext
+        entry.storage_path = str(target)
+        entry.expires_at = expires_at
+
     row = (await session.execute(select(V1Input).where(V1Input.sha256 == expected_sha))).scalar_one_or_none()
     if row is None:
-        row = V1Input(
-            sha256=expected_sha,
-            width=w,
-            height=h,
-            format=info.format,
-            bit_depth=info.bit_depth,
-            has_alpha=info.has_alpha,
-            size_bytes=staged.size_bytes,
-            extension=ext,
-            storage_path=str(target),
-            expires_at=expires_at,
-        )
-        session.add(row)
+        try:
+            nested = session.begin_nested() if hasattr(session, "begin_nested") else contextlib.nullcontext()
+            async with nested:
+                row = V1Input(
+                    sha256=expected_sha,
+                    width=w,
+                    height=h,
+                    format=info.format,
+                    bit_depth=info.bit_depth,
+                    has_alpha=info.has_alpha,
+                    size_bytes=staged.size_bytes,
+                    extension=ext,
+                    storage_path=str(target),
+                    expires_at=expires_at,
+                )
+                session.add(row)
+                await session.flush()
+        except IntegrityError:
+            row = (await session.execute(select(V1Input).where(V1Input.sha256 == expected_sha))).scalar_one()
+            _apply_v1_input(row)
+            await session.flush()
     else:
-        row.width = w
-        row.height = h
-        row.format = info.format
-        row.bit_depth = info.bit_depth
-        row.has_alpha = info.has_alpha
-        row.size_bytes = staged.size_bytes
-        row.extension = ext
-        row.storage_path = str(target)
-        row.expires_at = expires_at
-    await session.flush()
+        _apply_v1_input(row)
+        await session.flush()
     return V1InputOut(
         id=f"sha256:{expected_sha}",
         width=w,

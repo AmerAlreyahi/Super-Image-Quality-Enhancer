@@ -1,13 +1,15 @@
 """API keys and signing in with one (when ``SIQE_API_AUTH=keys``)."""
 
+import time
 import uuid
+from collections import deque
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from siqe.api.deps import SessionDep, SettingsDep
 from siqe.api.schemas import ApiKeyCreatedOut, ApiKeyIn, ApiKeyOut, AuthStatusOut, SignInIn
-from siqe.auth.keys import check, create_key, forget
+from siqe.auth.keys import check, create_key, forget, require_scope
 from siqe.auth.middleware import COOKIE, credential
 from siqe.core.errors import AppError, NotFoundError
 from siqe.db.base import utcnow
@@ -16,6 +18,71 @@ from siqe.db.models import ApiKey
 router = APIRouter(tags=["access"])
 
 COOKIE_DAYS = 90
+SIGNIN_MAX_FAILURES = 10
+SIGNIN_WINDOW_SECONDS = 300.0
+_SIGNIN_MAX_TRACKED_IPS = 2048
+_failed_sign_ins: dict[str, deque[float]] = {}
+
+
+def reset_sign_in_limiter() -> None:
+    """Clear tracked failed sign-in attempts (primarily for tests)."""
+    _failed_sign_ins.clear()
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _is_https(request: Request) -> bool:
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+def _prune_sign_in_failures(ip: str, now: float) -> deque[float] | None:
+    attempts = _failed_sign_ins.get(ip)
+    if attempts is None:
+        return None
+    cutoff = now - SIGNIN_WINDOW_SECONDS
+    while attempts and attempts[0] <= cutoff:
+        attempts.popleft()
+    if not attempts:
+        _failed_sign_ins.pop(ip, None)
+        return None
+    return attempts
+
+
+def _check_sign_in_rate(ip: str) -> None:
+    now = time.monotonic()
+    attempts = _prune_sign_in_failures(ip, now)
+    if attempts is not None and len(attempts) >= SIGNIN_MAX_FAILURES:
+        raise AppError(
+            "auth.rate_limited",
+            "Too many failed sign-in attempts. Try again in a few minutes.",
+            status=429,
+            title="Too many attempts",
+            fix="Wait a few minutes, then check your key with `siqe keys list`.",
+            retryable=True,
+        )
+
+
+def _record_sign_in_failure(ip: str) -> None:
+    now = time.monotonic()
+    attempts = _prune_sign_in_failures(ip, now)
+    if attempts is None:
+        if len(_failed_sign_ins) >= _SIGNIN_MAX_TRACKED_IPS:
+            cutoff = now - SIGNIN_WINDOW_SECONDS
+            stale_ips = [k for k, v in _failed_sign_ins.items() if not v or v[-1] <= cutoff]
+            for k in stale_ips:
+                _failed_sign_ins.pop(k, None)
+            while len(_failed_sign_ins) >= _SIGNIN_MAX_TRACKED_IPS:
+                oldest_ip = next(iter(_failed_sign_ins))
+                _failed_sign_ins.pop(oldest_ip, None)
+        attempts = deque()
+        _failed_sign_ins[ip] = attempts
+    attempts.append(now)
+
+
+def _clear_sign_in_failures(ip: str) -> None:
+    _failed_sign_ins.pop(ip, None)
 
 
 def _key_out(key: ApiKey) -> ApiKeyOut:
@@ -40,8 +107,12 @@ async def auth_status(request: Request, session: SessionDep, settings: SettingsD
 async def sign_in(
     body: SignInIn, request: Request, response: Response, session: SessionDep, settings: SettingsDep
 ) -> AuthStatusOut:
-    found = await check(session, body.key.strip())
+    ip = _client_ip(request)
+    _check_sign_in_rate(ip)
+    key_secret = body.key.strip()
+    found = await check(session, key_secret)
     if found is None:
+        _record_sign_in_failure(ip)
         raise AppError(
             "auth.invalid_key",
             "That API key isn't valid. It may have been revoked.",
@@ -49,14 +120,14 @@ async def sign_in(
             title="Key not accepted",
             fix="Check you copied the whole key, or create a new one with `siqe keys create`.",
         )
-    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    _clear_sign_in_failures(ip)
     response.set_cookie(
         COOKIE,
-        body.key.strip(),
+        key_secret,
         max_age=COOKIE_DAYS * 86400,
         httponly=True,
         samesite="strict",
-        secure=secure,
+        secure=_is_https(request),
         path="/api",
     )
     return AuthStatusOut(mode=settings.api_auth, signed_in=True, key_name=found.name)
@@ -68,13 +139,18 @@ async def sign_in(
     response_class=Response,
     summary="Sign this browser out",
 )
-async def sign_out() -> Response:
+async def sign_out(request: Request) -> Response:
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    response.delete_cookie(COOKIE, path="/api", httponly=True, samesite="strict")
+    response.delete_cookie(COOKIE, path="/api", httponly=True, samesite="strict", secure=_is_https(request))
     return response
 
 
-@router.get("/keys", response_model=list[ApiKeyOut], summary="API keys, newest first")
+@router.get(
+    "/keys",
+    response_model=list[ApiKeyOut],
+    dependencies=[require_scope("admin")],
+    summary="API keys, newest first",
+)
 async def list_keys(session: SessionDep) -> list[ApiKeyOut]:
     keys = (await session.execute(select(ApiKey).order_by(ApiKey.created_at.desc()))).scalars()
     return [_key_out(k) for k in keys]
@@ -84,6 +160,7 @@ async def list_keys(session: SessionDep) -> list[ApiKeyOut]:
     "/keys",
     response_model=ApiKeyCreatedOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_scope("admin")],
     summary="Create an API key (the key is shown only in this response)",
 )
 async def new_key(body: ApiKeyIn, session: SessionDep) -> ApiKeyCreatedOut:
@@ -96,6 +173,7 @@ async def new_key(body: ApiKeyIn, session: SessionDep) -> ApiKeyCreatedOut:
     "/keys/{key_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[require_scope("admin")],
     summary="Revoke an API key; anything using it stops working",
 )
 async def revoke_key(

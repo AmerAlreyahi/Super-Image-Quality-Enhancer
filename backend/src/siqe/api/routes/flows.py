@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
@@ -50,6 +50,7 @@ from siqe.storage.v1 import resolve_allowed_dir
 router = APIRouter(prefix="/flows", tags=["flows"])
 
 DRY_RUN_IMAGES = 10
+_UNSET = object()
 
 
 def _uuid(value: str | None, what: str = "image") -> uuid.UUID:
@@ -59,13 +60,16 @@ def _uuid(value: str | None, what: str = "image") -> uuid.UUID:
         raise NotFoundError(f"{what}.not_found", f"No {what} with id {value}.", title="Not found") from exc
 
 
-async def _flow_out(session: AsyncSession, flow: Flow) -> FlowOut:
+async def _flow_out(session: AsyncSession, flow: Flow, *, last_run: Any = _UNSET) -> FlowOut:
     doc, problems = check(FlowDocument.model_validate(flow.document or {}))
-    last = (
-        await session.execute(
-            select(FlowRun).where(FlowRun.flow_id == flow.id).order_by(FlowRun.created_at.desc()).limit(1)
-        )
-    ).scalar_one_or_none()
+    if last_run is _UNSET:
+        last = (
+            await session.execute(
+                select(FlowRun).where(FlowRun.flow_id == flow.id).order_by(FlowRun.created_at.desc()).limit(1)
+            )
+        ).scalar_one_or_none()
+    else:
+        last = last_run
     data = flow_to_dict(flow)
     data["document"] = flow.document or doc.model_dump()
     data["problems"] = [p.model_dump() for p in problems]
@@ -126,7 +130,26 @@ async def flow_recipes() -> list[RecipeOut]:
 @router.get("", response_model=list[FlowOut], summary="All flows, most recently changed first")
 async def list_flows(session: SessionDep) -> list[FlowOut]:
     flows = (await session.execute(select(Flow).order_by(Flow.updated_at.desc()))).scalars().all()
-    return [await _flow_out(session, f) for f in flows]
+    if not flows:
+        return []
+    flow_ids = [f.id for f in flows]
+    ranked = (
+        select(
+            FlowRun.id.label("run_id"),
+            func.row_number()
+            .over(partition_by=FlowRun.flow_id, order_by=(FlowRun.created_at.desc(), FlowRun.id.desc()))
+            .label("rn"),
+        )
+        .where(FlowRun.flow_id.in_(flow_ids))
+        .subquery()
+    )
+    latest_runs = (
+        await session.execute(
+            select(FlowRun).join(ranked, FlowRun.id == ranked.c.run_id).where(ranked.c.rn == 1)
+        )
+    ).scalars()
+    latest_by_flow = {r.flow_id: r for r in latest_runs if r.flow_id is not None}
+    return [await _flow_out(session, f, last_run=latest_by_flow.get(f.id)) for f in flows]
 
 
 @router.post("", response_model=FlowOut, status_code=status.HTTP_201_CREATED, summary="New flow")
@@ -147,7 +170,7 @@ async def create_flow(body: FlowIn, session: SessionDep) -> FlowOut:
     flow = Flow(name=body.name.strip(), description=body.description, document=document, recipe=body.recipe)
     session.add(flow)
     await publish_flow(session, flow)
-    return await _flow_out(session, flow)
+    return await _flow_out(session, flow, last_run=None)
 
 
 @router.get("/{flow_id}", response_model=FlowOut, summary="One flow, with anything stopping it from running")
@@ -208,7 +231,7 @@ async def duplicate_flow(flow_id: uuid.UUID, session: SessionDep) -> FlowOut:
     )
     session.add(copy)
     await publish_flow(session, copy)
-    return await _flow_out(session, copy)
+    return await _flow_out(session, copy, last_run=None)
 
 
 @router.get("/{flow_id}/file", response_model=FlowFileIO, summary="The flow as a .flow.json file")
@@ -233,7 +256,7 @@ async def import_flow(body: FlowFileIO, session: SessionDep) -> FlowOut:
     )
     session.add(flow)
     await publish_flow(session, flow)
-    return await _flow_out(session, flow)
+    return await _flow_out(session, flow, last_run=None)
 
 
 # ------------------------------------------------------------------------------ runs

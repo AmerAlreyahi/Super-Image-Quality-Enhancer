@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,19 +23,20 @@ from siqe.api.routes import (
 )
 from siqe.api.v1.router import router as v1_router
 from siqe.auth.middleware import ApiKeyAuth
-from siqe.core.config import get_settings
+from siqe.core.config import Settings, get_settings
 from siqe.core.errors import register_error_handlers
 from siqe.core.logging import configure_logging, get_logger
 from siqe.db.session import dispose_engine, get_engine, get_sessionmaker, init_sqlite_schema, is_sqlite_url
 from siqe.events.bus import EventHub
 from siqe.jobs.handlers import register_all_handlers
 from siqe.jobs.scheduler import JobScheduler
-from siqe.jobs.service import cleanup_expired_v1
+from siqe.jobs.service import cleanup_expired_v1, cleanup_orphaned_dataset_zips
 from siqe.library import embedder
 from siqe.storage.store import get_store
 from siqe.workers.gpu_proc import GpuWorkerClient
 
 log = get_logger(__name__)
+_HOUSEKEEPING_INTERVAL_SECONDS = 6 * 3600
 
 _CSP = (
     "default-src 'self'; "
@@ -63,6 +65,35 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+async def _run_housekeeping(settings: Settings) -> None:
+    try:
+        removed = await asyncio.to_thread(get_store().clean_tmp)
+        if removed:
+            log.info("server.tmp_cleaned", removed=removed)
+    except Exception as exc:
+        log.warning("server.tmp_cleanup_failed", error=str(exc))
+
+    try:
+        async with get_sessionmaker()() as session:
+            cleaned = await cleanup_expired_v1(session, settings.data_dir, settings.output_retention_days)
+            zips_removed = await cleanup_orphaned_dataset_zips(session, settings.data_dir)
+        if (
+            cleaned["idempotency_deleted"]
+            or cleaned["inputs_removed"]
+            or cleaned["outputs_removed"]
+            or zips_removed
+        ):
+            log.info("server.housekeeping_cleaned", **cleaned, zips_removed=zips_removed)
+    except Exception as exc:
+        log.warning("server.v1_cleanup_failed", error=str(exc))
+
+
+async def _housekeeping_loop(settings: Settings) -> None:
+    while True:
+        await asyncio.sleep(_HOUSEKEEPING_INTERVAL_SECONDS)
+        await _run_housekeeping(settings)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = app.state.settings
@@ -70,16 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
     if is_sqlite_url(settings.resolved_database_url):
         await init_sqlite_schema(get_engine())
-    removed = await asyncio.to_thread(get_store().clean_tmp)
-    if removed:
-        log.info("server.tmp_cleaned", removed=removed)
-    try:
-        async with get_sessionmaker()() as session:
-            cleaned = await cleanup_expired_v1(session, settings.data_dir, settings.output_retention_days)
-        if cleaned["idempotency_deleted"] or cleaned["outputs_removed"]:
-            log.info("server.v1_cleaned", **cleaned)
-    except Exception as exc:
-        log.warning("server.v1_cleanup_failed", error=str(exc))
+    await _run_housekeeping(settings)
 
     hub: EventHub = app.state.events
     scheduler: JobScheduler = app.state.scheduler
@@ -87,11 +109,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await hub.start()
     await scheduler.start()
     warm = asyncio.create_task(_warm_search())
+    housekeeping = asyncio.create_task(_housekeeping_loop(settings))
     log.info("api.started", version=settings.version, environment=settings.environment)
     try:
         yield
     finally:
         warm.cancel()
+        housekeeping.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await warm
+        with contextlib.suppress(asyncio.CancelledError):
+            await housekeeping
         await scheduler.stop()
         await gpu.close()
         await hub.stop()

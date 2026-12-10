@@ -17,7 +17,7 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | AVIF exports | Encoder effort 4, or 3 above 12 MP (3 to 4 times faster at 8K for files about 15% larger); target-size searches on images over 4 MP measure a smaller copy, then check the real file | 8K AVIF exports taking minutes **(P6)** |
 | Uploads and exports paused below | 5% free disk (`SIQE_MIN_FREE_DISK_RATIO`), at most 20 GB on big drives | Filling the disk completely **(P1)**; the 20 GB cap keeps a 2 TB drive from holding back 100 GB **(P6)** |
 | Output dimensions | JPEG 65,535 px, WebP 16,383 px, AVIF 16,384 px per side | Encoders failing late on oversized output **(P1)** |
-| Abandoned temporary files | Removed after 6 hours when the CPU worker starts | Crashed uploads and exports leaking disk **(P1)** |
+| Abandoned temporary files | Removed after 6 hours on startup and via a 6-hour background housekeeping sweep (`tmp/`, expired `/api/v1` inputs & outputs, orphaned `.zip` uploads) | Crashed uploads, expired `/api/v1` inputs, and exports leaking disk **(P1 / S5)** |
 | Container memory caps | api 1.5 GB, worker 4 GB, worker-gpu 12 GB, db 1 GB | One process taking the whole machine down **(P0)**; the API's cap rose in P3 to hold the search model's text half (about 250 MB) |
 | `SIQE_WORKER_HEARTBEAT_SECONDS` | 60 (online cutoff 3× = 180 s) | Idle database writes, NOTIFY traffic, and GPU probes **(S0)** |
 | `SIQE_MAX_ACTIVE_JOBS_PER_KEY` | 8 | One API key flooding the `/api/v1` job queue **(S1)** |
@@ -41,7 +41,7 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | Export folder | Inside the run's folder only (`..` and absolute paths refused); names made unique, at most 10,000 per name | Writing outside the output folder or overwriting earlier files **(P4)** |
 | Watched folders | One open run per flow; new images join it; it finishes after 60 s without new images; a database advisory lock serialises triggers per flow | Two imports opening two runs, or a run per image **(P4)** |
 | API keys | 256-bit, stored as SHA-256 only, shown once; checks cached 30 s (revoking takes effect within 30 s); "last used" written at most every 5 minutes | Leaked keys in the database, and a write per request **(P4)** |
-| Browser sign-in | The key in an HttpOnly, SameSite=Strict cookie on `/api`, Secure over HTTPS, 90 days | Page scripts reading the key, and cross-site requests **(P4)** |
+| Browser sign-in | The key in an HttpOnly, SameSite=Strict cookie on `/api`, Secure over HTTPS, 90 days; rate-limited to 10 failed attempts per 5 minutes per IP | Page scripts reading the key, cross-site requests, and brute-force key guessing **(P4 / S5)** |
 | Face counting | On the preview, at most 1,280 px; faces under 20 px ignored; halves the detection size on out-of-memory; waits at most 5 minutes for the GPU worker, then tries again on the next pass | Counting crowds, and the Library waiting behind a long AI job **(P4)** |
 | Run downloads | Zips are built on the data volume and deleted after sending; only files the run exported can be fetched | Large zips in memory, and path tricks reading other files **(P4)** |
 | Forge graphs | Checked in plain Python on every edit (no GPU, no PyTorch); a run starts only with no problems; patch sizes must fit the model's Down blocks and the dataset's crops | Training jobs that fail minutes in on a shape mistake **(P5)** |
@@ -160,7 +160,8 @@ Every API error is `application/problem+json` with `code`, `title`, `detail` and
 | `job.timed_out` | n/a (job error) | A worker stopped responding (restart, out of memory) and the job ran out of retries | P6 |
 | `auth.required` | 401 | `SIQE_API_AUTH=keys` and the request has no key | P4 |
 | `auth.invalid_key` | 401 | The key is wrong or was revoked | P4 |
-| `auth.scope` | 403 | The key lacks the scope required by this `/api/v1` endpoint | S1 |
+| `auth.scope` | 403 | The key lacks the scope required by this endpoint (`run`, `embed`, or `admin` for `/api/keys`) | S1 |
+| `auth.rate_limited` | 429 | Too many failed browser sign-in attempts from this IP; wait a few minutes | S5 |
 | `auth.key_not_found` | 404 | Revoking a key that doesn't exist | P4 |
 | `auth.last_key` | 409 | Revoking the only key while signed in with it | P4 |
 | `input.not_found` | 404 | No `/api/v1` input with that content hash | S1 |

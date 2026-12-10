@@ -56,8 +56,8 @@ async def _existing(
 ) -> Added:
     """The same bytes are already in the library. Repair the image if its files went missing."""
     store = get_store()
-    if store.original(asset.sha256, asset.extension).exists():
-        staged.path.unlink(missing_ok=True)
+    if await asyncio.to_thread(store.original(asset.sha256, asset.extension).exists):
+        await asyncio.to_thread(staged.path.unlink, missing_ok=True)
     else:
         await asyncio.to_thread(store.commit, staged, asset.extension)
         log.warning("asset.original_restored", asset_id=str(asset.id))
@@ -67,7 +67,7 @@ async def _existing(
             asset.error = None
             await publish_asset(session, asset)
         return Added(asset, None, True)
-    previews_ok = (store.previews(asset.id) / "preview.webp").exists()
+    previews_ok = await asyncio.to_thread((store.previews(asset.id) / "preview.webp").exists)
     if asset.status == AssetStatus.processing or (asset.status == AssetStatus.ready and previews_ok):
         return Added(asset, None, True)
     asset.status = AssetStatus.processing
@@ -94,7 +94,7 @@ async def add_file(
             return await _existing(session, existing, staged, prepare_previews=prepare_previews)
         info = await asyncio.to_thread(inspect, staged.path)
     except BaseException:
-        staged.path.unlink(missing_ok=True)
+        await asyncio.to_thread(staged.path.unlink, missing_ok=True)
         raise
 
     extension = EXTENSIONS.get(info.format, ".img")

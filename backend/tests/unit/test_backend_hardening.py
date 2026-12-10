@@ -2,29 +2,52 @@
 
 import asyncio
 import datetime
+import hashlib
+import os
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pyvips
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from starlette.requests import Request
 
 from siqe.ai.tiling import Rect, _prepare_batch
 from siqe.api.deps import events_dep, scheduler_dep, settings_dep
+from siqe.api.routes import access as access_route
+from siqe.api.routes import flows as flows_route
+from siqe.api.routes import forge as forge_route
 from siqe.api.v1 import router as v1_router_mod
+from siqe.auth import keys as auth_keys
+from siqe.auth import middleware as auth_middleware
 from siqe.core.config import Settings
 from siqe.core.errors import register_error_handlers
 from siqe.db.base import utcnow
-from siqe.db.models import Job, JobEvent, JobState, V1Idempotency
+from siqe.db.models import (
+    Flow,
+    FlowRun,
+    ForgeDataset,
+    ForgeProject,
+    ForgeRun,
+    Job,
+    JobEvent,
+    JobState,
+    RunKind,
+    V1Idempotency,
+    V1Input,
+)
 from siqe.db.session import create_engine_for_url, get_session, init_sqlite_schema
 from siqe.events.bus import EventHub
+from siqe.forge.templates import EMPTY, TEMPLATES
 from siqe.jobs.scheduler import JobContext, JobScheduler
-from siqe.jobs.service import cleanup_expired_v1
-from siqe.storage.v1 import v1_output_dir
+from siqe.jobs.service import cleanup_expired_v1, cleanup_orphaned_dataset_zips
+from siqe.storage.store import MediaStore
+from siqe.storage.v1 import v1_input_path, v1_output_dir
 from siqe.system import resources as sys_resources
 from siqe.workers.gpu_proc import GpuWorkerClient
 
@@ -215,7 +238,7 @@ async def test_sse_replay_deduplicates_events() -> None:
 
 
 async def test_cleanup_expired_v1_purges_idempotency_and_outputs(tmp_path: Path) -> None:
-    """Expired V1Idempotency rows and expired v1/outputs directories should be removed on cleanup."""
+    """Expired V1Idempotency rows, expired V1Input rows/files, and expired outputs should be purged."""
     engine, sm = await _sqlite_sm(tmp_path)
     data_dir = tmp_path / "data"
     expired_job_id = uuid.uuid4()
@@ -226,6 +249,15 @@ async def test_cleanup_expired_v1_purges_idempotency_and_outputs(tmp_path: Path)
     fresh_dir.mkdir(parents=True)
     (expired_dir / "out.png").write_bytes(b"old")
     (fresh_dir / "out.png").write_bytes(b"new")
+
+    expired_sha = "1" * 64
+    fresh_sha = "2" * 64
+    expired_input_file = v1_input_path(data_dir, expired_sha, ".png")
+    fresh_input_file = v1_input_path(data_dir, fresh_sha, ".png")
+    expired_input_file.parent.mkdir(parents=True, exist_ok=True)
+    fresh_input_file.parent.mkdir(parents=True, exist_ok=True)
+    expired_input_file.write_bytes(b"old-input")
+    fresh_input_file.write_bytes(b"fresh-input")
 
     now = utcnow()
     try:
@@ -260,6 +292,30 @@ async def test_cleanup_expired_v1_purges_idempotency_and_outputs(tmp_path: Path)
                         job_id=fresh_job_id,
                         expires_at=now + datetime.timedelta(hours=12),
                     ),
+                    V1Input(
+                        sha256=expired_sha,
+                        width=8,
+                        height=8,
+                        format="png",
+                        bit_depth=8,
+                        has_alpha=False,
+                        size_bytes=9,
+                        extension=".png",
+                        storage_path=str(expired_input_file),
+                        expires_at=now - datetime.timedelta(minutes=5),
+                    ),
+                    V1Input(
+                        sha256=fresh_sha,
+                        width=8,
+                        height=8,
+                        format="png",
+                        bit_depth=8,
+                        has_alpha=False,
+                        size_bytes=11,
+                        extension=".png",
+                        storage_path=str(fresh_input_file),
+                        expires_at=now + datetime.timedelta(hours=12),
+                    ),
                 ]
             )
             await session.commit()
@@ -267,12 +323,60 @@ async def test_cleanup_expired_v1_purges_idempotency_and_outputs(tmp_path: Path)
         async with sm() as session:
             summary = await cleanup_expired_v1(session, data_dir, retention_days=7)
 
-        assert summary == {"idempotency_deleted": 1, "outputs_removed": 1}
+        assert summary == {"idempotency_deleted": 1, "inputs_removed": 1, "outputs_removed": 1}
         assert not expired_dir.exists()
         assert fresh_dir.exists()
+        assert not expired_input_file.exists()
+        assert fresh_input_file.exists()
         async with sm() as session:
             remaining_keys = list((await session.execute(select(V1Idempotency.key))).scalars())
+            remaining_inputs = list((await session.execute(select(V1Input.sha256))).scalars())
             assert remaining_keys == ["fresh-key"]
+            assert remaining_inputs == [fresh_sha]
+    finally:
+        await engine.dispose()
+
+
+async def test_cleanup_orphaned_dataset_zips(tmp_path: Path) -> None:
+    """Old unreferenced dataset zips are deleted while referenced or recent zips stay."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    data_dir = tmp_path / "data"
+    uploads_dir = data_dir / "dataset_uploads"
+    uploads_dir.mkdir(parents=True)
+
+    referenced_key = uuid.uuid4().hex
+    orphan_old_key = uuid.uuid4().hex
+    orphan_fresh_key = uuid.uuid4().hex
+
+    referenced_zip = uploads_dir / f"{referenced_key}.zip"
+    orphan_old_zip = uploads_dir / f"{orphan_old_key}.zip"
+    orphan_fresh_zip = uploads_dir / f"{orphan_fresh_key}.zip"
+    for p in (referenced_zip, orphan_old_zip, orphan_fresh_zip):
+        p.write_bytes(b"zip")
+
+    old_mtime = datetime.datetime.now().timestamp() - 10 * 3600
+    os.utime(referenced_zip, (old_mtime, old_mtime))
+    os.utime(orphan_old_zip, (old_mtime, old_mtime))
+
+    try:
+        async with sm() as session:
+            session.add(
+                ForgeDataset(
+                    name="ds",
+                    source={"kind": "zip", "zip_key": referenced_key},
+                    settings={},
+                    degradation={},
+                )
+            )
+            await session.commit()
+
+        async with sm() as session:
+            removed = await cleanup_orphaned_dataset_zips(session, data_dir, older_than_seconds=6 * 3600)
+
+        assert removed == 1
+        assert referenced_zip.exists()
+        assert not orphan_old_zip.exists()
+        assert orphan_fresh_zip.exists()
     finally:
         await engine.dispose()
 
@@ -318,3 +422,296 @@ def test_gpu_devices_ttl_cache(monkeypatch: Any) -> None:
         assert r3[0]["name"] == "Mock GPU"
     finally:
         sys_resources.clear_gpu_cache()
+
+
+async def test_keys_endpoints_require_admin_scope(tmp_path: Path, monkeypatch: Any) -> None:
+    """When key auth is active, /api/keys endpoints require the 'admin' scope."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(access_route.router, prefix="/api")
+    app.add_middleware(auth_middleware.ApiKeyAuth, enabled=True)
+
+    settings = Settings(data_dir=tmp_path / "data", api_auth="keys")
+
+    async def _override_session() -> Any:
+        async with sm() as session:
+            yield session
+            await session.commit()
+
+    @asynccontextmanager
+    async def _fake_session_scope() -> Any:
+        async with sm() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[settings_dep] = lambda: settings
+    monkeypatch.setattr(auth_middleware, "session_scope", _fake_session_scope)
+    auth_keys.forget()
+
+    try:
+        async with sm() as session:
+            run_key, run_secret = await auth_keys.create_key(session, "runner", scopes=["run"])
+            _, admin_secret = await auth_keys.create_key(session, "admin", scopes=["run", "embed", "admin"])
+            await session.commit()
+
+        with TestClient(app) as client:
+            run_hdr = {"Authorization": f"Bearer {run_secret}"}
+            assert client.get("/api/keys", headers=run_hdr).json()["code"] == "auth.scope"
+            assert client.post("/api/keys", json={"name": "x"}, headers=run_hdr).status_code == 403
+            assert client.delete(f"/api/keys/{run_key.id}", headers=run_hdr).status_code == 403
+
+            admin_hdr = {"Authorization": f"Bearer {admin_secret}"}
+            listed = client.get("/api/keys", headers=admin_hdr)
+            assert listed.status_code == 200
+            created = client.post("/api/keys", json={"name": "minted"}, headers=admin_hdr)
+            assert created.status_code == 201
+            revoked = client.delete(f"/api/keys/{created.json()['id']}", headers=admin_hdr)
+            assert revoked.status_code == 204
+    finally:
+        auth_keys.forget()
+        await engine.dispose()
+
+
+async def test_sign_in_rate_limit_and_secure_sign_out(tmp_path: Path) -> None:
+    """Failed browser sign-in attempts rate-limit at 429; sign-out propagates Secure cookie flag."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(access_route.router, prefix="/api")
+
+    settings = Settings(data_dir=tmp_path / "data", api_auth="keys")
+
+    async def _override_session() -> Any:
+        async with sm() as session:
+            yield session
+            await session.commit()
+
+    app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[settings_dep] = lambda: settings
+    access_route.reset_sign_in_limiter()
+    auth_keys.forget()
+
+    try:
+        async with sm() as session:
+            _, valid_secret = await auth_keys.create_key(session, "valid")
+            await session.commit()
+
+        with TestClient(app) as client:
+            for _ in range(access_route.SIGNIN_MAX_FAILURES):
+                resp = client.post("/api/auth/session", json={"key": "siqe_wrong_secret_1234567890"})
+                assert resp.status_code == 401
+                assert resp.json()["code"] == "auth.invalid_key"
+
+            blocked = client.post("/api/auth/session", json={"key": valid_secret})
+            assert blocked.status_code == 429
+            assert blocked.json()["code"] == "auth.rate_limited"
+
+            access_route.reset_sign_in_limiter()
+            bad_again = client.post("/api/auth/session", json={"key": "siqe_wrong_secret_1234567890"})
+            assert bad_again.status_code == 401
+            ok = client.post("/api/auth/session", json={"key": valid_secret})
+            assert ok.status_code == 200
+            assert not access_route._failed_sign_ins
+
+            out = client.delete("/api/auth/session", headers={"X-Forwarded-Proto": "https"})
+            assert out.status_code == 204
+            assert "Secure" in out.headers.get("set-cookie", "")
+    finally:
+        access_route.reset_sign_in_limiter()
+        auth_keys.forget()
+        await engine.dispose()
+
+
+async def test_v1_put_input_handles_integrity_error_race(tmp_path: Path, monkeypatch: Any) -> None:
+    """Concurrent PUT /api/v1/inputs with the same SHA-256 recovers from IntegrityError via SAVEPOINT."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    data_dir = tmp_path / "data"
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(v1_router_mod.router, prefix="/api")
+
+    settings = Settings(data_dir=data_dir, input_retention_hours=24)
+    png_bytes = bytes(pyvips.Image.black(4, 4).write_to_buffer(".png"))
+    sha = hashlib.sha256(png_bytes).hexdigest()
+
+    first_v1_select_simulated = False
+
+    class _EmptyScalarResult:
+        def scalar_one_or_none(self) -> None:
+            return None
+
+    async def _override_session() -> Any:
+        async with sm() as session:
+            orig_execute = session.execute
+
+            async def _racy_execute(statement: Any, *args: Any, **kwargs: Any) -> Any:
+                nonlocal first_v1_select_simulated
+                if (
+                    not first_v1_select_simulated
+                    and hasattr(statement, "column_descriptions")
+                    and any(desc.get("entity") is V1Input for desc in statement.column_descriptions)
+                ):
+                    first_v1_select_simulated = True
+                    return _EmptyScalarResult()
+                return await orig_execute(statement, *args, **kwargs)
+
+            object.__setattr__(session, "execute", _racy_execute)
+            yield session
+            await session.commit()
+
+    app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[settings_dep] = lambda: settings
+    monkeypatch.setattr(v1_router_mod, "get_store", lambda: MediaStore(data_dir))
+
+    try:
+        target = v1_input_path(data_dir, sha, ".png")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(png_bytes)
+        old_exp = utcnow() - datetime.timedelta(hours=1)
+        async with sm() as session:
+            session.add(
+                V1Input(
+                    sha256=sha,
+                    width=4,
+                    height=4,
+                    format="png",
+                    bit_depth=8,
+                    has_alpha=False,
+                    size_bytes=len(png_bytes),
+                    extension=".png",
+                    storage_path=str(target),
+                    expires_at=old_exp,
+                )
+            )
+            await session.commit()
+
+        with TestClient(app) as client:
+            resp = client.put(f"/api/v1/inputs/sha256:{sha}", content=png_bytes)
+        assert resp.status_code == 201
+        assert first_v1_select_simulated is True
+
+        async with sm() as session:
+            refreshed = await session.get(V1Input, sha)
+            assert refreshed is not None
+            assert refreshed.expires_at > old_exp
+    finally:
+        await engine.dispose()
+
+
+async def test_list_flows_and_projects_no_n_plus_1(tmp_path: Path) -> None:
+    """Listing flows and Forge projects avoids N+1 queries while returning accurate aggregates."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(flows_route.router, prefix="/api")
+    app.include_router(forge_route.router, prefix="/api")
+
+    select_queries: list[str] = []
+
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def _count_sql(
+        _conn: Any, _cursor: Any, statement: str, _parameters: Any, _context: Any, _executemany: bool
+    ) -> None:
+        if statement.lstrip().upper().startswith("SELECT"):
+            select_queries.append(statement)
+
+    async def _override_session() -> Any:
+        async with sm() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = _override_session
+    now = utcnow()
+
+    try:
+        async with sm() as session:
+            for idx in range(5):
+                flow = Flow(
+                    name=f"Flow {idx}",
+                    document={"version": 1, "nodes": [], "edges": []},
+                )
+                session.add(flow)
+                await session.flush()
+                session.add_all(
+                    [
+                        FlowRun(
+                            flow_id=flow.id,
+                            flow_name=flow.name,
+                            kind=RunKind.manual,
+                            state=JobState.failed,
+                            created_at=now - datetime.timedelta(minutes=10 + idx),
+                        ),
+                        FlowRun(
+                            flow_id=flow.id,
+                            flow_name=flow.name,
+                            kind=RunKind.manual,
+                            state=JobState.succeeded,
+                            created_at=now - datetime.timedelta(minutes=idx),
+                        ),
+                    ]
+                )
+
+                project = ForgeProject(name=f"Project {idx}", graph=EMPTY)
+                session.add(project)
+                await session.flush()
+                session.add_all(
+                    [
+                        ForgeRun(
+                            project_id=project.id,
+                            project_name=project.name,
+                            best_psnr=25.0 + idx,
+                            state=JobState.succeeded,
+                        ),
+                        ForgeRun(
+                            project_id=project.id,
+                            project_name=project.name,
+                            best_psnr=30.0 + idx,
+                            state=JobState.succeeded,
+                        ),
+                    ]
+                )
+            await session.commit()
+
+        with TestClient(app) as client:
+            select_queries.clear()
+            flows_resp = client.get("/api/flows")
+            assert flows_resp.status_code == 200
+            flows_selects = len(select_queries)
+            assert flows_selects <= 2
+            flows_data = flows_resp.json()
+            assert len(flows_data) == 5
+            assert all(item["last_run"]["state"] == "succeeded" for item in flows_data)
+
+            select_queries.clear()
+            proj_resp = client.get("/api/forge/projects")
+            assert proj_resp.status_code == 200
+            proj_selects = len(select_queries)
+            assert proj_selects <= 2
+            proj_data = proj_resp.json()
+            assert len(proj_data) == 5
+            assert all(item["runs"] == 2 for item in proj_data)
+            assert sorted(item["best_psnr"] for item in proj_data) == [30.0, 31.0, 32.0, 33.0, 34.0]
+    finally:
+        await engine.dispose()
+
+
+async def test_forge_templates_cached(monkeypatch: Any) -> None:
+    """GET /api/forge/templates caches template analysis across calls."""
+    forge_route._cached_templates.cache_clear()
+    calls = 0
+    orig_analyze = forge_route.analyze
+
+    def _counting_analyze(graph: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return orig_analyze(graph)
+
+    monkeypatch.setattr(forge_route, "analyze", _counting_analyze)
+    try:
+        first = await forge_route.forge_templates()
+        second = await forge_route.forge_templates()
+        assert len(first) == len(TEMPLATES)
+        assert len(second) == len(TEMPLATES)
+        assert calls == len(TEMPLATES)
+    finally:
+        forge_route._cached_templates.cache_clear()

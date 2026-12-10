@@ -1,6 +1,7 @@
 """Forge: design a model, build a dataset, train it, and publish it to AI Lab."""
 
 import asyncio
+import functools
 import shutil
 import uuid
 from typing import Annotated
@@ -57,6 +58,7 @@ from siqe.forge.templates import EMPTY, TEMPLATES, TEMPLATES_BY_ID
 from siqe.forge.training import TrainSettings, best_weights, onnx_path, run_dir, sample_path
 from siqe.jobs.records import job_to_dict
 from siqe.jobs.scheduler import JobScheduler
+from siqe.storage.store import FLUSH_BYTES, get_store
 from siqe.storage.v1 import resolve_allowed_dir
 
 router = APIRouter(prefix="/forge", tags=["forge"])
@@ -70,22 +72,28 @@ async def forge_catalog() -> list[ForgeBlockTypeOut]:
     return [ForgeBlockTypeOut.model_validate(b) for b in catalog()]
 
 
-@router.get("/templates", response_model=list[ForgeTemplateOut], summary="Ready-made models to start from")
-async def forge_templates() -> list[ForgeTemplateOut]:
-    out = []
+@functools.lru_cache(maxsize=1)
+def _cached_templates() -> tuple[ForgeTemplateOut, ...]:
+    out: list[ForgeTemplateOut] = []
     for t in TEMPLATES:
-        stats = analyze(ForgeGraph.model_validate(t.graph)).stats
+        graph = ForgeGraph.model_validate(t.graph)
+        stats = analyze(graph).stats
         out.append(
             ForgeTemplateOut(
                 id=t.id,
                 name=t.name,
                 summary=t.summary,
-                graph=ForgeGraph.model_validate(t.graph),
+                graph=graph,
                 params=stats.params,
                 scale=stats.scale,
             )
         )
-    return out
+    return tuple(out)
+
+
+@router.get("/templates", response_model=list[ForgeTemplateOut], summary="Ready-made models to start from")
+async def forge_templates() -> list[ForgeTemplateOut]:
+    return list(_cached_templates())
 
 
 @router.post("/check", response_model=ForgeAnalysis, summary="Shapes, problems and costs of a graph")
@@ -93,13 +101,21 @@ async def check_graph(body: ForgeCheckIn) -> ForgeAnalysis:
     return analyze(body.graph)
 
 
-async def _project_out(session: AsyncSession, project: ForgeProject) -> ForgeProjectOut:
+async def _project_out(
+    session: AsyncSession,
+    project: ForgeProject,
+    *,
+    run_stats: tuple[int, float | None] | None = None,
+) -> ForgeProjectOut:
     analysis = analyze(ForgeGraph.model_validate(project.graph or EMPTY))
-    runs, best = (
-        await session.execute(
-            select(func.count(), func.max(ForgeRun.best_psnr)).where(ForgeRun.project_id == project.id)
-        )
-    ).one()
+    if run_stats is None:
+        runs, best = (
+            await session.execute(
+                select(func.count(), func.max(ForgeRun.best_psnr)).where(ForgeRun.project_id == project.id)
+            )
+        ).one()
+    else:
+        runs, best = run_stats
     return ForgeProjectOut(
         id=project.id,
         name=project.name,
@@ -116,8 +132,23 @@ async def _project_out(session: AsyncSession, project: ForgeProject) -> ForgePro
 
 @router.get("/projects", response_model=list[ForgeProjectOut], summary="Your model designs")
 async def list_projects(session: SessionDep) -> list[ForgeProjectOut]:
-    rows = (await session.execute(select(ForgeProject).order_by(ForgeProject.updated_at.desc()))).scalars()
-    return [await _project_out(session, p) for p in rows]
+    rows = list(
+        (await session.execute(select(ForgeProject).order_by(ForgeProject.updated_at.desc()))).scalars()
+    )
+    if not rows:
+        return []
+    project_ids = [p.id for p in rows]
+    grouped = (
+        await session.execute(
+            select(ForgeRun.project_id, func.count(), func.max(ForgeRun.best_psnr))
+            .where(ForgeRun.project_id.in_(project_ids))
+            .group_by(ForgeRun.project_id)
+        )
+    ).all()
+    stats_by_project: dict[uuid.UUID, tuple[int, float | None]] = {
+        pid: (int(count), best) for pid, count, best in grouped if pid is not None
+    }
+    return [await _project_out(session, p, run_stats=stats_by_project.get(p.id, (0, None))) for p in rows]
 
 
 @router.post(
@@ -139,7 +170,7 @@ async def create_project(body: ForgeProjectIn, session: SessionDep) -> ForgeProj
     session.add(project)
     await session.flush()
     await publish_project(session, project.id)
-    return await _project_out(session, project)
+    return await _project_out(session, project, run_stats=(0, None))
 
 
 @router.get("/projects/{project_id}", response_model=ForgeProjectOut, summary="One model design")
@@ -194,7 +225,7 @@ async def duplicate_project(project_id: uuid.UUID, session: SessionDep) -> Forge
     session.add(copy)
     await session.flush()
     await publish_project(session, copy.id)
-    return await _project_out(session, copy)
+    return await _project_out(session, copy, run_stats=(0, None))
 
 
 @router.get("/projects/{project_id}/code", response_model=ForgeCodeOut, summary="The design as PyTorch code")
@@ -234,24 +265,32 @@ async def _start_build(session: AsyncSession, scheduler: JobScheduler, dataset: 
     status_code=status.HTTP_201_CREATED,
     summary="Upload a .zip archive of images for a dataset",
 )
-async def upload_dataset_zip(file: UploadFile) -> ForgeZipUploadOut:
-    datasets.uploads_root().mkdir(parents=True, exist_ok=True)
+async def upload_dataset_zip(file: UploadFile, settings: SettingsDep) -> ForgeZipUploadOut:
+    await asyncio.to_thread(get_store().ensure_space, settings)
+    uploads_dir = datasets.uploads_root()
+    await asyncio.to_thread(uploads_dir.mkdir, parents=True, exist_ok=True)
     zip_key = uuid.uuid4().hex
-    staging = datasets.uploads_root() / f"{zip_key}.partial.zip"
+    staging = uploads_dir / f"{zip_key}.partial.zip"
     target = datasets.zip_path(zip_key)
     written = 0
+    pending = bytearray()
+    handle = await asyncio.to_thread(staging.open, "wb")
     try:
-        with staging.open("wb") as handle:
-            while chunk := await file.read(1024 * 1024):
-                written += len(chunk)
-                if written > datasets.MAX_ZIP_UPLOAD_BYTES:
-                    raise AppError(
-                        "forge.bad_zip",
-                        "The uploaded zip archive exceeds 1 GB.",
-                        status=413,
-                        title="Zip archive too large",
-                    )
-                handle.write(chunk)
+        while chunk := await file.read(1024 * 1024):
+            written += len(chunk)
+            if written > datasets.MAX_ZIP_UPLOAD_BYTES:
+                raise AppError(
+                    "forge.bad_zip",
+                    "The uploaded zip archive exceeds 1 GB.",
+                    status=413,
+                    title="Zip archive too large",
+                )
+            pending.extend(chunk)
+            if len(pending) >= FLUSH_BYTES:
+                await asyncio.to_thread(handle.write, bytes(pending))
+                pending.clear()
+        if pending:
+            await asyncio.to_thread(handle.write, bytes(pending))
         if written == 0:
             raise AppError(
                 "forge.bad_zip",
@@ -259,14 +298,20 @@ async def upload_dataset_zip(file: UploadFile) -> ForgeZipUploadOut:
                 status=400,
                 title="Empty zip archive",
             )
-        staging.replace(target)
     except BaseException:
-        staging.unlink(missing_ok=True)
+        await asyncio.to_thread(handle.close)
+        await asyncio.to_thread(staging.unlink, missing_ok=True)
+        raise
+    await asyncio.to_thread(handle.close)
+    try:
+        await asyncio.to_thread(staging.replace, target)
+    except BaseException:
+        await asyncio.to_thread(staging.unlink, missing_ok=True)
         raise
     try:
         images_count, size_bytes = await asyncio.to_thread(datasets.inspect_zip, target)
     except BaseException:
-        target.unlink(missing_ok=True)
+        await asyncio.to_thread(target.unlink, missing_ok=True)
         raise
     return ForgeZipUploadOut(zip_key=zip_key, images=images_count, size_bytes=size_bytes)
 
@@ -356,6 +401,7 @@ async def delete_dataset(dataset_id: uuid.UUID, session: SessionDep) -> Response
     await session.delete(dataset)
     await session.flush()
     await publish(session, DATASET_EVENT, {"id": str(dataset_id), "deleted": True})
+    await session.commit()
     await asyncio.to_thread(shutil.rmtree, datasets.root(dataset_id), True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -651,5 +697,6 @@ async def delete_run(run_id: uuid.UUID, session: SessionDep) -> Response:
     await session.delete(run)
     await session.flush()
     await publish(session, RUN_EVENT, {"id": str(run_id), "deleted": True})
+    await session.commit()
     await asyncio.to_thread(shutil.rmtree, run_dir(run_id), True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
