@@ -1,4 +1,5 @@
 import asyncio
+import importlib.util
 import os
 from datetime import timedelta
 
@@ -65,7 +66,10 @@ async def system_status(
                 last_seen=now,
                 started_at=now,
                 info={
-                    "torch": {"cuda": bool(gpus)},
+                    "torch": {
+                        "installed": importlib.util.find_spec("torch") is not None,
+                        "cuda": bool(gpus),
+                    },
                     "gpus": gpus,
                     "subprocess_running": gpu.is_running,
                 },

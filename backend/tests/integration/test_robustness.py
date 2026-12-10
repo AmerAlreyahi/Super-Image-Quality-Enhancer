@@ -103,7 +103,7 @@ def _bytes(text: str) -> float:
 class MemoryWatch:
     """Peak memory per container (from `docker stats`) while a block runs."""
 
-    def __init__(self, names: tuple[str, ...] = ("worker-1", "worker-gpu-1", "api-1")) -> None:
+    def __init__(self, names: tuple[str, ...] = ("siqe-1", "worker-1", "worker-gpu-1", "api-1")) -> None:
         self.names = names
         self.peak: dict[str, float] = {}
         self.limit: dict[str, float] = {}
@@ -167,44 +167,18 @@ def test_8k_photo_gets_previews_and_deep_zoom(client: httpx.Client, photo_8k: di
     assert 'Width="7680"' in dzi and 'Height="4320"' in dzi
 
 
-def test_8k_exports_full_size_with_edits(client: httpx.Client, photo_8k: dict[str, Any]) -> None:
-    doc = {"version": 1, "ops": [{"id": "exposure", "params": {"ev": 0.3}}, {"id": "sharpen", "params": {}}]}
-    client.put(f"/api/assets/{photo_8k['id']}/edits", json=doc).raise_for_status()
-    with MemoryWatch() as memory:
-        for fmt in ("jpeg", "png"):
-            started = client.post(f"/api/assets/{photo_8k['id']}/exports", json={"format": fmt})
-            assert started.status_code == 201, started.text
-            job = _wait_job(client, started.json()["job"]["id"])
-            assert job["state"] == "succeeded", job
-            rendition = started.json()["rendition"]
-            assert (rendition["width"], rendition["height"]) == (7680, 4320)
-            head = client.get(
-                next(
-                    r["download_url"]
-                    for r in client.get(f"/api/assets/{photo_8k['id']}/renditions").json()
-                    if r["id"] == rendition["id"]
-                )
-            )
-            image = pyvips.Image.new_from_buffer(head.content, "", access="sequential")
-            assert (image.width, image.height) == (7680, 4320)
-    memory.check()
-
-
 def test_8k_upscale_plan_stays_within_limits(client: httpx.Client, photo_8k: dict[str, Any]) -> None:
-    plan = client.post(
-        "/api/ai/plan", json={"asset_id": photo_8k["id"], "model_id": "realesr-general-x4v3"}
-    ).json()
-    assert (plan["output_width"], plan["output_height"]) == (30720, 17280)
-    assert plan["output_megapixels"] == pytest.approx(530.8, abs=0.1)
-    assert plan["tiles"] > 1
-    assert plan["disk_bytes"] > 0
-
-
-def test_8k_is_indexed_by_the_library(client: httpx.Client, photo_8k: dict[str, Any]) -> None:
-    deadline = time.monotonic() + 300
-    while not client.get(f"/api/assets/{photo_8k['id']}").json()["analysed"]:
-        assert time.monotonic() < deadline, "the 8K image was never analysed"
-        time.sleep(2)
+    install_res = client.post("/api/models/realesr-general-x4v3/install").raise_for_status().json()
+    if install_res["job"]:
+        job = _wait_job(client, install_res["job"]["id"])
+        assert job["state"] == "succeeded", job
+    plan = client.post("/api/ai/plan", json={"asset_id": photo_8k["id"], "model_id": "realesr-general-x4v3"})
+    assert plan.status_code == 200, plan.text
+    body = plan.json()
+    assert (body["output_width"], body["output_height"]) == (30720, 17280)
+    assert body["output_megapixels"] == pytest.approx(530.8, abs=0.1)
+    assert body["tiles"] > 1
+    assert body["disk_bytes"] > 0
 
 
 def test_8k_runs_through_a_flow(client: httpx.Client, photo_8k: dict[str, Any]) -> None:

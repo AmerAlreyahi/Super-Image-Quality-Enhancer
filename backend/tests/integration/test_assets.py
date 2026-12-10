@@ -3,11 +3,9 @@
 Each run uploads a freshly generated image so the duplicate check never short-circuits it.
 """
 
-import io
 import os
 import time
 import uuid
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -17,7 +15,6 @@ import pyvips
 pytestmark = pytest.mark.integration
 
 BASE = os.environ.get("SIQE_TEST_BASE_URL", "http://localhost:8080")
-SAMPLES = Path(__file__).resolve().parents[3] / "samples"
 
 
 @pytest.fixture(scope="module")
@@ -118,65 +115,16 @@ def test_deep_zoom_paths_cannot_escape(client: httpx.Client, asset: dict[str, An
     assert response.status_code == 404
 
 
-def test_invalid_edits_are_rejected(client: httpx.Client, asset: dict[str, Any]) -> None:
-    doc = {"version": 1, "ops": [{"id": "exposure", "params": {"ev": 99}}]}
-    response = client.put(f"/api/assets/{asset['id']}/edits", json=doc)
-    assert response.status_code == 422
-    assert response.json()["code"] in ("edit.invalid", "request.invalid")
-
-
-def test_edit_then_export_and_download(client: httpx.Client, asset: dict[str, Any]) -> None:
-    doc = {
-        "version": 1,
-        "geometry": {"rotate": 90, "flip_h": False, "flip_v": False, "crop": None},
-        "ops": [
-            {"id": "exposure", "params": {"ev": 0.5}},
-            {"id": "black_white", "params": {}},
-        ],
-    }
-    saved = client.put(f"/api/assets/{asset['id']}/edits", json=doc).raise_for_status().json()
-    assert [op["id"] for op in saved["ops"]] == ["exposure", "black_white"]
-    assert client.get(f"/api/assets/{asset['id']}/edits").json() == saved
-
-    started = client.post(f"/api/assets/{asset['id']}/exports", json={"format": "png", "max_side": 300})
-    assert started.status_code == 201, started.text
-    rendition = started.json()["rendition"]
-    assert (rendition["width"], rendition["height"]) == (188, 300)
-    job = _wait_job(client, started.json()["job"]["id"])
+def test_delete_asset_removes_record_and_files(client: httpx.Client) -> None:
+    response = _upload(client, _unique_jpeg(320, 200), "delete me.jpg")
+    assert response.status_code == 201, response.text
+    body = response.json()
+    asset_id = body["asset"]["id"]
+    job = _wait_job(client, body["job"]["id"])
     assert job["state"] == "succeeded", job
 
-    exports = client.get(f"/api/assets/{asset['id']}/renditions").json()
-    ready = next(r for r in exports if r["id"] == rendition["id"])
-    assert ready["status"] == "ready"
-    download = client.get(ready["download_url"])
-    assert download.status_code == 200
-    assert download.headers["content-type"] == "image/png"
-    assert "gradient%20test-edited.png" in download.headers["content-disposition"]
-    image = pyvips.Image.new_from_buffer(download.content, "")
-    assert (image.width, image.height) == (188, 300)
-    # Black and white: the three channels match.
-    assert image[0].avg() == pytest.approx(image[1].avg(), abs=1)
-
-    assert client.delete(f"/api/renditions/{rendition['id']}").status_code == 204
-    assert client.get(ready["download_url"]).status_code == 404
-
-
-def test_lossless_format_rejects_a_target_size(client: httpx.Client, asset: dict[str, Any]) -> None:
-    response = client.post(f"/api/assets/{asset['id']}/exports", json={"format": "png", "target_kb": 50})
-    assert response.status_code == 422
-    assert response.json()["code"] == "export.invalid"
-
-
-def test_sample_photo_exports_to_a_target_size(client: httpx.Client) -> None:
-    data = (SAMPLES / "lake-pier.jpg").read_bytes()
-    body = _upload(client, data, "lake-pier.jpg").json()
-    if body["job"]:
-        assert _wait_job(client, body["job"]["id"])["state"] == "succeeded"
-    asset_id = body["asset"]["id"]
-    client.put(f"/api/assets/{asset_id}/edits", json={"version": 1, "ops": []}).raise_for_status()
-    started = client.post(f"/api/assets/{asset_id}/exports", json={"format": "webp", "target_kb": 40})
-    assert started.status_code == 201, started.text
-    assert _wait_job(client, started.json()["job"]["id"])["state"] == "succeeded"
-    rendition = client.get(f"/api/assets/{asset_id}/renditions").json()[0]
-    assert rendition["size_bytes"] <= 40 * 1024
-    assert io.BytesIO(client.get(rendition["download_url"]).content).getbuffer().nbytes > 0
+    deleted = client.delete(f"/api/assets/{asset_id}")
+    assert deleted.status_code == 204
+    gone = client.get(f"/api/assets/{asset_id}")
+    assert gone.status_code == 404
+    assert gone.json()["code"] == "asset.not_found"

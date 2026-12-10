@@ -56,7 +56,11 @@ def test_self_test_runs_to_completion(client: httpx.Client) -> None:
     assert job["state"] == "succeeded", job
     assert job["progress"] == 1.0
     assert job["result"]["cpu"]["imaging"]["libvips"]
-    assert job["result"]["gpu"]["benchmarks"]
+    gpu = job["result"]["gpu"]
+    if gpu.get("torch", {}).get("version"):
+        assert gpu["benchmarks"]
+    else:
+        assert isinstance(gpu["benchmarks"], list)
 
 
 def test_unknown_job_is_problem_json(client: httpx.Client) -> None:

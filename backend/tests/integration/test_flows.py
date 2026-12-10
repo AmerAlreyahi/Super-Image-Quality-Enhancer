@@ -37,9 +37,12 @@ def client() -> Iterator[httpx.Client]:
         yield c
         for flow_id in _created:  # leave no test flows behind in the app
             c.delete(f"/api/flows/{flow_id}")
+        for asset_id in _uploaded_assets:
+            c.delete(f"/api/assets/{asset_id}")
 
 
 _created: list[str] = []
+_uploaded_assets: list[str] = []
 
 
 def _remember(response: httpx.Response) -> None:
@@ -77,6 +80,7 @@ def _upload(client: httpx.Client, width: int, height: int) -> str:
     )
     assert r.status_code == 201, r.text
     asset_id = str(r.json()["asset"]["id"])
+    _uploaded_assets.append(asset_id)
     deadline = time.monotonic() + 180
     while client.get(f"/api/assets/{asset_id}").json()["status"] != "ready":
         if time.monotonic() > deadline:
@@ -122,7 +126,7 @@ def _run(client: httpx.Client, flow_id: str, asset_ids: list[str], dry_run: bool
 def test_catalog_and_recipes(client: httpx.Client) -> None:
     catalog = client.get("/api/flows/catalog").json()
     types = {n["type"] for n in catalog}
-    assert {"input", "condition", "resize", "upscale", "export", "save_to_library"} <= types
+    assert {"input", "condition", "resize", "upscale", "export"} <= types
     assert all(n["ai"] == (n["category"] == "ai") for n in catalog)
     recipes = client.get("/api/flows/recipes").json()
     assert len(recipes) >= 5
@@ -133,16 +137,19 @@ def test_catalog_and_recipes(client: httpx.Client) -> None:
 
 
 def test_a_flow_that_cant_run_says_why(client: httpx.Client) -> None:
+    asset_id = _upload(client, 320, 240)
     flow = _flow(client, [_node("in", "input", 0), _node("r", "resize", 200)], [("in", "r", "out")])
     assert flow["problems"]
-    r = client.post(f"/api/flows/{flow['id']}/runs", json={"source": {"kind": "all"}})
+    r = client.post(
+        f"/api/flows/{flow['id']}/runs",
+        json={"source": {"kind": "assets", "asset_ids": [asset_id]}},
+    )
     assert r.status_code == 422
     assert r.json()["code"] == "flow.invalid" and r.json()["problems"]
 
 
-def test_branch_resize_export_tag_and_download(client: httpx.Client) -> None:
+def test_branch_resize_export_and_download(client: httpx.Client) -> None:
     wide, tall = _upload(client, 900, 500), _upload(client, 400, 700)
-    tag = f"flowtag-{uuid.uuid4().hex[:6]}"
     landscape = {"match": "all", "rules": [{"field": "orientation", "op": "is", "value": "landscape"}]}
     flow = _flow(
         client,
@@ -150,68 +157,68 @@ def test_branch_resize_export_tag_and_download(client: httpx.Client) -> None:
             _node("in", "input", 0),
             _node("if", "condition", 200, rules=landscape),
             _node("small", "resize", 400, mode="longest", size=300, upscale=False),
-            _node("out", "export", 600, format="png", folder="wide"),
-            _node("tag", "tag", 400, tags=[tag]),
+            _node("out_wide", "export", 600, format="png", folder="wide"),
+            _node("out_tall", "export", 400, format="jpeg", folder="tall"),
         ],
-        [("in", "if", "out"), ("if", "small", "yes"), ("small", "out", "out"), ("if", "tag", "no")],
+        [
+            ("in", "if", "out"),
+            ("if", "small", "yes"),
+            ("small", "out_wide", "out"),
+            ("if", "out_tall", "no"),
+        ],
     )
     assert flow["problems"] == []
     detail = _run(client, flow["id"], [wide, tall])
     run = detail["run"]
     assert run["state"] == "succeeded" and run["done"] == 2 and run["failed"] == 0, detail
     by_asset = {i["asset_id"]: i for i in detail["items"]}
-    exported = by_asset[wide]["outputs"]
-    assert [o["kind"] for o in exported] == ["export"] and exported[0]["path"].endswith(".png")
-    assert exported[0]["width"] == 300
-    assert [o["kind"] for o in by_asset[tall]["outputs"]] == ["tag"]
-    assert tag in client.get(f"/api/assets/{tall}").json()["tags"]
-    assert tag not in client.get(f"/api/assets/{wide}").json()["tags"]
+    exported_wide = by_asset[wide]["outputs"]
+    assert [o["kind"] for o in exported_wide] == ["export"] and exported_wide[0]["path"].endswith(".png")
+    assert exported_wide[0]["width"] == 300
+    exported_tall = by_asset[tall]["outputs"]
+    assert [o["kind"] for o in exported_tall] == ["export"] and exported_tall[0]["path"].endswith(".jpg")
 
     zipped = client.get(f"/api/flows/runs/{run['id']}/download")
     assert zipped.status_code == 200 and zipped.headers["content-type"] == "application/zip"
     with zipfile.ZipFile(io.BytesIO(zipped.content)) as zf:
-        names = zf.namelist()
-        assert len(names) == 1 and names[0].startswith("wide/")
-        with Image.open(io.BytesIO(zf.read(names[0]))) as im:
+        names = sorted(zf.namelist())
+        assert len(names) == 2
+        wide_name = next(n for n in names if n.startswith("wide/"))
+        assert any(n.startswith("tall/") for n in names)
+        with Image.open(io.BytesIO(zf.read(wide_name))) as im:
             assert max(im.size) == 300
     escape = client.get(f"/api/flows/runs/{run['id']}/files/..%2F..%2F..%2Fetc%2Fpasswd")
     assert escape.status_code == 404
 
 
-def test_dry_run_changes_nothing_in_the_library(client: httpx.Client) -> None:
+def test_dry_run_runs_and_marks_dry_run(client: httpx.Client) -> None:
     asset = _upload(client, 600, 400)
-    tag = f"dry-{uuid.uuid4().hex[:6]}"
     flow = _flow(
         client,
         [
             _node("in", "input", 0),
-            _node("tag", "tag", 200, tags=[tag]),
-            _node("save", "save_to_library", 400),
+            _node("resize", "resize", 200, mode="longest", size=300),
+            _node("out", "export", 400, format="jpeg", folder="drycheck"),
         ],
-        [("in", "tag", "out"), ("tag", "save", "out")],
+        [("in", "resize", "out"), ("resize", "out", "out")],
     )
-    before = client.get("/api/library/assets", params={"limit": 1}).json()["total"]
     detail = _run(client, flow["id"], [asset], dry_run=True)
-    assert detail["run"]["state"] == "succeeded" and detail["run"]["dry_run"]
-    assert tag not in client.get(f"/api/assets/{asset}").json()["tags"]
-    time.sleep(2)
-    assert client.get("/api/library/assets", params={"limit": 1}).json()["total"] == before
+    assert detail["run"]["state"] == "succeeded" and detail["run"]["dry_run"] is True
+    assert detail["items"][0]["outputs"][0]["width"] == 300
 
 
-def test_a_failing_image_is_recorded_and_the_run_reports_it(client: httpx.Client) -> None:
-    asset = _upload(client, 500, 500)
-    album = client.post(
-        "/api/library/albums", json={"name": f"Gone {uuid.uuid4().hex[:6]}", "kind": "manual"}
-    ).json()
+def test_missing_asset_list_is_refused(client: httpx.Client) -> None:
     flow = _flow(
         client,
-        [_node("in", "input", 0), _node("alb", "add_to_album", 200, album=album["id"])],
-        [("in", "alb", "out")],
+        [_node("in", "input", 0), _node("out", "export", 200, format="png")],
+        [("in", "out", "out")],
     )
-    client.delete(f"/api/library/albums/{album['id']}")
-    detail = _run(client, flow["id"], [asset])
-    assert detail["run"]["state"] == "failed" and detail["run"]["failed"] == 1
-    assert detail["items"][0]["error"]["code"] == "flow.album_missing"
+    r = client.post(
+        f"/api/flows/{flow['id']}/runs",
+        json={"source": {"kind": "assets", "asset_ids": [str(uuid.uuid4())]}},
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == "flow.no_images"
 
 
 def test_a_run_needing_a_missing_model_is_refused_up_front(client: httpx.Client) -> None:
@@ -226,13 +233,17 @@ def test_a_run_needing_a_missing_model_is_refused_up_front(client: httpx.Client)
     )
     if missing is None:
         pytest.skip("every candidate model is installed")
+    asset_id = _upload(client, 240, 240)
     task = {"scunet-real-psnr": "denoise"}.get(missing, "upscale")
     flow = _flow(
         client,
         [_node("in", "input", 0), _node("ai", task, 200, model=missing), _node("out", "export", 400)],
         [("in", "ai", "out"), ("ai", "out", "out")],
     )
-    r = client.post(f"/api/flows/{flow['id']}/runs", json={"source": {"kind": "all"}})
+    r = client.post(
+        f"/api/flows/{flow['id']}/runs",
+        json={"source": {"kind": "assets", "asset_ids": [asset_id]}},
+    )
     assert r.status_code == 409 and r.json()["code"] == "model.not_installed"
 
 

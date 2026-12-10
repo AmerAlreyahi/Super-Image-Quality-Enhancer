@@ -89,7 +89,16 @@ def test_unknown_and_missing_models_are_typed_errors(client: httpx.Client, photo
     assert response.json()["code"] == "model.not_installed"
 
 
+def _has_torch(client: httpx.Client) -> bool:
+    workers = client.get("/api/system").json().get("workers", [])
+    gpu = next((w for w in workers if w.get("kind") == "gpu"), None)
+    torch_info = (gpu or {}).get("info", {}).get("torch", {})
+    return bool(torch_info.get("installed") or torch_info.get("version"))
+
+
 def test_upscale_creates_a_linked_image(client: httpx.Client, photo: dict[str, Any]) -> None:
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     install(client, "realesr-general-x4v3")
     request = {"asset_id": photo["id"], "model_id": "realesr-general-x4v3"}
     plan = client.post("/api/ai/plan", json=request).raise_for_status().json()
@@ -108,6 +117,8 @@ def test_upscale_creates_a_linked_image(client: httpx.Client, photo: dict[str, A
 
 
 def test_siqe_classic_upscales_by_three(client: httpx.Client, photo: dict[str, Any]) -> None:
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     install(client, "siqe-classic")
     started = client.post("/api/ai/runs", json={"asset_id": photo["id"], "model_id": "siqe-classic"})
     job = wait(client, started.raise_for_status().json()["job"]["id"])
@@ -161,6 +172,8 @@ def test_erase_fills_the_painted_area_and_needs_a_mask(client: httpx.Client, pho
 
 
 def test_colorize_adds_colour_and_keeps_size(client: httpx.Client, photo: dict[str, Any]) -> None:
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     install(client, "siggraph17-colorize")
     result = _result(client, photo, "siggraph17-colorize")
     assert (result["width"], result["height"]) == (160, 120)

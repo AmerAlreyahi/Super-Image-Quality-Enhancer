@@ -3,9 +3,11 @@
 Files are generated with libvips and are new on every run.
 """
 
+import io
 import os
 import time
 import uuid
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -64,23 +66,52 @@ def _ingest(client: httpx.Client, data: bytes, name: str) -> dict[str, Any]:
     return dict(client.get(f"/api/assets/{body['asset']['id']}").json())
 
 
+def _has_torch(client: httpx.Client) -> bool:
+    workers = client.get("/api/system").json().get("workers", [])
+    gpu = next((w for w in workers if w.get("kind") == "gpu"), None)
+    torch_info = (gpu or {}).get("info", {}).get("torch", {})
+    return bool(torch_info.get("installed") or torch_info.get("version"))
+
+
 def _export_png(client: httpx.Client, asset: dict[str, Any]) -> pyvips.Image:
-    started = client.post(f"/api/assets/{asset['id']}/exports", json={"format": "png"})
-    assert started.status_code == 201, started.text
-    deadline = time.monotonic() + 180
-    while (job := client.get(f"/api/jobs/{started.json()['job']['id']}").json())["state"] not in (
-        "succeeded",
-        "failed",
-    ):
-        assert time.monotonic() < deadline, job
-        time.sleep(0.5)
-    assert job["state"] == "succeeded", job
-    rendition = next(
-        r
-        for r in client.get(f"/api/assets/{asset['id']}/renditions").json()
-        if r["id"] == started.json()["rendition"]["id"]
+    document = {
+        "version": 1,
+        "nodes": [
+            {"id": "in", "type": "input", "params": {}, "position": {"x": 0, "y": 0}},
+            {"id": "out", "type": "export", "params": {"format": "png"}, "position": {"x": 200, "y": 0}},
+        ],
+        "edges": [{"source": "in", "target": "out", "port": "out"}],
+    }
+    flow = (
+        client.post(
+            "/api/flows", json={"name": f"Format export {uuid.uuid4().hex[:6]}", "document": document}
+        )
+        .raise_for_status()
+        .json()
     )
-    return pyvips.Image.new_from_buffer(client.get(rendition["download_url"]).content, "")
+    try:
+        started = client.post(
+            f"/api/flows/{flow['id']}/runs",
+            json={"source": {"kind": "assets", "asset_ids": [asset["id"]]}, "dry_run": False},
+        )
+        assert started.status_code == 201, started.text
+        run_id = started.json()["id"]
+        deadline = time.monotonic() + 180
+        while (detail := client.get(f"/api/flows/runs/{run_id}").json())["run"]["state"] not in (
+            "succeeded",
+            "failed",
+            "cancelled",
+        ):
+            assert time.monotonic() < deadline, detail["run"]
+            time.sleep(0.5)
+        assert detail["run"]["state"] == "succeeded", detail["run"]
+        zipped = client.get(f"/api/flows/runs/{run_id}/download").raise_for_status().content
+        with zipfile.ZipFile(io.BytesIO(zipped)) as zf:
+            names = [n for n in zf.namelist() if n.lower().endswith(".png")]
+            assert len(names) == 1, zf.namelist()
+            return pyvips.Image.new_from_buffer(zf.read(names[0]), "")
+    finally:
+        client.delete(f"/api/flows/{flow['id']}")
 
 
 def test_exif_rotation_is_applied(client: httpx.Client) -> None:
@@ -158,6 +189,8 @@ def test_heic_and_avif_open(client: httpx.Client, name: str, kwargs: dict[str, A
 
 def test_tiny_image_runs_through_ai(client: httpx.Client) -> None:
     """Smaller than any tile: padded, processed, cropped."""
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     asset = _ingest(client, _scene(24, 16).pngsave_buffer(), "tiny.png")
     models = {m["id"]: m for m in client.get("/api/models").json()}
     if models.get("realesr-general-x4v3", {}).get("status") != "installed":

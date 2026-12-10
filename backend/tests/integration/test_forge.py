@@ -7,6 +7,7 @@ import io
 import os
 import time
 import uuid
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -117,12 +118,30 @@ def _wait_run(client: httpx.Client, run_id: str, done: Any, seconds: float = 600
         time.sleep(1)
 
 
+def _has_torch(client: httpx.Client) -> bool:
+    workers = client.get("/api/system").json().get("workers", [])
+    gpu = next((w for w in workers if w.get("kind") == "gpu"), None)
+    torch_info = (gpu or {}).get("info", {}).get("torch", {})
+    return bool(torch_info.get("installed") or torch_info.get("version"))
+
+
 @pytest.fixture(scope="module")
 def dataset(client: httpx.Client) -> dict[str, Any]:
-    asset_ids = [_upload(client, 320, 240) for _ in range(4)]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_STORED) as zf:
+        for idx in range(4):
+            zf.writestr(f"sample_{idx}.png", _image(320, 240))
+    uploaded = (
+        client.post(
+            "/api/forge/datasets/upload-zip",
+            files={"file": ("train.zip", buf.getvalue(), "application/zip")},
+        )
+        .raise_for_status()
+        .json()
+    )
     body = {
         "name": f"Test {uuid.uuid4().hex[:6]}",
-        "source": {"kind": "assets", "asset_ids": asset_ids},
+        "source": {"kind": "zip", "zip_key": uploaded["zip_key"]},
         "settings": {"crop": 96, "crops_per_image": 3, "min_width": 200, "min_height": 200, "val_every": 2},
     }
     r = client.post("/api/forge/datasets", json=body)
@@ -211,6 +230,8 @@ def test_runs_check_settings_first(client: httpx.Client, dataset: dict[str, Any]
 
 
 def test_pause_resume_and_stop(client: httpx.Client, dataset: dict[str, Any]) -> None:
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     project = _project(client, "espcn")
     settings = {"steps": 1_000_000, "batch": 2, "patch": 16, "val_every": 10_000}
     r = client.post(
@@ -243,6 +264,8 @@ def test_pause_resume_and_stop(client: httpx.Client, dataset: dict[str, Any]) ->
 
 
 def test_train_publish_and_run_in_ai_lab(client: httpx.Client, dataset: dict[str, Any]) -> None:
+    if not _has_torch(client):
+        pytest.skip("server image has no PyTorch")
     project = _project(client, "espcn")
     settings = {"steps": 60, "batch": 4, "patch": 24, "val_every": 30, "lr": 1e-3}
     r = client.post(
