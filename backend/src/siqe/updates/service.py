@@ -5,12 +5,14 @@ Releases are cached in ``app_settings`` and refreshed at most every
 GitHub API calls a day and works offline with the last known list.
 """
 
+import contextlib
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 from packaging.version import InvalidVersion, Version
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.core.config import Settings
@@ -125,7 +127,17 @@ async def check(session: AsyncSession, settings: Settings, *, force: bool = Fals
         if error:
             log.info("updates.check_failed", error=error)
         if row is None:
-            session.add(AppSetting(key=CACHE_KEY, value=cache))
+            try:
+                nested = (
+                    session.begin_nested() if hasattr(session, "begin_nested") else contextlib.nullcontext()
+                )
+                async with nested:
+                    session.add(AppSetting(key=CACHE_KEY, value=cache))
+                    await session.flush()
+            except IntegrityError:
+                existing = await session.get(AppSetting, CACHE_KEY)
+                if existing is not None:
+                    existing.value = cache
         else:
             row.value = cache
 

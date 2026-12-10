@@ -1,5 +1,6 @@
 import asyncio
 import re
+import shutil
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response, status
@@ -56,7 +57,7 @@ async def install_model(
         return ModelInstallOut(model=ModelOut.model_validate(model_to_dict(spec, row)), job=None)
     if source_of(spec) != "catalog":
         # Trained or added here, not downloaded: register the files if they're still on the data volume.
-        if not files_present(spec):
+        if not await asyncio.to_thread(files_present, spec):
             raise AppError(
                 "forge.model_files_missing",
                 f"{spec.name}'s weights are no longer on the data volume.",
@@ -185,20 +186,27 @@ async def import_onnx_model(
         too_large_fix=f"Models up to {MAX_ONNX_MB:,} MB can be added; use a smaller or float16 export.",
     )
     label = (name or "").strip() or filename[: -len(".onnx")].replace("_", " ").strip() or "My model"
-    model_id = await asyncio.to_thread(_reserve_id, label)
-    job = await scheduler.enqueue(
-        session,
-        kind="model.import",
-        title=f"Add {label}",
-        queue="cpu",
-        params={
-            "model_id": model_id,
-            "filename": filename,
-            "staged": str(staged.path),
-            "name": label,
-            "task": task,
-            "sha256": staged.sha256,
-            "size_bytes": staged.size_bytes,
-        },
-    )
+    model_id: str | None = None
+    try:
+        model_id = await asyncio.to_thread(_reserve_id, label)
+        job = await scheduler.enqueue(
+            session,
+            kind="model.import",
+            title=f"Add {label}",
+            queue="cpu",
+            params={
+                "model_id": model_id,
+                "filename": filename,
+                "staged": str(staged.path),
+                "name": label,
+                "task": task,
+                "sha256": staged.sha256,
+                "size_bytes": staged.size_bytes,
+            },
+        )
+    except BaseException:
+        await asyncio.to_thread(staged.path.unlink, missing_ok=True)
+        if model_id is not None:
+            await asyncio.to_thread(shutil.rmtree, user_staging(model_id), True)
+        raise
     return ModelImportOut(model_id=model_id, job=JobOut.model_validate(job_to_dict(job)))

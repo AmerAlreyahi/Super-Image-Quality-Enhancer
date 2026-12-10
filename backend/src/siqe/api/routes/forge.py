@@ -329,7 +329,7 @@ async def create_dataset(
         resolve_allowed_dir(body.source.folder or "", settings)
     elif body.source.kind == "zip":
         archive = datasets.zip_path(body.source.zip_key or "")
-        if not archive.is_file():
+        if not await asyncio.to_thread(archive.is_file):
             raise NotFoundError("forge.zip_not_found", "Uploaded zip archive not found.")
     dataset = ForgeDataset(
         name=body.name.strip(),
@@ -590,7 +590,7 @@ async def stop_run(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerD
 async def run_sample(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
     run = await get_run(session, run_id)
     path = sample_path(run.id)
-    if not path.exists():
+    if not await asyncio.to_thread(path.exists):
         raise NotFoundError("forge.no_sample", "No validation has run yet.", title="Not yet")
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
 
@@ -603,7 +603,7 @@ async def run_sample(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
 async def run_weights(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
     run = await get_run(session, run_id)
     path = best_weights(run.id)
-    if not path.exists():
+    if not await asyncio.to_thread(path.exists):
         raise NotFoundError("forge.nothing_to_publish", "This run hasn't saved a validated checkpoint yet.")
     name = f"{class_name(run.project_name).lower()}-step{run.best_step or 0}.safetensors"
     return FileResponse(path, filename=name, media_type="application/octet-stream")
@@ -622,7 +622,7 @@ async def run_weights(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
 )
 async def export_run_onnx(run_id: uuid.UUID, session: SessionDep, scheduler: SchedulerDep) -> ForgeExportOut:
     run = await get_run(session, run_id)
-    if not best_weights(run.id).exists():
+    if not await asyncio.to_thread(best_weights(run.id).exists):
         raise AppError(
             "forge.nothing_to_publish",
             "This run hasn't saved a validated checkpoint yet.",
@@ -647,7 +647,7 @@ async def export_run_onnx(run_id: uuid.UUID, session: SessionDep, scheduler: Sch
 async def run_onnx(run_id: uuid.UUID, session: SessionDep) -> FileResponse:
     run = await get_run(session, run_id)
     path = onnx_path(run.id)
-    if not run.onnx_export or not path.exists():
+    if not run.onnx_export or not await asyncio.to_thread(path.exists):
         raise NotFoundError(
             "forge.no_onnx", "This run hasn't been exported to ONNX yet.", title="Not exported"
         )
@@ -666,7 +666,7 @@ async def publish_to_lab(
     run_id: uuid.UUID, body: ForgePublishIn, session: SessionDep, scheduler: SchedulerDep
 ) -> ForgePublishOut:
     run = await get_run(session, run_id)
-    if not best_weights(run.id).exists():
+    if not await asyncio.to_thread(best_weights(run.id).exists):
         raise AppError(
             "forge.nothing_to_publish",
             "This run hasn't saved a validated checkpoint yet.",

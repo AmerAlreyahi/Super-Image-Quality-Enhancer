@@ -361,7 +361,10 @@ class JobScheduler:
                 await self._loop_task
             self._loop_task = None
         if self._active:
-            tasks = [task for task, _ctx in self._active.values()]
+            entries = list(self._active.values())
+            for _task, ctx in entries:
+                ctx._trigger_cancel()
+            tasks = [task for task, _ctx in entries]
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)

@@ -17,11 +17,13 @@ from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from starlette.requests import Request
 
+from siqe.ai import registry as ai_registry
 from siqe.ai.tiling import Rect, _prepare_batch
 from siqe.api.deps import events_dep, scheduler_dep, settings_dep
 from siqe.api.routes import access as access_route
 from siqe.api.routes import flows as flows_route
 from siqe.api.routes import forge as forge_route
+from siqe.api.routes import models as models_route
 from siqe.api.v1 import router as v1_router_mod
 from siqe.auth import keys as auth_keys
 from siqe.auth import middleware as auth_middleware
@@ -29,6 +31,7 @@ from siqe.core.config import Settings
 from siqe.core.errors import register_error_handlers
 from siqe.db.base import utcnow
 from siqe.db.models import (
+    AppSetting,
     Flow,
     FlowRun,
     ForgeDataset,
@@ -49,6 +52,7 @@ from siqe.jobs.service import cleanup_expired_v1, cleanup_orphaned_dataset_zips
 from siqe.storage.store import MediaStore
 from siqe.storage.v1 import v1_input_path, v1_output_dir
 from siqe.system import resources as sys_resources
+from siqe.updates import service as updates_service
 from siqe.workers.gpu_proc import GpuWorkerClient
 
 
@@ -715,3 +719,116 @@ async def test_forge_templates_cached(monkeypatch: Any) -> None:
         assert calls == len(TEMPLATES)
     finally:
         forge_route._cached_templates.cache_clear()
+
+
+async def test_import_onnx_cleans_staged_file_and_dir_on_enqueue_failure(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """Failed scheduler enqueue after ONNX upload must unlink staged file and remove staging folder."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    data_dir = tmp_path / "data"
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(models_route.router, prefix="/api")
+
+    settings = Settings(data_dir=data_dir)
+    scheduler = JobScheduler(sm)
+
+    async def _failing_enqueue(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("enqueue failed")
+
+    async def _override_session() -> Any:
+        async with sm() as session:
+            yield session
+
+    monkeypatch.setattr(scheduler, "enqueue", _failing_enqueue)
+    monkeypatch.setattr(models_route, "get_store", lambda: MediaStore(data_dir))
+    monkeypatch.setattr(ai_registry, "get_settings", lambda: settings)
+    app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[settings_dep] = lambda: settings
+    app.dependency_overrides[scheduler_dep] = lambda: scheduler
+
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post("/api/models/onnx?filename=test_sr.onnx", content=b"onnx-payload")
+        assert resp.status_code == 500
+        tmp_dir = data_dir / "tmp"
+        models_dir = data_dir / "models"
+        assert not tmp_dir.exists() or list(tmp_dir.iterdir()) == []
+        assert not models_dir.exists() or list(models_dir.iterdir()) == []
+    finally:
+        await engine.dispose()
+
+
+async def test_scheduler_stop_triggers_cancel_callbacks(tmp_path: Path) -> None:
+    """JobScheduler.stop() invokes active jobs' registered cancel callbacks before stopping."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    scheduler = JobScheduler(sm)
+    started = asyncio.Event()
+    cb_fired = asyncio.Event()
+
+    async def _handler(ctx: JobContext) -> dict[str, Any]:
+        ctx.register_cancel_callback(cb_fired.set)
+        started.set()
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            raise
+        return {}
+
+    scheduler.register("test.slow", _handler, queue="cpu")
+    try:
+        await scheduler.start()
+        async with sm() as session:
+            await scheduler.enqueue(session, kind="test.slow", title="slow job", params={})
+            await session.commit()
+        await asyncio.wait_for(started.wait(), timeout=5.0)
+        await scheduler.stop()
+        assert cb_fired.is_set()
+    finally:
+        await engine.dispose()
+
+
+async def test_updates_check_handles_concurrent_cache_insert(tmp_path: Path, monkeypatch: Any) -> None:
+    """updates.service.check recovers cleanly if another caller inserts CACHE_KEY concurrently."""
+    engine, sm = await _sqlite_sm(tmp_path)
+    settings = Settings(data_dir=tmp_path / "data")
+
+    async def _fake_fetch(_settings: Settings, _etag: str | None) -> tuple[int, list[dict[str, Any]], str]:
+        return 200, [], '"etag-new"'
+
+    monkeypatch.setattr(updates_service, "_fetch", _fake_fetch)
+
+    try:
+        async with sm() as session:
+            session.add(AppSetting(key=updates_service.CACHE_KEY, value={}))
+            await session.commit()
+
+        async with sm() as session:
+            orig_get = session.get
+            first_cache_miss_simulated = False
+
+            async def _racy_get(entity: Any, ident: Any, *args: Any, **kwargs: Any) -> Any:
+                nonlocal first_cache_miss_simulated
+                if (
+                    not first_cache_miss_simulated
+                    and entity is AppSetting
+                    and ident == updates_service.CACHE_KEY
+                ):
+                    first_cache_miss_simulated = True
+                    return None
+                return await orig_get(entity, ident, *args, **kwargs)
+
+            object.__setattr__(session, "get", _racy_get)
+            res = await updates_service.check(session, settings, force=True)
+            await session.commit()
+
+        assert first_cache_miss_simulated is True
+        assert res["checked_at"] is not None
+
+        async with sm() as session:
+            row = await session.get(AppSetting, updates_service.CACHE_KEY)
+            assert row is not None
+            assert row.value["etag"] == '"etag-new"'
+    finally:
+        await engine.dispose()

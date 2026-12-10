@@ -151,7 +151,7 @@ async def _preview_file(asset_id: uuid.UUID, session: SessionDep, name: str) -> 
     asset = await get_asset(session, asset_id)
     _ready(asset)
     path = get_store().previews(asset.id) / name
-    if not path.exists():
+    if not await asyncio.to_thread(path.exists):
         raise AppError(
             "media.not_found", "The preview file is missing.", status=404, fix="Upload the image again."
         )
@@ -176,7 +176,7 @@ async def asset_deep_zoom(asset_id: uuid.UUID, path: str, session: SessionDep) -
     _ready(asset)
     base = get_store().previews(asset.id)
     target = get_store().inside(base, path)
-    if not target.is_file():
+    if not await asyncio.to_thread(target.is_file):
         raise AppError("media.not_found", "No such tile.", status=404, title="Not found")
     media = "application/xml" if target.suffix == ".dzi" else "image/webp"
     return FileResponse(target, media_type=media, headers=IMMUTABLE)
@@ -186,6 +186,6 @@ async def asset_deep_zoom(asset_id: uuid.UUID, path: str, session: SessionDep) -
 async def asset_original(asset_id: uuid.UUID, session: SessionDep) -> FileResponse:
     asset = await get_asset(session, asset_id)
     path = get_store().original(asset.sha256, asset.extension)
-    if not path.exists():
+    if not await asyncio.to_thread(path.exists):
         raise AppError("media.not_found", "The original file is missing.", status=404, title="Not found")
     return FileResponse(path, filename=asset.original_name, headers=IMMUTABLE)
