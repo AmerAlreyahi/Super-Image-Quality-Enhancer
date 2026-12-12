@@ -128,7 +128,7 @@ async def test_gpu_proc_crash_recovers_and_retries(tmp_path: Path) -> None:
             job_id = job.id
             await session.commit()
 
-        for _ in range(80):
+        for _ in range(500):  # 10 s cap: retry + 2 worker spawns are slow on WSL2
             async with sm() as session:
                 row = await session.get(Job, job_id)
                 if row and row.state == JobState.succeeded:
