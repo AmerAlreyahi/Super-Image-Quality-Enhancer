@@ -44,6 +44,7 @@ Still missing or unverified, by phase:
 ## Do next (Owner / RTX 3090 verification)
 
 0. ~~Fix the flaky GPU worker test~~: done 12 Dec (test-only change, not committed yet).
+0a. **CI (12 Dec):** every run on `main` since October failed at 'Set up job' (`setup-uv@v10` and `trivy-action@0.36.0` don't exist); fixed in `81b0fe3` and `ce29150`. Now green: frontend, backend, backend AI, Docker build, API integration tests. **Still red: 5 of 10 browser tests (e2e)**, never run since the S2 trim and the 7 Dec UI pass: `library.spec.ts` and `studio.spec.ts` test features deleted in S2 (delete them); `ailab.spec.ts`, `flows.spec.ts` and `forge.spec.ts` can't find their elements after the UI changes (update them, or rewrite them with the redesign). The image scan step was skipped because the tests failed before it.
 0b. **Frontend redesign: parked.** Owner to pick the design source (COARCH, Lucidra or Ground Station) and say where COARCH lives; then a worker starts at Step 0 of [frontend-redesign-brief.md](frontend-redesign-brief.md).
 
 1. ~~Push local `main`~~: done, `origin/main` is at `0fd08d5`.
