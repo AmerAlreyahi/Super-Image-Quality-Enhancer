@@ -22,7 +22,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -58,7 +58,7 @@ jobs:
           tool-cache: false
           large-packages: false
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -122,7 +122,7 @@ jobs:
           docker compose build
           docker compose up -d
           timeout 300 bash -c 'until curl -fsS http://localhost:8080/api/health/ready; do sleep 3; done'
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
       - name: API integration tests
