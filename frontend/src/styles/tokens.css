@@ -91,36 +91,6 @@
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  /* ponytail: legacy Lattice aliases for F0-F3, remove in F4 */
-  --panel-2: var(--raised);
-  --muted: var(--fg-3);
-  --cyan: var(--gold);
-  --cyan-strong: var(--gold);
-  --cyan-soft: var(--gold-soft);
-  --cyan-track: var(--gold-soft);
-  --on-cyan: var(--on-primary);
-  --on-gold: var(--on-primary);
-  --ok: var(--good);
-  --ok-soft: var(--good-soft);
-  --warn-track: var(--warn-soft);
-  --err: var(--bad);
-  --err-soft: var(--bad-soft);
-  --err-track: var(--bad-soft);
-  --overlay: var(--scrim);
-  --shadow: var(--shadow-float);
-  --widget-shadow: var(--shadow-float);
-  --stage: var(--sunk);
-  --grid-dot: rgba(132, 139, 152, 0.16);
-  --glass-bg: var(--glass);
-  --glass-bg-strong: var(--glass);
-  --glass-ring: var(--line);
-  --glass-highlight: var(--line-2);
-  --glass-blur: 20px;
-  --glass-blur-strong: 28px;
-  --glass-sat: 140%;
-  --font-display-family: var(--font-sans);
-  --radius-modal: var(--radius-big);
 }
 
 [data-theme="light"] {
@@ -151,7 +121,6 @@
   --on-primary: #f4f4f2;
   --glass: rgba(255, 255, 255, 0.78);
   --scrim: rgba(20, 23, 29, 0.32);
-  --grid-dot: rgba(98, 105, 117, 0.16);
 }
 
 @media (prefers-color-scheme: light) {
@@ -183,6 +152,5 @@
     --on-primary: #f4f4f2;
     --glass: rgba(255, 255, 255, 0.78);
     --scrim: rgba(20, 23, 29, 0.32);
-    --grid-dot: rgba(98, 105, 117, 0.16);
   }
 }
