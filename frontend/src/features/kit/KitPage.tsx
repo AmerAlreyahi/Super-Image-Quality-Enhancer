@@ -48,6 +48,7 @@ import {
   Switch,
   SwitcherMenu,
   Tag,
+  TextField,
   Thumbnail,
   ViewSwitcher,
   ZoomControl,
@@ -85,6 +86,7 @@ export function KitPage() {
   const setMobileNavOpen = usePrefs((s) => s.setMobileNavOpen);
 
   const [searchValue, setSearchValue] = useState("");
+  const [textValue, setTextValue] = useState("Harbour scans");
   const [selectValue, setSelectValue] = useState("7 days");
   const [pathValue, setPathValue] = useState("/output");
   const [switchOn, setSwitchOn] = useState(true);
@@ -199,6 +201,12 @@ export function KitPage() {
                     value={pathValue}
                     onChange={setPathValue}
                     onBrowse={() => {}}
+                  />
+                  <TextField
+                    label="Dataset name"
+                    value={textValue}
+                    onChange={(e) => setTextValue(e.target.value)}
+                    placeholder="Enter name…"
                   />
                 </div>
               </Panel>

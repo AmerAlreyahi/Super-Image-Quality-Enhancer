@@ -1,6 +1,5 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAuthStatus } from "@/features/access/api";
 import { SignIn } from "@/features/access/SignIn";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { isSettingsCategoryId } from "@/features/settings/schema";
@@ -8,6 +7,7 @@ import { useJobs, useSystem } from "@/lib/api/queries";
 import { BRAND } from "@/lib/brand";
 import { formatBytes } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
+import { useAuthStatus } from "@/lib/queries/auth";
 import { gpuSummary } from "@/lib/system";
 import { AppShell, Icon, Modal, SearchField, Sidebar, type SidebarSystemStatus } from "@/ui";
 import { NAV_GROUPS, NAV_ITEMS, navItemByPath } from "./nav";

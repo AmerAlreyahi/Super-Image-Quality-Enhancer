@@ -9,54 +9,9 @@ const FEATURES_DIR = path.join(SRC_ROOT, "features");
 const UI_DIR = path.join(SRC_ROOT, "ui");
 const KIT_PAGE = path.join(FEATURES_DIR, "kit", "KitPage.tsx");
 
-/** Pre-redesign files grandfathered until F4 removal. This list may only shrink. */
-const LEGACY_TOKEN_RATCHET = [
-  "access/AccessPanel.tsx",
-  "access/SignIn.tsx",
-  "ailab/AddModel.tsx",
-  "ailab/AiLabPage.tsx",
-  "ailab/DeepCompare.tsx",
-  "ailab/EraseCanvas.tsx",
-  "ailab/Models.tsx",
-  "ailab/RunPanel.tsx",
-  "datasets/DatasetsPage.tsx",
-  "flows/Block.tsx",
-  "flows/Canvas.tsx",
-  "flows/FlowList.tsx",
-  "flows/FlowsHub.tsx",
-  "flows/FlowsPage.tsx",
-  "flows/Inspector.tsx",
-  "flows/Palette.tsx",
-  "flows/RunDialog.tsx",
-  "flows/Runs.tsx",
-  "forge/Block.tsx",
-  "forge/Canvas.tsx",
-  "forge/Chart.tsx",
-  "forge/CodeView.tsx",
-  "forge/Datasets.tsx",
-  "forge/ForgeHub.tsx",
-  "forge/ForgePage.tsx",
-  "forge/Inspector.tsx",
-  "forge/Palette.tsx",
-  "forge/Projects.tsx",
-  "forge/Train.tsx",
-  "jobs/JobsPage.tsx",
-  "models/ModelsPage.tsx",
-  "overview/OverviewPage.tsx",
-  "overview/SelfTestPanel.tsx",
-  "overview/SystemPanels.tsx",
-  "settings/SettingsModal.tsx",
-  "settings/SettingsPage.tsx",
-] as const;
+const LEGACY_TOKEN_RATCHET: readonly string[] = [];
 
-const LEGACY_LAYER_RATCHET = [
-  "datasets/DatasetsPage.tsx",
-  "flows/FlowsPage.tsx",
-  "flows/Inspector.tsx",
-  "models/ModelsPage.tsx",
-  "overview/OverviewPage.tsx",
-  "settings/SettingsPage.tsx",
-] as const;
+const LEGACY_LAYER_RATCHET: readonly string[] = [];
 
 function walkFiles(dir: string, predicate: (relPath: string) => boolean): string[] {
   const out: string[] = [];

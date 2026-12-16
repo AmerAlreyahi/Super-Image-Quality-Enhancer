@@ -232,7 +232,7 @@ export function ModelsPage() {
                 aria-label={diskSummary}
                 className="w-24"
               />
-              <span className="tabular-nums">{diskSummary}</span>
+              <span className="tabular-nums whitespace-nowrap">{diskSummary}</span>
             </div>
             <Button size="sm" variant="primary" onClick={() => setOnnxModalOpen(true)}>
               Add an ONNX model
