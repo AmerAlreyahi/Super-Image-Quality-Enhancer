@@ -1,0 +1,25 @@
+[package]
+name = "siqe-studio"
+version = "0.1.0"
+description = "SIQE Studio desktop application"
+authors = ["Amer Alreyahi"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "siqe_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+keyring = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+siqe-desktop-core = { path = "../siqe-desktop-core" }

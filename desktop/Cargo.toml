@@ -1,0 +1,4 @@
+[workspace]
+resolver = "2"
+members = ["siqe-desktop-core"]
+exclude = ["src-tauri"]
