@@ -55,6 +55,7 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { PathField, type PathFieldProps } from "./fields/PathField";
 export { SearchField, type SearchFieldProps } from "./fields/SearchField";
 export { Select, type SelectOption, type SelectProps } from "./fields/Select";
+export { TextField, type TextFieldProps } from "./fields/TextField";
 export {
   IconButton,
   type IconButtonProps,
