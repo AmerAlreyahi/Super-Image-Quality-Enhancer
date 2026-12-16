@@ -5,6 +5,7 @@ export type IconName =
   | "access"
   | "apps"
   | "board"
+  | "branch"
   | "check"
   | "chevron-down"
   | "chevron-left"
@@ -15,8 +16,11 @@ export type IconName =
   | "designer"
   | "desktop"
   | "dot"
+  | "download"
+  | "edit"
   | "enhance"
   | "file"
+  | "fit"
   | "flows"
   | "folder"
   | "general"
@@ -27,15 +31,19 @@ export type IconName =
   | "heart"
   | "home"
   | "image"
+  | "io"
+  | "layers"
   | "link"
   | "list"
   | "loader"
   | "menu"
+  | "merge"
   | "minus"
   | "models"
   | "pause"
   | "plus"
   | "privacy"
+  | "redo"
   | "results"
   | "search"
   | "settings"
@@ -45,7 +53,9 @@ export type IconName =
   | "sparkles"
   | "storage"
   | "table"
+  | "tidy"
   | "training"
+  | "undo"
   | "warning";
 
 const PATHS: Record<Exclude<IconName, "dot" | "loader">, string[]> = {
@@ -131,6 +141,21 @@ const PATHS: Record<Exclude<IconName, "dot" | "loader">, string[]> = {
   grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
   board: ["M4 4h4v16H4z", "M10 4h4v10h-4z", "M16 4h4v13h-4z"],
   image: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 5"],
+  undo: ["M9 14L4 9l5-5", "M4 9h11a5 5 0 0 1 0 10h-3"],
+  redo: ["M15 14l5-5-5-5", "M20 9H9a5 5 0 0 0 0 10h3"],
+  tidy: ["M4 4h6v5H4z", "M14 4h6v5h-6z", "M9 15h6v5H9z", "M7 9v3h10V9", "M12 12v3"],
+  fit: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
+  download: ["M12 3v12", "M7 10l5 5 5-5", "M5 21h14"],
+  edit: ["M15 3h6v6", "M9 21H3v-6", "M21 3l-7 7", "M3 21l7-7"],
+  branch: [
+    "M6 3v12",
+    "M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M18 9a9 9 0 0 1-9 9",
+  ],
+  layers: ["M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5"],
+  merge: ["M6 4v6a6 6 0 0 0 6 6h6", "M18 4v16"],
+  io: ["M4 12h10", "M10 8l4 4-4 4", "M18 5v14"],
 };
 
 export interface BrandMarkProps {

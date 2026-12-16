@@ -1,4 +1,29 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
+export { Inspector, type InspectorProps, type InspectorTab } from "./canvas/Inspector";
+export {
+  NodeCanvas,
+  type NodeCanvasCheckStatus,
+  type NodeCanvasProps,
+} from "./canvas/NodeCanvas";
+export {
+  type FlowCanvasNode,
+  FlowNode,
+  type FlowNodeData,
+  type FlowNodePort,
+} from "./canvas/nodes/FlowNode";
+export {
+  type ModelCanvasNode,
+  ModelNode,
+  type ModelNodeCategory,
+  type ModelNodeData,
+} from "./canvas/nodes/ModelNode";
+export {
+  Palette,
+  type PaletteGroup,
+  type PaletteItem,
+  type PaletteProps,
+} from "./canvas/Palette";
+export { ZoomControl, type ZoomControlProps } from "./canvas/ZoomControl";
 export { BoardColumn, type BoardColumnProps } from "./collection/BoardColumn";
 export {
   Collection,
@@ -43,6 +68,14 @@ export {
   type IconProps,
 } from "./icons";
 export { AppShell, type AppShellProps } from "./layout/AppShell";
+export {
+  FloatingPanel,
+  type FloatingPanelProps,
+  FloatingSeparator,
+  type FloatingSeparatorProps,
+  FloatingToolbar,
+  type FloatingToolbarProps,
+} from "./layout/Floating";
 export { Modal, type ModalProps } from "./layout/Modal";
 export { PageHeader, type PageHeaderProps } from "./layout/PageHeader";
 export { Panel, type PanelProps } from "./layout/Panel";
@@ -69,6 +102,11 @@ export {
 } from "./media/EraseOverlay";
 export { getMotion, prefersReducedMotion, readDurationMs, readEasing } from "./motion";
 export { StatusChip, type StatusChipProps } from "./StatusChip";
+export {
+  SwitcherMenu,
+  type SwitcherMenuItem,
+  type SwitcherMenuProps,
+} from "./SwitcherMenu";
 export { SettingRow, type SettingRowConfig, type SettingRowProps } from "./settings/SettingRow";
 export { SettingsGroup, type SettingsGroupProps } from "./settings/SettingsGroup";
 export { STATUS_MAP, type StatusKey, type StatusMeta, type StatusTone } from "./status";
