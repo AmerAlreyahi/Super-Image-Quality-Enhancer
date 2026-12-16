@@ -140,3 +140,11 @@ Implemented and unit-tested (`tests/unit/test_s4_perf.py`) for ONNX Runtime CUDA
 | **ONNX Runtime CUDA / TensorRT EP (`select_ort_providers`)** | Selects `CUDAExecutionProvider` (and opt-in `TensorrtExecutionProvider` when `SIQE_ORT_TENSORRT=true`) with automatic `CPUExecutionProvider` fallback and `OnnxBackend.to_cpu()` | Verified provider precedence and fallback in unit tests | ISNet / LaMa / NAFNet / user ONNX CUDA & TRT speedups **unverified** on WSL2 |
 | **Opt-in `torch.compile` (`SIQE_TORCH_COMPILE=true`)** | Wraps CUDA `TorchBackend` modules with `torch.compile(mode="reduce-overhead")`, guarded off by default pending ≥ 1.5× verification | Guarded fallback verified | RTX 3090 speedup vs fp16 baseline **unverified** on WSL2 |
 | **CLIP batch throughput (100k thumbnails)** | — | — | **unverified** (CLIP weights not cached locally / no CUDA on WSL2) |
+
+## 11. D1 CPU Docker Image Verification (Ground Station UI)
+
+Built and verified on 2026-12-16 via `docker.exe` (`29.10.2`) using `--target siqe` (`siqe-studio:d1-test`):
+
+- **Unpacked image size:** `673,963,747 B` (**674 MB** / 642.7 MiB; compressed content size **166 MB**), down slightly from S3 (`677 MB → 674 MB`, `0.44%` smaller, `1.004×`), **74 MB above** the `≤ 600 MB` target budget.
+- **Live container check (`SIQE_FAKE_MODELS=1` on port `18080`):** `GET /api/system` returned HTTP 200, `GET /` served the built Ground Station SPA (`<title>SIQE Studio</title>`), and Playwright `e2e/shell.spec.ts` passed **7/7** against the running container.
+- **`siqe-cuda` GPU image:** not built/verified in this pass.
