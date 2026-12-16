@@ -1,7 +1,14 @@
 import { clsx } from "clsx";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApiKeyCreated } from "@/lib/api/client";
 import { BRAND } from "@/lib/brand";
+import {
+  type DesktopConfig,
+  getDesktopConfig,
+  isDesktop,
+  pickFolder,
+  saveDesktopConfig,
+} from "@/lib/desktop";
 import { formatBytes, relativeTime } from "@/lib/format";
 import { type PrefsDensity, type PrefsTheme, usePrefs } from "@/lib/prefs";
 import {
@@ -100,6 +107,18 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const [newAppName, setNewAppName] = useState("");
   const [revealedKey, setRevealedKey] = useState<ApiKeyCreated | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [desktopCfg, setDesktopCfg] = useState<DesktopConfig | null>(null);
+
+  useEffect(() => {
+    if (!open || !isDesktop()) return;
+    let alive = true;
+    void getDesktopConfig().then((cfg) => {
+      if (alive && cfg) setDesktopCfg(cfg);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   const { data: rawApiKeys } = useApiKeys();
   const createApiKey = useCreateApiKey();
@@ -140,6 +159,14 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const readValue = (row: SettingRow): SettingValue => {
     if (row.id === "theme") return THEME_TO_LABEL[theme];
     if (row.id === "density") return DENSITY_TO_LABEL[density];
+    if (desktopCfg) {
+      if (row.id === "login") return desktopCfg.start_at_login;
+      if (row.id === "tray") return desktopCfg.keep_in_tray;
+      if (row.id === "where") {
+        return desktopCfg.server_mode === "remote" ? "Another server" : "This computer";
+      }
+      if (row.id === "remote") return desktopCfg.remote_url;
+    }
     if (row.id in draftValues) {
       const draft = draftValues[row.id];
       if (draft !== undefined) return draft;
@@ -154,6 +181,22 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     }
     if (row.id === "density" && typeof next === "string") {
       setDensity(LABEL_TO_DENSITY[next] ?? "roomy");
+      return;
+    }
+    if (
+      desktopCfg &&
+      (row.id === "login" || row.id === "tray" || row.id === "where" || row.id === "remote")
+    ) {
+      const updated: DesktopConfig = {
+        ...desktopCfg,
+        start_at_login: row.id === "login" ? Boolean(next) : desktopCfg.start_at_login,
+        keep_in_tray: row.id === "tray" ? Boolean(next) : desktopCfg.keep_in_tray,
+        server_mode:
+          row.id === "where" ? (next === "Another server" ? "remote" : "builtin") : desktopCfg.server_mode,
+        remote_url: row.id === "remote" ? String(next) : desktopCfg.remote_url,
+      };
+      setDesktopCfg(updated);
+      void saveDesktopConfig(updated);
       return;
     }
     setDraftValues((prev) => ({ ...prev, [row.id]: next }));
@@ -262,7 +305,11 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           restart: row.restart,
           value: String(current),
           onChange: (val) => writeValue(row, val),
-          onBrowse: () => {},
+          onBrowse: () => {
+            void pickFolder(row.label).then((selected) => {
+              if (selected) writeValue(row, selected);
+            });
+          },
         };
       case "info": {
         let value = row.value;

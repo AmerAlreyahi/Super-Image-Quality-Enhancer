@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>SIQE Studio</title>
-  <rect width="32" height="32" rx="7" fill="#080D1A"/>
-  <g fill="none" stroke="#4DCBF3" stroke-width="1.6" stroke-linejoin="round">
-    <path d="M16 4l10.4 6v12L16 28 5.6 22V10z"/>
-    <path d="M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22" opacity=".45"/>
-  </g>
-  <path d="M16 11.2l4.2 2.4v4.8L16 20.8l-4.2-2.4v-4.8z" fill="#F5BD45"/>
-  <circle cx="24.5" cy="7.5" r="2" fill="#F5BD45"/>
+  <rect x="1" y="1" width="30" height="30" rx="7.5" fill="#0A0D12" stroke="#343E4F" stroke-width="1.2"/>
+  <path d="M16 5L25.5 10.5V21.5L16 27L6.5 21.5V10.5Z" fill="#E6C58F" fill-opacity="0.1" stroke="#E6C58F" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M16 10.2L21 13.1V18.9L16 21.8L11 18.9V13.1Z" fill="#E6C58F" fill-opacity="0.9"/>
 </svg>

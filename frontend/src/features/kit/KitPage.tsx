@@ -50,6 +50,7 @@ import {
   Tag,
   TextField,
   Thumbnail,
+  TitleBar,
   ViewSwitcher,
   ZoomControl,
 } from "@/ui";
@@ -294,6 +295,26 @@ export function KitPage() {
                   </div>
                 </div>
               </Panel>
+              <Panel title="TitleBar (desktop chrome)" subtitle="ui/layout/TitleBar.tsx">
+                <div className="rounded-[var(--radius-nav)] border border-line overflow-hidden">
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Built-in server"
+                    maximized={false}
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Connected · gpu-box"
+                    maximized
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                </div>
+              </Panel>
             </div>
           </section>
 
@@ -340,6 +361,26 @@ export function KitPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <Thumbnail src={SAMPLE_AFTER_URL} alt="Sample preview thumbnail" aspect="16/10" />
                   <Thumbnail alt="Fallback thumbnail" aspect="16/10" />
+                </div>
+              </Panel>
+              <Panel title="TitleBar (desktop chrome)" subtitle="ui/layout/TitleBar.tsx">
+                <div className="rounded-[var(--radius-nav)] border border-line overflow-hidden">
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Built-in server"
+                    maximized={false}
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Connected · gpu-box"
+                    maximized
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
                 </div>
               </Panel>
             </div>
@@ -446,6 +487,26 @@ export function KitPage() {
               <BoardColumn status="running" label="BoardColumn" count={1}>
                 <GridCard title="harbour-dusk_x4.png" subtitle="Upscale ×4" />
               </BoardColumn>
+              <Panel title="TitleBar (desktop chrome)" subtitle="ui/layout/TitleBar.tsx">
+                <div className="rounded-[var(--radius-nav)] border border-line overflow-hidden">
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Built-in server"
+                    maximized={false}
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Connected · gpu-box"
+                    maximized
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                </div>
+              </Panel>
             </div>
           </section>
 
@@ -488,6 +549,26 @@ export function KitPage() {
                     onAddStroke={(s) => setStrokes((prev) => [...prev, s])}
                     onUndo={() => setStrokes((prev) => prev.slice(0, -1))}
                     onClear={() => setStrokes([])}
+                  />
+                </div>
+              </Panel>
+              <Panel title="TitleBar (desktop chrome)" subtitle="ui/layout/TitleBar.tsx">
+                <div className="rounded-[var(--radius-nav)] border border-line overflow-hidden">
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Built-in server"
+                    maximized={false}
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Connected · gpu-box"
+                    maximized
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
                   />
                 </div>
               </Panel>
@@ -555,6 +636,26 @@ export function KitPage() {
                 >
                   <div className="p-3 text-xs text-fg-2">Bounded AppShell + Sidebar composition</div>
                 </AppShell>
+              </Panel>
+              <Panel title="TitleBar (desktop chrome)" subtitle="ui/layout/TitleBar.tsx">
+                <div className="rounded-[var(--radius-nav)] border border-line overflow-hidden">
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Built-in server"
+                    maximized={false}
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                  <TitleBar
+                    brandName="SIQE Studio"
+                    subtitle="Connected · gpu-box"
+                    maximized
+                    onMinimize={() => {}}
+                    onToggleMaximize={() => {}}
+                    onClose={() => {}}
+                  />
+                </div>
               </Panel>
             </div>
           </section>

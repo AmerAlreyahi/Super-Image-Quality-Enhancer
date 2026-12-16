@@ -36,6 +36,7 @@ export type IconName =
   | "link"
   | "list"
   | "loader"
+  | "maximize"
   | "menu"
   | "merge"
   | "minus"
@@ -44,6 +45,7 @@ export type IconName =
   | "plus"
   | "privacy"
   | "redo"
+  | "restore"
   | "results"
   | "search"
   | "settings"
@@ -156,6 +158,8 @@ const PATHS: Record<Exclude<IconName, "dot" | "loader">, string[]> = {
   layers: ["M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5"],
   merge: ["M6 4v6a6 6 0 0 0 6 6h6", "M18 4v16"],
   io: ["M4 12h10", "M10 8l4 4-4 4", "M18 5v14"],
+  maximize: ["M5 5h14v14H5z"],
+  restore: ["M8 8h11v11H8z", "M5 16V5h11"],
 };
 
 export interface BrandMarkProps {

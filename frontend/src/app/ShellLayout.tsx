@@ -5,11 +5,18 @@ import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { isSettingsCategoryId } from "@/features/settings/schema";
 import { useJobs, useSystem } from "@/lib/api/queries";
 import { BRAND } from "@/lib/brand";
+import {
+  isDesktop,
+  windowClose,
+  windowIsMaximized,
+  windowMinimize,
+  windowToggleMaximize,
+} from "@/lib/desktop";
 import { formatBytes } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
 import { useAuthStatus } from "@/lib/queries/auth";
 import { gpuSummary } from "@/lib/system";
-import { AppShell, Icon, Modal, SearchField, Sidebar, type SidebarSystemStatus } from "@/ui";
+import { AppShell, Icon, Modal, SearchField, Sidebar, type SidebarSystemStatus, TitleBar } from "@/ui";
 import { NAV_GROUPS, NAV_ITEMS, navItemByPath } from "./nav";
 
 export function ShellLayout() {
@@ -33,6 +40,24 @@ export function ShellLayout() {
 
   const [paletteQuery, setPaletteQuery] = useState("");
   const paletteInputRef = useRef<HTMLInputElement>(null);
+  const desktopMode = isDesktop();
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    if (!desktopMode) return;
+    let alive = true;
+    const sync = () => {
+      void windowIsMaximized().then((next) => {
+        if (alive) setMaximized(next);
+      });
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    return () => {
+      alive = false;
+      window.removeEventListener("resize", sync);
+    };
+  }, [desktopMode]);
 
   // Sync ?settings=<category> URL query param with the Settings modal.
   useEffect(() => {
@@ -136,6 +161,22 @@ export function ShellLayout() {
   return (
     <>
       <AppShell
+        titleBar={
+          desktopMode ? (
+            <TitleBar
+              brandName={BRAND.name}
+              subtitle="Desktop"
+              maximized={maximized}
+              onMinimize={() => void windowMinimize()}
+              onToggleMaximize={() =>
+                void windowToggleMaximize().then((next) => {
+                  setMaximized(next);
+                })
+              }
+              onClose={() => void windowClose()}
+            />
+          ) : undefined
+        }
         mobileNavOpen={mobileNavOpen}
         onCloseMobileNav={() => setMobileNavOpen(false)}
         sidebar={

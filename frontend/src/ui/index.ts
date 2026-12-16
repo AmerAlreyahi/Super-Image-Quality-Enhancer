@@ -91,6 +91,7 @@ export {
   type SidebarSystemStatus,
 } from "./layout/Sidebar";
 export { SidePanel, type SidePanelProps } from "./layout/SidePanel";
+export { TitleBar, type TitleBarProps } from "./layout/TitleBar";
 export {
   type CompareMode,
   CompareViewer,
