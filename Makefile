@@ -90,3 +90,11 @@ gallery: ## Capture README screenshots into gallery/ (stack must be running)
 
 .PHONY: check
 check: lint test ## Everything CI runs before building images
+
+.PHONY: desktop-icons
+desktop-icons: ## Regenerate web and Tauri desktop app icons
+	cd backend && uv run python ../scripts/gen_icons.py
+
+.PHONY: desktop-test
+desktop-test: ## Run Rust unit tests for the desktop core crate
+	cargo test --manifest-path desktop/Cargo.toml
