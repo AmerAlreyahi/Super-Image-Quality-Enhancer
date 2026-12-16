@@ -1,5 +1,8 @@
 # SIQE becomes Lucidra's AI engine
 
+> **Update 16 December 2026 (owner):** Lucidra is now called **Nyra**, and the integration is **generic**: `/api/v1` is an API any app can use, and Nyra is its first client. Read "Lucidra" below as Nyra, and "the Lucidra contract" as the generic integration API ([docs/integrations/README.md](../integrations/README.md)).
+
+
 | | |
 |---|---|
 | **Status** | Accepted by the owner, 6 December 2026. Master plan from now on; it replaces Phase 7 as "what comes next" (Phase 7 is parked, see section 7). |

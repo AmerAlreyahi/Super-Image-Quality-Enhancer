@@ -1,5 +1,8 @@
 # SIQE Studio: handover for local development
 
+> **Update 16 December 2026 (owner):** Lucidra is now called **Nyra**, and the integration is **generic**: `/api/v1` is an API any app can use, and Nyra is its first client. Read "Lucidra" below as Nyra, and "the Lucidra contract" as the generic integration API ([docs/integrations/README.md](../integrations/README.md)).
+
+
 > **For the agent reading this (Antigravity or any other):** this file is your brief. Read it in
 > full, then read the files in "Read before anything else" in that order, then start at
 > "Your first tasks". The owner's rules in section 3 are binding and beat any tool default.

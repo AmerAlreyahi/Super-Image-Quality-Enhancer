@@ -1,23 +1,28 @@
-# Lucidra Integration (`lucidra-ext-siqe`)
+# Integrate any app with SIQE (API v1)
 
-SIQE Studio (`0.4.x`) exposes the stable `/api/v1/` contract consumed by Lucidra (`docs/integrations/siqe.md` in `AmerAlreyahi/lucidra`). Within `v1`, changes are strictly additive and guarded by the committed schema snapshot at `backend/openapi-v1.json`.
+Any app can use SIQE as its AI engine through the versioned `/api/v1/` API: upload or share inputs,
+start jobs, follow progress over SSE, download results, and get embeddings, tags and faces. Each app
+signs in with its own API key and scopes and appears under Settings → Connected apps. **Nyra** (the
+owner's photo library, formerly Nyra) is the first client and is used as the example below.
+
+SIQE Studio (`0.4.x`) exposes the stable `/api/v1/` contract consumed by any client; Nyra's side lives in `docs/integrations/siqe.md` in `AmerAlreyahi/nyra`. Within `v1`, changes are strictly additive and guarded by the committed schema snapshot at `backend/openapi-v1.json`.
 
 ## Compatibility matrix
 
-| SIQE Studio | API Version | Lucidra Extension (`lucidra-ext-siqe`) | Notes |
+| SIQE Studio | API Version | Example client: Nyra extension | Notes |
 |---|---|---|---|
 | `0.4.x` (S3–S5) | `v1` | `0.6.x+` | Single-process `siqe serve`, SQLite WAL, SSE `/api/v1/events`, Range outputs, CLIP + face detect |
 | `0.3.x` (S1) | `v1` | `0.6.x+` | Initial `/api/v1/` contract over Temporal |
 
 ## Deployment profiles
 
-### 1. Localhost (same machine as Lucidra)
+### 1. Localhost (same machine as the app)
 
-Default bind is `127.0.0.1:8080`. Create an API key scoped cleanly for Lucidra:
+Default bind is `127.0.0.1:8080`. Create one API key per app, with only the scopes it needs:
 
 ```bash
 docker compose up -d
-docker compose exec siqe siqe keys create "Lucidra desktop" --scope run,embed
+docker compose exec siqe siqe keys create "Nyra desktop" --scope run,embed
 ```
 
 If photos sit on the same machine or mounted NAS, configure read-only shared path roots in `.env` to skip byte uploads:
@@ -34,7 +39,7 @@ Never expose plain HTTP or public unauthenticated ports. SIQE refuses to start i
 tailscale serve --https=443 http://127.0.0.1:8080
 ```
 
-Set `SIQE_API_AUTH=keys` in `.env` and store the `siqe_...` key only inside Lucidra's OS keyring.
+Set `SIQE_API_AUTH=keys` in `.env` and store the `siqe_...` key only in the app's OS keyring.
 
 ### 3. Native Windows / Linux (`uv tool`)
 
@@ -45,7 +50,7 @@ SIQE_DATA_DIR=./data siqe serve --host 127.0.0.1 --port 8080
 
 ## CI test fixture mode (`SIQE_FAKE_MODELS=1`)
 
-Lucidra CI can run the full `/api/v1/` protocol (inputs, upscaled outputs, Range downloads, SSE progress, idempotency, embeddings, tags, and faces) without GPU hardware or downloaded model weights:
+A client's CI can run the full `/api/v1/` protocol (inputs, upscaled outputs, Range downloads, SSE progress, idempotency, embeddings, tags, and faces) without GPU hardware or downloaded model weights:
 
 ```bash
 docker run -d --rm -p 8080:8080 -e SIQE_FAKE_MODELS=1 ghcr.io/ameralreyahi/siqe:latest

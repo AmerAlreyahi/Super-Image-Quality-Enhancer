@@ -18,7 +18,7 @@ Self-hosted. One command to run. Your GPU, your files, your models.
 </div>
 
 > [!IMPORTANT]
-> **SIQE is being refocused into an AI engine for [Lucidra](https://github.com/AmerAlreyahi/lucidra)** (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them. There is no export tool: albums, tags and edits stored in SIQE are lost when they are removed, so download any AI results you want to keep. The stack also gets much lighter (one process with SQLite instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
+> **SIQE is being refocused into an AI engine any app can use** through its versioned API, starting with [Nyra](https://github.com/AmerAlreyahi/nyra) (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them. There is no export tool: albums, tags and edits stored in SIQE are lost when they are removed, so download any AI results you want to keep. The stack also gets much lighter (one process with SQLite instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
 >
 > What follows describes the app as it is today: all five workspaces work, and Phase 7 (model packages) is parked until the trim is done.
 
@@ -258,7 +258,7 @@ Every API error has a stable code and a suggested fix; the full list is in [docs
 
 ## Roadmap
 
-SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Library, Flows, Forge and hardening. The next roadmap turns it into an AI server for Lucidra; details, exit gates and budgets are in [docs/plan/ai-focus.md](docs/plan/ai-focus.md).
+SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Library, Flows, Forge and hardening. The next roadmap turns it into an AI server for any app; details, exit gates and budgets are in [docs/plan/ai-focus.md](docs/plan/ai-focus.md).
 
 | Phase | Delivers | Status |
 |---|---|---|
@@ -268,7 +268,7 @@ SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Libr
 | **S2** Trim | Studio editor and Library hidden behind a flag, then removed (no export tool; the release notes warn first); Forge datasets and Flows inputs from folders | Planned |
 | **S3** Lighter infrastructure | One process with SQLite and an on-demand GPU worker instead of Temporal, PostgreSQL and Caddy | Planned |
 | **S4** Performance | ONNX models on the GPU, TensorRT where it helps, a warm pool of models, faster tiling | Planned |
-| **S5** Lucidra extension | "Enhance…" and semantic search in Lucidra through `lucidra-ext-siqe`, tested end to end | Planned (needs Lucidra's extension phase) |
+| **S5** App integration | Any app integrates through API v1 ([guide](docs/integrations/README.md)); first client: "Enhance…" and semantic search in Nyra, tested end to end | Planned (needs Nyra's extension phase) |
 | P7 Model packages | Text to image and image to image ([plan](docs/plan/phase7-model-packages.md)) | Parked until after S3 |
 
 ## Heritage and credits

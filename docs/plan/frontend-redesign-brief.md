@@ -1,7 +1,11 @@
 # Brief: full frontend redesign (Claude Design)
 
-**Status: PARKED. Do not start.** Starts only when the owner says so, and only after the owner has
-picked the design source (section 2). Owner request, 12 December 2026.
+**Status: DESIGN v2 DONE (16 December 2026). Build plan: [app-build-plan.md](app-build-plan.md).**
+Base: Ground Station (parts of COARCH allowed). v2 is a true app: one window, no page scroll, panes that
+scroll inside, node canvases for Flows and the Forge Model designer, and Forge split into Model designer,
+Training and Datasets. Canvas: "SIQE Studio redesign" (https://claude.ai/artifact/VR4rP56pWjjvkc91dDGf6L,
+owner-only); source copy in `.claude/artifacts/design/project/`. The same UI ships in the browser, in Docker and as a
+Tauri desktop app. Original request: 12 December 2026.
 
 ## 1. Goal
 
@@ -66,7 +70,7 @@ Read from the live OpenAPI schema on 12 December 2026. Recheck before starting.
 | Models | catalog with licences, install (resumable, SHA-256 checked), remove, add your own ONNX |
 | Flows | block catalog, recipes; create, edit, duplicate, delete, import/export `.flow.json`; run (dry run too); recent runs, run detail, files, zip download; watched folder per flow |
 | Forge | block catalog, templates, shape check; projects (CRUD, duplicate, generated code); datasets (from a folder or a zip upload, degradation settings, rebuild, preview); training runs (start, pause, resume, stop, sample, weights, ONNX export, publish to AI Lab) |
-| API v1 (for Lucidra, the CLI and scripts) | health, capabilities, inputs, jobs, outputs, events, embeddings, analyze. The UI can show the capabilities and the limits. |
+| API v1 (for any connected app, e.g. Nyra, plus the CLI and scripts) | health, capabilities, inputs, jobs, outputs, events, embeddings, analyze. The UI can show the capabilities and the limits. |
 
 `/api/ops` (Studio edit operations) is left over from the removed editor. Don't design for it.
 
