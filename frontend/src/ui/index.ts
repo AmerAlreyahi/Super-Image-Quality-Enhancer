@@ -1,4 +1,18 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
+export { BoardColumn, type BoardColumnProps } from "./collection/BoardColumn";
+export {
+  Collection,
+  type CollectionBoardColumn,
+  type CollectionProps,
+} from "./collection/Collection";
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableProps,
+} from "./collection/DataTable";
+export { GridCard, type GridCardProps } from "./collection/GridCard";
+export { ListRow, type ListRowProps } from "./collection/ListRow";
+export { Checkbox, type CheckboxProps } from "./controls/Checkbox";
 export {
   Segmented,
   type SegmentedOption,
@@ -7,7 +21,11 @@ export {
 export { Slider, type SliderProps } from "./controls/Slider";
 export { Stepper, type StepperProps } from "./controls/Stepper";
 export { Switch, type SwitchProps } from "./controls/Switch";
+export { KpiTile, type KpiTileProps } from "./data/KpiTile";
 export { Meter, type MeterOrientation, type MeterProps, type MeterTone } from "./data/Meter";
+export { Sparkline, type SparklineProps, type SparklineTone } from "./data/Sparkline";
+export { Thumbnail, type ThumbnailAspect, type ThumbnailProps } from "./data/Thumbnail";
+export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { PathField, type PathFieldProps } from "./fields/PathField";
 export { SearchField, type SearchFieldProps } from "./fields/SearchField";
 export { Select, type SelectOption, type SelectProps } from "./fields/Select";
@@ -44,3 +62,8 @@ export { SettingRow, type SettingRowConfig, type SettingRowProps } from "./setti
 export { SettingsGroup, type SettingsGroupProps } from "./settings/SettingsGroup";
 export { STATUS_MAP, type StatusKey, type StatusMeta, type StatusTone } from "./status";
 export { Tag, type TagProps, type TagTone } from "./Tag";
+export {
+  type CollectionViewMode,
+  ViewSwitcher,
+  type ViewSwitcherProps,
+} from "./ViewSwitcher";

@@ -4,6 +4,7 @@ export type IconName =
   | "about"
   | "access"
   | "apps"
+  | "board"
   | "check"
   | "chevron-down"
   | "chevron-left"
@@ -22,9 +23,12 @@ export type IconName =
   | "github"
   | "globe"
   | "gpu"
+  | "grid"
   | "heart"
   | "home"
+  | "image"
   | "link"
+  | "list"
   | "loader"
   | "menu"
   | "minus"
@@ -40,6 +44,7 @@ export type IconName =
   | "sidebar-expand"
   | "sparkles"
   | "storage"
+  | "table"
   | "training"
   | "warning";
 
@@ -121,6 +126,11 @@ const PATHS: Record<Exclude<IconName, "dot" | "loader">, string[]> = {
     "M15 21v-3.5a3 3 0 0 0-.8-2.3c2.8-.3 5.8-1.4 5.8-6.3a4.9 4.9 0 0 0-1.3-3.4 4.6 4.6 0 0 0-.1-3.4s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.6 4.6 0 0 0-.1 3.4A4.9 4.9 0 0 0 4 9.9c0 4.9 3 6 5.8 6.3A3 3 0 0 0 9 18.5V21",
   ],
   folder: ["M3 6h6l2 2h10v11H3z"],
+  table: ["M4 5h16v14H4z", "M4 10h16", "M4 15h16"],
+  list: ["M8 6h12", "M8 12h12", "M8 18h12", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
+  grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
+  board: ["M4 4h4v16H4z", "M10 4h4v10h-4z", "M16 4h4v13h-4z"],
+  image: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 5"],
 };
 
 export interface BrandMarkProps {
