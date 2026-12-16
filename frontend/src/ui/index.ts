@@ -48,6 +48,7 @@ export { Stepper, type StepperProps } from "./controls/Stepper";
 export { Switch, type SwitchProps } from "./controls/Switch";
 export { KpiTile, type KpiTileProps } from "./data/KpiTile";
 export { Meter, type MeterOrientation, type MeterProps, type MeterTone } from "./data/Meter";
+export { MetricChart, type MetricChartProps, type MetricPoint } from "./data/MetricChart";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./data/Sparkline";
 export { Thumbnail, type ThumbnailAspect, type ThumbnailProps } from "./data/Thumbnail";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
