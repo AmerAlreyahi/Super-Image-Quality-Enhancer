@@ -37,6 +37,13 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/enhance",
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { task?: string; asset?: string; result?: string } => ({
+      ...(typeof search.task === "string" && search.task ? { task: search.task } : {}),
+      ...(typeof search.asset === "string" && search.asset ? { asset: search.asset } : {}),
+      ...(typeof search.result === "string" && search.result ? { result: search.result } : {}),
+    }),
     component: lazyRouteComponent(() => import("@/features/enhance/Page"), "EnhancePage"),
   }),
   createRoute({

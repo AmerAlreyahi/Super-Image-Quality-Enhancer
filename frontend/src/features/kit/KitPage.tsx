@@ -2,10 +2,22 @@ import { useState } from "react";
 import { isSidePanelOpen, type PrefsTheme, usePrefs } from "@/lib/prefs";
 import {
   AppShell,
+  BoardColumn,
   BrandMark,
   Button,
+  Checkbox,
+  Collection,
+  type CollectionViewMode,
+  CompareViewer,
+  DataTable,
+  EmptyState,
+  EraseOverlay,
+  type EraseStroke,
+  GridCard,
   Icon,
   IconButton,
+  KpiTile,
+  ListRow,
   Meter,
   Modal,
   PageHeader,
@@ -19,15 +31,37 @@ import {
   Sidebar,
   SidePanel,
   Slider,
+  Sparkline,
   STATUS_MAP,
   StatusChip,
   type StatusKey,
   Stepper,
   Switch,
   Tag,
+  Thumbnail,
+  ViewSwitcher,
 } from "@/ui";
 
 const STATUS_KEYS = Object.keys(STATUS_MAP) as StatusKey[];
+
+const SAMPLE_BEFORE_URL =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="darkslategray"/><circle cx="112" cy="34" r="14" fill="burlywood"/><path d="M0 70 L40 48 L76 64 L112 40 L160 66 L160 100 L0 100Z" fill="slategray"/></svg>';
+const SAMPLE_AFTER_URL =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="midnightblue"/><circle cx="112" cy="34" r="14" fill="wheat"/><path d="M0 70 L40 48 L76 64 L112 40 L160 66 L160 100 L0 100Z" fill="steelblue"/></svg>';
+
+interface SampleKitItem {
+  id: string;
+  name: string;
+  task: string;
+  status: StatusKey;
+  group: string;
+}
+
+const SAMPLE_ITEMS: readonly SampleKitItem[] = [
+  { id: "sample-1", name: "harbour-dusk_x4.png", task: "Upscale ×4", status: "running", group: "running" },
+  { id: "sample-2", name: "lake-morning_x4.png", task: "Upscale ×4", status: "finished", group: "done" },
+  { id: "sample-3", name: "grandma-1962.png", task: "Restore faces", status: "waiting", group: "waiting" },
+];
 
 export function KitPage() {
   const theme = usePrefs((s) => s.theme);
@@ -41,11 +75,23 @@ export function KitPage() {
   const [selectValue, setSelectValue] = useState("7 days");
   const [pathValue, setPathValue] = useState("/output");
   const [switchOn, setSwitchOn] = useState(true);
+  const [checkboxOn, setCheckboxOn] = useState(true);
   const [segValue, setSegValue] = useState("table");
+  const [collectionView, setCollectionView] = useState<CollectionViewMode>("table");
+  const [selectedItemId, setSelectedItemId] = useState<string>("sample-1");
   const [sliderValue, setSliderValue] = useState(12);
   const [stepValue, setStepValue] = useState(2);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [strokes, setStrokes] = useState<EraseStroke[]>([
+    {
+      radius: 0.03,
+      points: [
+        [0.25, 0.35],
+        [0.45, 0.4],
+      ],
+    },
+  ]);
 
   const themeToggleValue: "dark" | "light" = theme === "light" ? "light" : "dark";
 
@@ -139,10 +185,16 @@ export function KitPage() {
                 </div>
               </Panel>
 
-              <Panel title="Controls" subtitle="ui/controls/*" scrollable={false}>
+              <Panel title="Controls & Checkbox" subtitle="ui/controls/*" scrollable={false}>
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <Switch checked={switchOn} onChange={setSwitchOn} aria-label="Kit sample switch" />
+                    <Checkbox
+                      checked={checkboxOn}
+                      onChange={setCheckboxOn}
+                      label="Remove GPS"
+                      aria-label="Remove GPS"
+                    />
                     <Stepper
                       value={stepValue}
                       onChange={setStepValue}
@@ -173,24 +225,47 @@ export function KitPage() {
                 </div>
               </Panel>
 
-              <Panel title="Brand & Icons" subtitle="ui/icons.tsx" scrollable={false}>
-                <div className="flex flex-wrap items-center gap-3">
-                  <BrandMark size={28} />
-                  <Icon name="home" size={18} />
-                  <Icon name="enhance" size={18} className="text-gold" />
-                  <Icon name="flows" size={18} />
-                  <Icon name="designer" size={18} className="text-gold" />
-                  <Icon name="training" size={18} />
-                  <Icon name="datasets" size={18} />
-                  <Icon name="models" size={18} />
+              <Panel
+                title="ViewSwitcher & EmptyState"
+                subtitle="ui/ViewSwitcher & EmptyState"
+                scrollable={false}
+              >
+                <div className="flex flex-col gap-3">
+                  <ViewSwitcher
+                    aria-label="Kit collection view switcher"
+                    value={collectionView}
+                    onChange={setCollectionView}
+                  />
+                  <EmptyState
+                    icon="image"
+                    title="No items"
+                    description="Empty state slot."
+                    action={
+                      <Button size="sm" variant="secondary">
+                        Upload
+                      </Button>
+                    }
+                  />
                 </div>
               </Panel>
 
-              <Panel title="Modal" subtitle="ui/layout/Modal.tsx" scrollable={false}>
-                <div className="flex items-center gap-2">
-                  <Button variant="secondary" onClick={() => setModalOpen(true)}>
-                    Open sample modal
-                  </Button>
+              <Panel title="Brand, Icons & Modal" subtitle="ui/icons & Modal" scrollable={false}>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <BrandMark size={28} />
+                    <Icon name="home" size={18} />
+                    <Icon name="enhance" size={18} className="text-gold" />
+                    <Icon name="flows" size={18} />
+                    <Icon name="designer" size={18} className="text-gold" />
+                    <Icon name="training" size={18} />
+                    <Icon name="datasets" size={18} />
+                    <Icon name="models" size={18} />
+                  </div>
+                  <div>
+                    <Button variant="secondary" onClick={() => setModalOpen(true)}>
+                      Open sample modal
+                    </Button>
+                  </div>
                 </div>
               </Panel>
             </div>
@@ -199,33 +274,195 @@ export function KitPage() {
           <section className="flex flex-col gap-3">
             <h2 className="m-0 font-mono text-xs tracking-widest uppercase text-fg-3">Status and data</h2>
             <div className="grid grid-cols-3 max-xl:grid-cols-2 max-md:grid-cols-1 gap-4">
-              <Panel title="StatusChip" subtitle="ui/StatusChip.tsx" scrollable={false}>
-                <div className="flex flex-wrap gap-2">
-                  {STATUS_KEYS.map((key) => (
-                    <StatusChip key={key} status={key} />
-                  ))}
+              <Panel title="StatusChip & Tag" subtitle="ui/StatusChip & Tag" scrollable={false}>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {STATUS_KEYS.map((key) => (
+                      <StatusChip key={key} status={key} />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Tag tone="neutral">Neutral</Tag>
+                    <Tag tone="gold">AI model</Tag>
+                    <Tag tone="good">Up to date</Tag>
+                    <Tag tone="warn">Restart</Tag>
+                    <Tag tone="bad">Blocked</Tag>
+                  </div>
                 </div>
               </Panel>
 
-              <Panel title="Tag" subtitle="ui/Tag.tsx" scrollable={false}>
-                <div className="flex flex-wrap gap-2">
-                  <Tag tone="neutral">Neutral</Tag>
-                  <Tag tone="gold">AI model</Tag>
-                  <Tag tone="good">Up to date</Tag>
-                  <Tag tone="warn">Restart</Tag>
-                  <Tag tone="bad">Blocked</Tag>
-                </div>
-              </Panel>
-
-              <Panel title="Meter" subtitle="ui/data/Meter.tsx" scrollable={false}>
+              <Panel title="Meter & Sparkline" subtitle="ui/data/*" scrollable={false}>
                 <div className="flex items-center gap-4">
                   <div className="flex-1 flex flex-col gap-2">
                     <Meter value={62} tone="gold" aria-label="GPU memory meter" />
                     <Meter value={84} tone="good" aria-label="Completion meter" />
-                    <Meter value={75} tone="warn" aria-label="Disk warning meter" />
-                    <Meter value={95} tone="bad" aria-label="Overload meter" />
+                    <Sparkline points={[0.2, 0.4, 0.35, 0.7, 0.9]} />
                   </div>
                   <Meter orientation="vertical" value={45} tone="gold" aria-label="Vertical GPU meter" />
+                </div>
+              </Panel>
+
+              <KpiTile
+                label="Jobs today"
+                value={18}
+                unit="jobs"
+                note="16 finished · 2 failed"
+                points={[0.2, 0.35, 0.3, 0.5, 0.45, 0.7, 0.9]}
+              />
+
+              <Panel title="Thumbnail" subtitle="ui/data/Thumbnail.tsx" scrollable={false}>
+                <div className="grid grid-cols-2 gap-3">
+                  <Thumbnail src={SAMPLE_AFTER_URL} alt="Sample preview thumbnail" aspect="16/10" />
+                  <Thumbnail alt="Fallback thumbnail" aspect="16/10" />
+                </div>
+              </Panel>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="m-0 font-mono text-xs tracking-widest uppercase text-fg-3">Collections</h2>
+            <Panel
+              title="Collection"
+              subtitle="ui/collection/*"
+              actions={
+                <ViewSwitcher
+                  aria-label="Collection demo view"
+                  value={collectionView}
+                  onChange={setCollectionView}
+                />
+              }
+              padding="none"
+              scrollable={false}
+            >
+              <Collection
+                view={collectionView}
+                items={SAMPLE_ITEMS}
+                getKey={(item) => item.id}
+                selectedKey={selectedItemId}
+                onSelect={(item) => setSelectedItemId(item.id)}
+                columns={[
+                  { key: "name", header: "Result", render: (item) => item.name },
+                  { key: "task", header: "Task", render: (item) => item.task },
+                  { key: "status", header: "Status", render: (item) => <StatusChip status={item.status} /> },
+                ]}
+                renderListRow={(item, selected) => (
+                  <ListRow
+                    selected={selected}
+                    onClick={() => setSelectedItemId(item.id)}
+                    leading={
+                      <div className="w-12 flex-none">
+                        <Thumbnail src={SAMPLE_AFTER_URL} alt={item.name} aspect="3/2" />
+                      </div>
+                    }
+                    title={item.name}
+                    subtitle={item.task}
+                    trailing={<StatusChip status={item.status} />}
+                  />
+                )}
+                renderGridCard={(item, selected) => (
+                  <GridCard
+                    selected={selected}
+                    onClick={() => setSelectedItemId(item.id)}
+                    thumbnail={<Thumbnail src={SAMPLE_AFTER_URL} alt={item.name} aspect="16/10" />}
+                    title={item.name}
+                    subtitle={item.task}
+                    footer={<StatusChip status={item.status} />}
+                  />
+                )}
+                boardColumns={[
+                  { key: "waiting", status: "waiting", label: "Waiting" },
+                  { key: "running", status: "running", label: "Running" },
+                  { key: "done", status: "finished", label: "Finished" },
+                ]}
+                getBoardGroup={(item) => item.group}
+              />
+            </Panel>
+
+            <div className="grid grid-cols-3 max-lg:grid-cols-1 gap-4">
+              <Panel
+                title="DataTable"
+                subtitle="ui/collection/DataTable.tsx"
+                padding="none"
+                scrollable={false}
+              >
+                <DataTable
+                  aria-label="Sample data table"
+                  items={SAMPLE_ITEMS.slice(0, 2)}
+                  getKey={(item) => item.id}
+                  selectedKey={selectedItemId}
+                  onSelect={(item) => setSelectedItemId(item.id)}
+                  columns={[
+                    { key: "name", header: "Name", render: (item) => item.name },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (item) => <StatusChip status={item.status} />,
+                    },
+                  ]}
+                />
+              </Panel>
+
+              <Panel title="ListRow & GridCard" subtitle="ui/collection/*" scrollable={false}>
+                <div className="flex flex-col gap-3">
+                  <ListRow
+                    title="harbour-dusk_x4.png"
+                    subtitle="Upscale ×4"
+                    trailing={<StatusChip status="running" />}
+                  />
+                  <GridCard
+                    title="lake-morning_x4.png"
+                    subtitle="Upscale ×4"
+                    footer={<StatusChip status="finished" />}
+                  />
+                </div>
+              </Panel>
+
+              <BoardColumn status="running" label="BoardColumn" count={1}>
+                <GridCard title="harbour-dusk_x4.png" subtitle="Upscale ×4" />
+              </BoardColumn>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="m-0 font-mono text-xs tracking-widest uppercase text-fg-3">
+              Media compare &amp; erase
+            </h2>
+            <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+              <Panel
+                title="CompareViewer"
+                subtitle="ui/media/CompareViewer.tsx"
+                padding="none"
+                scrollable={false}
+              >
+                <div className="h-72 flex flex-col">
+                  <CompareViewer
+                    beforeUrl={SAMPLE_BEFORE_URL}
+                    afterUrl={SAMPLE_AFTER_URL}
+                    afterLabel="Result ×4"
+                    filmstrip={[
+                      { id: "f-1", name: "harbour-dusk.jpg", src: SAMPLE_BEFORE_URL, selected: true },
+                      { id: "f-2", name: "lake-morning.jpg", src: SAMPLE_AFTER_URL },
+                    ]}
+                  />
+                </div>
+              </Panel>
+
+              <Panel
+                title="EraseOverlay"
+                subtitle="ui/media/EraseOverlay.tsx"
+                padding="none"
+                scrollable={false}
+              >
+                <div className="relative h-72 bg-sunk">
+                  <EraseOverlay
+                    aspectWidth={16}
+                    aspectHeight={10}
+                    strokes={strokes}
+                    brushRadius={0.03}
+                    onAddStroke={(s) => setStrokes((prev) => [...prev, s])}
+                    onUndo={() => setStrokes((prev) => prev.slice(0, -1))}
+                    onClear={() => setStrokes([])}
+                  />
                 </div>
               </Panel>
             </div>

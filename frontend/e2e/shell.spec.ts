@@ -27,6 +27,35 @@ async function settle(page: Page) {
 }
 
 test.describe("app shell & layout invariants", () => {
+  test.beforeEach(async ({ page }) => {
+    const apiUp = await page.request
+      .get("/api/auth/status", { timeout: 500 })
+      .then((res) => res.ok())
+      .catch(() => false);
+    if (apiUp) return;
+
+    await page.route("**/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/auth/status") {
+        return route.fulfill({ json: { mode: "open", signed_in: true } });
+      }
+      if (path === "/api/events/stream") {
+        return route.fulfill({ status: 204, body: "" });
+      }
+      if (
+        path === "/api/jobs" ||
+        path === "/api/models" ||
+        path === "/api/assets" ||
+        path === "/api/flows" ||
+        path === "/api/forge/projects" ||
+        path === "/api/forge/datasets"
+      ) {
+        return route.fulfill({ json: [] });
+      }
+      return route.fulfill({ json: {} });
+    });
+  });
+
   for (const viewport of VIEWPORTS) {
     test(`no page scroll at ${viewport.width}x${viewport.height} across all routes`, async ({ page }) => {
       await page.setViewportSize(viewport);
