@@ -56,6 +56,17 @@ export {
   type SidebarSystemStatus,
 } from "./layout/Sidebar";
 export { SidePanel, type SidePanelProps } from "./layout/SidePanel";
+export {
+  type CompareMode,
+  CompareViewer,
+  type CompareViewerProps,
+  type FilmstripItem,
+} from "./media/CompareViewer";
+export {
+  EraseOverlay,
+  type EraseOverlayProps,
+  type EraseStroke,
+} from "./media/EraseOverlay";
 export { getMotion, prefersReducedMotion, readDurationMs, readEasing } from "./motion";
 export { StatusChip, type StatusChipProps } from "./StatusChip";
 export { SettingRow, type SettingRowConfig, type SettingRowProps } from "./settings/SettingRow";
