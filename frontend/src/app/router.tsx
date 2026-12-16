@@ -64,11 +64,17 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/training",
+    validateSearch: (search: Record<string, unknown>): { run?: string } => ({
+      ...(typeof search.run === "string" && search.run ? { run: search.run } : {}),
+    }),
     component: lazyRouteComponent(() => import("@/features/training/Page"), "TrainingPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/datasets",
+    validateSearch: (search: Record<string, unknown>): { dataset?: string } => ({
+      ...(typeof search.dataset === "string" && search.dataset ? { dataset: search.dataset } : {}),
+    }),
     component: lazyRouteComponent(() => import("@/features/datasets/Page"), "DatasetsPage"),
   }),
   createRoute({

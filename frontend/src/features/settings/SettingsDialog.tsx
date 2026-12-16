@@ -1,7 +1,19 @@
 import { clsx } from "clsx";
 import { useMemo, useRef, useState } from "react";
+import type { ApiKeyCreated } from "@/lib/api/client";
 import { BRAND } from "@/lib/brand";
+import { formatBytes, relativeTime } from "@/lib/format";
 import { type PrefsDensity, type PrefsTheme, usePrefs } from "@/lib/prefs";
+import {
+  useApiKeys,
+  useCreateApiKey,
+  useRefreshUpdates,
+  useRevokeApiKey,
+  useStartSelfTest,
+  useSystem,
+  useUpdates,
+} from "@/lib/queries/settings";
+import { apiResources, gpuSummary } from "@/lib/system";
 import {
   BrandMark,
   Button,
@@ -84,6 +96,22 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const [query, setQuery] = useState("");
   const [draftValues, setDraftValues] = useState<Record<string, SettingValue>>({});
   const [dirtyRestartIds, setDirtyRestartIds] = useState<Record<string, boolean>>({});
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [newAppName, setNewAppName] = useState("");
+  const [revealedKey, setRevealedKey] = useState<ApiKeyCreated | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+
+  const { data: rawApiKeys } = useApiKeys();
+  const createApiKey = useCreateApiKey();
+  const revokeApiKey = useRevokeApiKey();
+  const { data: system } = useSystem();
+  const { data: updates } = useUpdates();
+  const refreshUpdates = useRefreshUpdates();
+  const startSelfTest = useStartSelfTest();
+
+  const apiKeys = Array.isArray(rawApiKeys) ? rawApiKeys : [];
+  const gpu = gpuSummary(system);
+  const resources = apiResources(system);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -134,6 +162,20 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     }
   };
 
+  const handleCreateKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newAppName.trim();
+    if (!trimmed) return;
+    createApiKey.mutate(trimmed, {
+      onSuccess: (created) => {
+        setRevealedKey(created);
+        setCopiedSecret(false);
+        setNewAppName("");
+        setConnectOpen(false);
+      },
+    });
+  };
+
   const toRowConfig = (row: SettingRow): SettingRowConfig => {
     const current = readValue(row);
     switch (row.type) {
@@ -147,7 +189,23 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           value: Boolean(current),
           onChange: (val) => writeValue(row, val),
         };
-      case "select":
+      case "select": {
+        if (row.id === "device" && gpu.devices.length > 0) {
+          const opts = [
+            ...gpu.devices.map((d) => `${d.name} · ${formatBytes(d.memory_total_bytes)}`),
+            "CPU only",
+          ];
+          return {
+            id: row.id,
+            type: "select",
+            label: row.label,
+            help: `${gpu.devices.length} NVIDIA GPU detected`,
+            restart: row.restart,
+            options: opts,
+            value: opts.includes(String(current)) ? String(current) : (opts[0] ?? "CPU only"),
+            onChange: (val) => writeValue(row, val),
+          };
+        }
         return {
           id: row.id,
           type: "select",
@@ -158,6 +216,7 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           value: String(current),
           onChange: (val) => writeValue(row, val),
         };
+      }
       case "seg":
         return {
           id: row.id,
@@ -205,17 +264,68 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           onChange: (val) => writeValue(row, val),
           onBrowse: () => {},
         };
-      case "info":
+      case "info": {
+        let value = row.value;
+        let help = row.help;
+        if (row.id === "vram" && system) {
+          const primaryGpu = gpu.devices[0];
+          if (primaryGpu) {
+            value = `${formatBytes(primaryGpu.memory_used_bytes)} of ${formatBytes(primaryGpu.memory_total_bytes)}`;
+            help =
+              resources?.cpu && resources?.memory
+                ? `CPU load ${Math.round(resources.cpu.load_percent)}% · RAM ${formatBytes(resources.memory.total_bytes - resources.memory.available_bytes)} of ${formatBytes(resources.memory.total_bytes)}`
+                : primaryGpu.name;
+          } else if (resources?.cpu && resources?.memory) {
+            value = `${Math.round(resources.cpu.load_percent)}% CPU`;
+            help = `RAM ${formatBytes(resources.memory.total_bytes - resources.memory.available_bytes)} of ${formatBytes(resources.memory.total_bytes)}`;
+          }
+        } else if (row.id === "used" && typeof resources?.disk?.total_bytes === "number") {
+          const disk = resources.disk;
+          value = `${formatBytes(disk.total_bytes - disk.free_bytes)} used · ${formatBytes(disk.free_bytes)} free`;
+        } else if (row.id === "ver" && typeof system?.version === "string" && system.version) {
+          value = `${system.version} · API v1`;
+        }
         return {
           id: row.id,
           type: "info",
           label: row.label,
-          help: row.help,
+          help,
           restart: row.restart,
-          value: row.value,
+          value,
           tone: row.tone,
         };
-      case "action":
+      }
+      case "action": {
+        if (row.id === "knew") {
+          return {
+            id: row.id,
+            type: "action",
+            label: row.label,
+            help: row.help,
+            restart: row.restart,
+            buttonLabel: row.button,
+            onAction: () => {
+              setConnectOpen(true);
+              setRevealedKey(null);
+            },
+          };
+        }
+        if (row.id === "self") {
+          return {
+            id: row.id,
+            type: "action",
+            label: row.label,
+            help: startSelfTest.isError
+              ? "Could not start self-test."
+              : startSelfTest.isSuccess
+                ? "Self-test queued — watch progress on Home."
+                : row.help,
+            restart: row.restart,
+            buttonLabel: startSelfTest.isPending ? "Running…" : row.button,
+            disabled: startSelfTest.isPending,
+            onAction: () => startSelfTest.mutate(),
+          };
+        }
         return {
           id: row.id,
           type: "action",
@@ -225,7 +335,56 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           buttonLabel: row.button,
           onAction: () => {},
         };
+      }
     }
+  };
+
+  const buildGroupRows = (groupTitle: string, rows: readonly SettingRow[]): SettingRowConfig[] => {
+    if (groupTitle === "Apps with access") {
+      const liveKeyRows: SettingRowConfig[] =
+        apiKeys.length > 0
+          ? apiKeys
+              .filter((k) => !k.revoked_at)
+              .map((k) => ({
+                id: `key-${k.id}`,
+                type: "action" as const,
+                label: k.name,
+                help: `${k.prefix}… · created ${relativeTime(k.created_at)}${k.last_used_at ? ` · used ${relativeTime(k.last_used_at)}` : " · never used"}`,
+                buttonLabel: "Revoke",
+                disabled: revokeApiKey.isPending,
+                onAction: () => revokeApiKey.mutate(k.id),
+              }))
+          : [
+              {
+                id: "keys-empty",
+                type: "info" as const,
+                label: "No connected apps yet",
+                help: "Create a key to let Nyra or another tool talk to /api/v1.",
+                value: "0 keys",
+              },
+            ];
+      const connectRow = rows.find((r) => r.id === "knew");
+      return connectRow ? [...liveKeyRows, toRowConfig(connectRow)] : liveKeyRows;
+    }
+
+    if (groupTitle === "Updates") {
+      const updateStatusRow: SettingRowConfig = {
+        id: "upd-live",
+        type: "action",
+        label: updates?.update_available ? `Update available: ${updates.latest_version}` : "Release check",
+        help: updates?.checked_at
+          ? `Last checked ${relativeTime(updates.checked_at)} · current ${updates.current_version}`
+          : system?.version
+            ? `Running ${system.version}`
+            : "Checks GitHub releases",
+        buttonLabel: refreshUpdates.isPending ? "Checking…" : "Check now",
+        disabled: refreshUpdates.isPending,
+        onAction: () => refreshUpdates.mutate(),
+      };
+      return [...rows.map(toRowConfig), updateStatusRow];
+    }
+
+    return rows.map(toRowConfig);
   };
 
   return (
@@ -320,11 +479,33 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
               <span className="text-sm text-fg-2">{BRAND.tagline}</span>
 
               <div className="flex flex-wrap justify-center gap-1.5 mt-1">
-                {ABOUT_CHIPS.map((chip) => (
-                  <Tag key={chip.label} tone={chip.tone}>
-                    {chip.label}
-                  </Tag>
-                ))}
+                {ABOUT_CHIPS.map((chip) => {
+                  if (
+                    chip.label.startsWith("Version ") &&
+                    typeof system?.version === "string" &&
+                    system.version
+                  ) {
+                    return (
+                      <Tag key={chip.label} tone={chip.tone}>
+                        {`Version ${system.version}`}
+                      </Tag>
+                    );
+                  }
+                  if (chip.label === "Up to date" && typeof updates?.update_available === "boolean") {
+                    return (
+                      <Tag key={chip.label} tone={updates.update_available ? "warn" : "good"}>
+                        {updates.update_available && updates.latest_version
+                          ? `Update ${updates.latest_version}`
+                          : "Up to date"}
+                      </Tag>
+                    );
+                  }
+                  return (
+                    <Tag key={chip.label} tone={chip.tone}>
+                      {chip.label}
+                    </Tag>
+                  );
+                })}
               </div>
 
               <div className="flex flex-wrap justify-center gap-5 mt-2.5">
@@ -386,12 +567,71 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
 
           {activeCategory.groups.length > 0 ? (
             activeCategory.groups.map((group) => (
-              <SettingsGroup key={group.title} title={group.title} rows={group.rows.map(toRowConfig)} />
+              <SettingsGroup
+                key={group.title}
+                title={group.title}
+                rows={buildGroupRows(group.title, group.rows)}
+              />
             ))
           ) : activeCategory.id !== "about" ? (
             <p className="m-0 py-8 text-center text-sm text-fg-3">
               No settings match &ldquo;{query.trim()}&rdquo;.
             </p>
+          ) : null}
+
+          {activeCategory.id === "apps" && connectOpen ? (
+            <form
+              onSubmit={handleCreateKey}
+              className="flex flex-col gap-2.5 p-3.5 rounded-[var(--radius-tile)] border border-line-2 bg-panel"
+            >
+              <label htmlFor="connect-app-name" className="text-xs font-medium text-fg">
+                App name
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="connect-app-name"
+                  type="text"
+                  value={newAppName}
+                  onChange={(e) => setNewAppName(e.target.value)}
+                  placeholder="Nyra photo library"
+                  required
+                  className="flex-1 h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-nav)] border border-line-2 bg-sunk text-fg text-xs box-border"
+                />
+                <Button type="submit" size="sm" variant="primary" loading={createApiKey.isPending}>
+                  Create key
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setConnectOpen(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {activeCategory.id === "apps" && revealedKey ? (
+            <div className="flex flex-col gap-2 p-3.5 rounded-[var(--radius-tile)] border border-gold bg-gold-soft">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-fg">Key created for {revealedKey.name}</span>
+                <span className="text-xs text-gold">Shown only once — copy it now</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 px-2.5 py-1.5 rounded-[var(--radius-nav)] bg-sunk border border-line font-mono text-xs text-fg overflow-x-auto">
+                  {revealedKey.secret}
+                </code>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(revealedKey.secret);
+                    setCopiedSecret(true);
+                  }}
+                >
+                  {copiedSecret ? "Copied" : "Copy key"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setRevealedKey(null)}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
           ) : null}
         </div>
       </section>
