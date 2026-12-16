@@ -21,8 +21,9 @@ const VIEWPORTS = [
 const PARITY_DIR = fileURLToPath(new URL("../test-results/parity", import.meta.url));
 
 async function settle(page: Page) {
-  await page.waitForLoadState("networkidle").catch(() => {});
-  await page.evaluate(() => document.fonts.ready);
+  await page.waitForLoadState("domcontentloaded");
+  await page.getByRole("navigation", { name: "Main" }).first().waitFor({ state: "visible" });
+  await Promise.race([page.evaluate(() => document.fonts.ready), page.waitForTimeout(500)]);
 }
 
 test.describe("app shell & layout invariants", () => {
@@ -100,7 +101,7 @@ test.describe("app shell & layout invariants", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
-    const searchInput = dialog.getByRole("textbox", { name: "Find a setting" });
+    const searchInput = dialog.getByRole("searchbox", { name: "Find a setting" });
     await expect(searchInput).toBeFocused();
 
     // Verify Tab and Shift+Tab keep focus trapped inside the dialog.

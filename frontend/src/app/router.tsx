@@ -1,77 +1,107 @@
-import { createRootRoute, createRoute, createRouter, Link, lazyRouteComponent } from "@tanstack/react-router";
-import type { DatasetsSearch } from "@/features/datasets/DatasetsPage";
-import type { FlowsSearch } from "@/features/flows/FlowsPage";
-import type { ForgeSearch } from "@/features/forge/ForgePage";
-import { JobsPage } from "@/features/jobs/JobsPage";
-import { OverviewPage } from "@/features/overview/OverviewPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { AppShell } from "./shell/AppShell";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  lazyRouteComponent,
+  redirect,
+} from "@tanstack/react-router";
+import { HomePage } from "@/features/home/Page";
+import { isSettingsCategoryId, type SettingsCategoryId } from "@/features/settings/schema";
+import { ShellLayout } from "./ShellLayout";
 
 function NotFound() {
   return (
-    <div className="mx-auto grid max-w-[560px] gap-3 p-10 text-center">
-      <h2 className="font-display text-[22px] font-medium">This page doesn't exist</h2>
-      <p className="text-[13px] text-fg-2">The link may be from a newer version of SIQE Studio.</p>
-      <Link to="/" className="text-cyan hover:underline">
-        Go to the Overview
+    <div className="mx-auto grid max-w-lg gap-3 p-10 text-center">
+      <h2 className="font-serif text-2xl font-normal text-fg">This page doesn&apos;t exist</h2>
+      <p className="text-sm text-fg-2">The link may be from a newer version of SIQE Studio.</p>
+      <Link to="/" className="text-gold hover:underline">
+        Go to Home
       </Link>
     </div>
   );
 }
 
-const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: NotFound });
+const rootRoute = createRootRoute({ component: ShellLayout, notFoundComponent: NotFound });
 
 const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: "/", component: OverviewPage }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/ai-lab",
-    validateSearch: (search: Record<string, unknown>): { asset?: string; result?: string } => ({
-      ...(typeof search.asset === "string" ? { asset: search.asset } : {}),
-      ...(typeof search.result === "string" ? { result: search.result } : {}),
-    }),
-    component: lazyRouteComponent(() => import("@/features/ailab/AiLabPage"), "AiLabPage"),
+    path: "/",
+    validateSearch: (search: Record<string, unknown>): { settings?: SettingsCategoryId } => {
+      const cat = typeof search.settings === "string" ? search.settings : undefined;
+      return isSettingsCategoryId(cat) ? { settings: cat } : {};
+    },
+    component: HomePage,
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/models",
-    component: lazyRouteComponent(() => import("@/features/models/ModelsPage"), "ModelsPage"),
+    path: "/enhance",
+    component: lazyRouteComponent(() => import("@/features/enhance/Page"), "EnhancePage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/results",
+    component: lazyRouteComponent(() => import("@/features/results/Page"), "ResultsPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/flows",
-    validateSearch: (search: Record<string, unknown>): FlowsSearch => {
-      const out: FlowsSearch = {};
-      if (typeof search.flow === "string" && search.flow) out.flow = search.flow;
-      if (search.tab === "runs") out.tab = "runs";
-      if (typeof search.run === "string" && search.run) out.run = search.run;
-      return out;
-    },
-    component: lazyRouteComponent(() => import("@/features/flows/FlowsPage"), "FlowsPage"),
+    component: lazyRouteComponent(() => import("@/features/flows/Page"), "FlowsPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/forge",
-    validateSearch: (search: Record<string, unknown>): ForgeSearch => {
-      const out: ForgeSearch = {};
-      for (const key of ["project", "run", "dataset"] as const) {
-        if (typeof search[key] === "string" && search[key]) out[key] = search[key] as string;
-      }
-      if (search.tab === "code" || search.tab === "data" || search.tab === "train") out.tab = search.tab;
-      return out;
-    },
-    component: lazyRouteComponent(() => import("@/features/forge/ForgePage"), "ForgePage"),
+    path: "/designer",
+    component: lazyRouteComponent(() => import("@/features/designer/Page"), "DesignerPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/training",
+    component: lazyRouteComponent(() => import("@/features/training/Page"), "TrainingPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/datasets",
-    validateSearch: (search: Record<string, unknown>): DatasetsSearch => ({
-      ...(typeof search.dataset === "string" && search.dataset ? { dataset: search.dataset } : {}),
-    }),
-    component: lazyRouteComponent(() => import("@/features/datasets/DatasetsPage"), "DatasetsPage"),
+    component: lazyRouteComponent(() => import("@/features/datasets/Page"), "DatasetsPage"),
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/jobs", component: JobsPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/models",
+    component: lazyRouteComponent(() => import("@/features/models/Page"), "ModelsPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/kit",
+    component: lazyRouteComponent(() => import("@/features/kit/KitPage"), "KitPage"),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings",
+    beforeLoad: () => {
+      throw redirect({ to: "/", search: { settings: "general" } });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/ai-lab",
+    beforeLoad: () => {
+      throw redirect({ to: "/enhance" });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/jobs",
+    beforeLoad: () => {
+      throw redirect({ to: "/results" });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/forge",
+    beforeLoad: () => {
+      throw redirect({ to: "/designer" });
+    },
+  }),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
