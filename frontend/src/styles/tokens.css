@@ -1,275 +1,188 @@
 /*
- * Lattice design tokens. Built from the SIQE crystal logo:
- * cyan is structure, focus and selection; gold is reserved for AI; status colours
- * (ok, warn, err) always travel with an icon and a label, never colour alone.
+ * Ground Station design tokens for SIQE Studio.
+ * Dark-first: :root and [data-theme="dark"] carry the dark palette; light is
+ * applied when [data-theme="light"] is set or when the OS prefers light and no
+ * explicit theme is chosen.
  *
- * Dark-first. Bare :root holds Midnight Dark; light is applied when the viewer's OS
- * prefers light (and they haven't picked a dark theme), or when they choose light / rose.
+ * Gold (--gold) is the single accent (live dot, focus, selection, AI actions).
+ * Status colours (--good, --warn, --bad) always travel with an icon and a word.
  */
+
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #080d1a;
-  --panel: #0e1527;
-  --panel-2: #141d35;
-  --raised: #1a2442;
-  --line: #212d4d;
-  --line-2: #33456f;
-  --fg: #e3ebfa;
-  --fg-2: #aebcd8;
-  --muted: #8193b6;
-  --cyan: #4dcbf3;
-  --cyan-strong: #7ad8f6;
-  --cyan-soft: rgb(77 203 243 / 0.14);
-  --cyan-track: rgb(77 203 243 / 0.16);
-  --on-cyan: #03212c;
-  --gold: #f5bd45;
-  --gold-soft: rgb(245 189 69 / 0.14);
-  --on-gold: #1a1200;
-  --ok: #45d89d;
-  --ok-soft: rgb(69 216 157 / 0.14);
-  --warn: #ffa45c;
-  --warn-soft: rgb(255 164 92 / 0.14);
-  --warn-track: rgb(255 164 92 / 0.18);
-  --err: #ff6179;
-  --err-soft: rgb(255 97 121 / 0.14);
-  --err-track: rgb(255 97 121 / 0.18);
-  --overlay: rgb(3 6 14 / 0.56);
-  --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.72);
-  --widget-shadow: 0 12px 32px -16px rgb(0 0 0 / 0.58);
-  --grid-dot: rgb(129 147 182 / 0.15);
-  /* Real uniform frosted translucent Liquid Glass */
-  --glass-bg: rgb(16 23 42 / 0.58);
-  --glass-bg-strong: rgb(14 21 39 / 0.78);
-  --glass-ring: rgb(255 255 255 / 0.08);
-  --glass-highlight: rgb(255 255 255 / 0.14);
-  --glass-blur: 28px;
-  --glass-blur-strong: 40px;
-  --glass-sat: 180%;
-  --font-display-family: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
-  --radius-card: 1rem;
-  --radius-modal: 1.5rem;
-  /* Histogram channels: data colours, not theme accents. */
-  --hist-r: rgb(255 92 112 / 0.75);
-  --hist-g: rgb(69 216 157 / 0.7);
-  --hist-b: rgb(84 150 255 / 0.75);
-  --hist-l: rgb(227 235 250 / 0.55);
-  --stage: #050913;
-  /* Library colour families: data colours for swatches, the same in both themes. */
-  --swatch-red: #e5484d;
-  --swatch-orange: #f08c3a;
-  --swatch-yellow: #e9c84a;
-  --swatch-green: #46a758;
-  --swatch-teal: #12a594;
-  --swatch-blue: #3e7bdc;
-  --swatch-purple: #8e4ec6;
-  --swatch-pink: #d6409f;
-  --swatch-neutral: #8b8d98;
+
+  /* Surfaces & hairlines */
+  --bg: #0a0d12;
+  --panel: #10141b;
+  --raised: #171c25;
+  --sunk: #07090d;
+  --hover: rgba(236, 232, 225, 0.045);
+  --line: rgba(214, 222, 236, 0.085);
+  --line-2: rgba(214, 222, 236, 0.16);
+
+  /* Foreground ink */
+  --fg: #ece8e1;
+  --fg-2: #a9afba;
+  --fg-3: #848b98;
+
+  /* Accent */
+  --gold: #e6c58f;
+  --gold-soft: rgba(230, 197, 143, 0.12);
+  --gold-line: rgba(230, 197, 143, 0.4);
+
+  /* Status */
+  --good: #5ad4a3;
+  --good-soft: rgba(90, 212, 163, 0.12);
+  --good-line: rgba(90, 212, 163, 0.38);
+
+  --warn: #f0a35e;
+  --warn-soft: rgba(240, 163, 94, 0.12);
+  --warn-line: rgba(240, 163, 94, 0.4);
+
+  --bad: #ef7b84;
+  --bad-soft: rgba(239, 123, 132, 0.12);
+  --bad-line: rgba(239, 123, 132, 0.4);
+
+  /* Primary action (ink, not accent) */
+  --primary: #ece8e1;
+  --on-primary: #0a0d12;
+
+  /* Translucent & dialog backdrop */
+  --glass: rgba(14, 18, 25, 0.72);
+  --scrim: rgba(3, 5, 8, 0.6);
+
+  /* Typography */
+  --font-serif: "Instrument Serif", "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Sizes */
+  --chip-h: 22px;
+  --control-h-sm: 30px;
+  --control-h: 34px;
+  --row-h: 44px;
+  --meter-h: 4px;
+  --sidebar-w: 232px;
+  --sidebar-collapsed-w: 64px;
+  --topbar-h: 56px;
+
+  /* Radii */
+  --radius-tag: 6px;
+  --radius-nav: 9px;
+  --radius-control: 10px;
+  --radius-tile: 13px;
+  --radius-card: 16px;
+  --radius-big: 18px;
+  --radius-pill: 999px;
+
+  /* Shadow (floating popovers, dialogs, toasts only) */
+  --shadow-float: 0 30px 70px -30px rgba(0, 0, 0, 0.75);
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ponytail: legacy Lattice aliases for F0-F3, remove in F4 */
+  --panel-2: var(--raised);
+  --muted: var(--fg-3);
+  --cyan: var(--gold);
+  --cyan-strong: var(--gold);
+  --cyan-soft: var(--gold-soft);
+  --cyan-track: var(--gold-soft);
+  --on-cyan: var(--on-primary);
+  --on-gold: var(--on-primary);
+  --ok: var(--good);
+  --ok-soft: var(--good-soft);
+  --warn-track: var(--warn-soft);
+  --err: var(--bad);
+  --err-soft: var(--bad-soft);
+  --err-track: var(--bad-soft);
+  --overlay: var(--scrim);
+  --shadow: var(--shadow-float);
+  --widget-shadow: var(--shadow-float);
+  --stage: var(--sunk);
+  --grid-dot: rgba(132, 139, 152, 0.16);
+  --glass-bg: var(--glass);
+  --glass-bg-strong: var(--glass);
+  --glass-ring: var(--line);
+  --glass-highlight: var(--line-2);
+  --glass-blur: 20px;
+  --glass-blur-strong: 28px;
+  --glass-sat: 140%;
+  --font-display-family: var(--font-sans);
+  --radius-modal: var(--radius-big);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f1f2f4;
+  --panel: #ffffff;
+  --raised: #f7f8fa;
+  --sunk: #e7e9ed;
+  --hover: rgba(18, 21, 27, 0.04);
+  --line: rgba(18, 21, 27, 0.085);
+  --line-2: rgba(18, 21, 27, 0.17);
+  --fg: #14171d;
+  --fg-2: #4b5261;
+  --fg-3: #626975;
+  --gold: #94641a;
+  --gold-soft: rgba(148, 100, 26, 0.1);
+  --gold-line: rgba(148, 100, 26, 0.35);
+  --good: #14805a;
+  --good-soft: rgba(20, 128, 90, 0.1);
+  --good-line: rgba(20, 128, 90, 0.35);
+  --warn: #af5b0c;
+  --warn-soft: rgba(175, 91, 12, 0.1);
+  --warn-line: rgba(175, 91, 12, 0.35);
+  --bad: #be3844;
+  --bad-soft: rgba(190, 56, 68, 0.1);
+  --bad-line: rgba(190, 56, 68, 0.35);
+  --primary: #14171d;
+  --on-primary: #f4f4f2;
+  --glass: rgba(255, 255, 255, 0.78);
+  --scrim: rgba(20, 23, 29, 0.32);
+  --grid-dot: rgba(98, 105, 117, 0.16);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
-    --bg: #f3f6fb;
+    --bg: #f1f2f4;
     --panel: #ffffff;
-    --panel-2: #eef2f9;
-    --raised: #e5ebf5;
-    --line: #d7deeb;
-    --line-2: #b9c5dc;
-    --fg: #0b1430;
-    --fg-2: #2e3c60;
-    --muted: #56648a;
-    --cyan: #0780b0;
-    --cyan-strong: #05668d;
-    --cyan-soft: rgb(7 128 176 / 0.1);
-    --cyan-track: rgb(7 128 176 / 0.14);
-    --on-cyan: #ffffff;
-    --gold: #a86c00;
-    --gold-soft: rgb(201 138 16 / 0.14);
-    --on-gold: #ffffff;
-    --ok: #0b8f5c;
-    --ok-soft: rgb(11 143 92 / 0.12);
-    --warn: #b45a0c;
-    --warn-soft: rgb(180 90 12 / 0.12);
-    --warn-track: rgb(180 90 12 / 0.16);
-    --err: #c8253f;
-    --err-soft: rgb(200 37 63 / 0.1);
-    --err-track: rgb(200 37 63 / 0.14);
-    --overlay: rgb(11 20 48 / 0.28);
-    --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.36);
-    --widget-shadow: 0 12px 30px -16px rgb(16 36 86 / 0.14);
-    --grid-dot: rgb(86 100 138 / 0.16);
-    --glass-bg: rgb(255 255 255 / 0.62);
-    --glass-bg-strong: rgb(255 255 255 / 0.78);
-    --glass-ring: rgb(15 23 42 / 0.07);
-    --glass-highlight: rgb(255 255 255 / 0.9);
-    --hist-r: rgb(214 40 66 / 0.6);
-    --hist-g: rgb(11 143 92 / 0.6);
-    --hist-b: rgb(30 96 214 / 0.6);
-    --hist-l: rgb(11 20 48 / 0.4);
-    --stage: #dfe5ef;
+    --raised: #f7f8fa;
+    --sunk: #e7e9ed;
+    --hover: rgba(18, 21, 27, 0.04);
+    --line: rgba(18, 21, 27, 0.085);
+    --line-2: rgba(18, 21, 27, 0.17);
+    --fg: #14171d;
+    --fg-2: #4b5261;
+    --fg-3: #626975;
+    --gold: #94641a;
+    --gold-soft: rgba(148, 100, 26, 0.1);
+    --gold-line: rgba(148, 100, 26, 0.35);
+    --good: #14805a;
+    --good-soft: rgba(20, 128, 90, 0.1);
+    --good-line: rgba(20, 128, 90, 0.35);
+    --warn: #af5b0c;
+    --warn-soft: rgba(175, 91, 12, 0.1);
+    --warn-line: rgba(175, 91, 12, 0.35);
+    --bad: #be3844;
+    --bad-soft: rgba(190, 56, 68, 0.1);
+    --bad-line: rgba(190, 56, 68, 0.35);
+    --primary: #14171d;
+    --on-primary: #f4f4f2;
+    --glass: rgba(255, 255, 255, 0.78);
+    --scrim: rgba(20, 23, 29, 0.32);
+    --grid-dot: rgba(98, 105, 117, 0.16);
   }
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f3f6fb;
-  --panel: #ffffff;
-  --panel-2: #eef2f9;
-  --raised: #e5ebf5;
-  --line: #d7deeb;
-  --line-2: #b9c5dc;
-  --fg: #0b1430;
-  --fg-2: #2e3c60;
-  --muted: #56648a;
-  --cyan: #0780b0;
-  --cyan-strong: #05668d;
-  --cyan-soft: rgb(7 128 176 / 0.1);
-  --cyan-track: rgb(7 128 176 / 0.14);
-  --on-cyan: #ffffff;
-  --gold: #a86c00;
-  --gold-soft: rgb(201 138 16 / 0.14);
-  --on-gold: #ffffff;
-  --ok: #0b8f5c;
-  --ok-soft: rgb(11 143 92 / 0.12);
-  --warn: #b45a0c;
-  --warn-soft: rgb(180 90 12 / 0.12);
-  --warn-track: rgb(180 90 12 / 0.16);
-  --err: #c8253f;
-  --err-soft: rgb(200 37 63 / 0.1);
-  --err-track: rgb(200 37 63 / 0.14);
-  --overlay: rgb(11 20 48 / 0.28);
-  --shadow: 0 24px 50px -28px rgb(16 36 86 / 0.36);
-  --widget-shadow: 0 12px 30px -16px rgb(16 36 86 / 0.14);
-  --grid-dot: rgb(86 100 138 / 0.16);
-  --glass-bg: rgb(255 255 255 / 0.62);
-  --glass-bg-strong: rgb(255 255 255 / 0.78);
-  --glass-ring: rgb(15 23 42 / 0.07);
-  --glass-highlight: rgb(255 255 255 / 0.9);
-  --hist-r: rgb(214 40 66 / 0.6);
-  --hist-g: rgb(11 143 92 / 0.6);
-  --hist-b: rgb(30 96 214 / 0.6);
-  --hist-l: rgb(11 20 48 / 0.4);
-  --stage: #dfe5ef;
-}
-
-/* Aurora Glass: deep indigo-violet dark studio with luminous cyan & warm gold */
-[data-theme="aurora"] {
-  color-scheme: dark;
-  --bg: #080915;
-  --panel: #101326;
-  --panel-2: #171b34;
-  --raised: #202546;
-  --line: #293058;
-  --line-2: #3d477d;
-  --fg: #eef1ff;
-  --fg-2: #b9c2ea;
-  --muted: #8490c2;
-  --cyan: #38e8ff;
-  --cyan-strong: #73f0ff;
-  --cyan-soft: rgb(56 232 255 / 0.14);
-  --cyan-track: rgb(56 232 255 / 0.18);
-  --on-cyan: #041d24;
-  --gold: #fbbf24;
-  --gold-soft: rgb(251 191 36 / 0.15);
-  --on-gold: #1c1400;
-  --ok: #34d399;
-  --ok-soft: rgb(52 211 153 / 0.14);
-  --warn: #fb923c;
-  --warn-soft: rgb(251 146 60 / 0.14);
-  --warn-track: rgb(251 146 60 / 0.18);
-  --err: #fb7185;
-  --err-soft: rgb(251 113 133 / 0.14);
-  --err-track: rgb(251 113 133 / 0.18);
-  --overlay: rgb(5 6 16 / 0.56);
-  --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.76);
-  --widget-shadow: 0 12px 32px -16px rgb(3 4 14 / 0.65);
-  --grid-dot: rgb(160 174 235 / 0.15);
-  --glass-bg: rgb(18 22 44 / 0.56);
-  --glass-bg-strong: rgb(16 19 38 / 0.78);
-  --glass-ring: rgb(255 255 255 / 0.09);
-  --glass-highlight: rgb(255 255 255 / 0.15);
-  --stage: #050610;
-}
-
-/* Nordic Frost: calm slate-blue studio with soft frost blue & amber gold */
-[data-theme="nord"] {
-  color-scheme: dark;
-  --bg: #0f141c;
-  --panel: #161d28;
-  --panel-2: #1d2635;
-  --raised: #263144;
-  --line: #2d3a4f;
-  --line-2: #41526e;
-  --fg: #e6eef7;
-  --fg-2: #b4c3d6;
-  --muted: #8496ae;
-  --cyan: #7dd3fc;
-  --cyan-strong: #bae6fd;
-  --cyan-soft: rgb(125 211 252 / 0.14);
-  --cyan-track: rgb(125 211 252 / 0.18);
-  --on-cyan: #082032;
-  --gold: #f5b963;
-  --gold-soft: rgb(245 185 99 / 0.15);
-  --on-gold: #211500;
-  --ok: #6ee7b7;
-  --ok-soft: rgb(110 231 183 / 0.13);
-  --warn: #fdba74;
-  --warn-soft: rgb(253 186 116 / 0.14);
-  --warn-track: rgb(253 186 116 / 0.18);
-  --err: #fda4af;
-  --err-soft: rgb(253 164 175 / 0.14);
-  --err-track: rgb(253 164 175 / 0.18);
-  --overlay: rgb(10 14 20 / 0.56);
-  --shadow: 0 24px 58px -24px rgb(0 0 0 / 0.72);
-  --widget-shadow: 0 12px 32px -16px rgb(4 8 16 / 0.58);
-  --grid-dot: rgb(148 173 204 / 0.15);
-  --glass-bg: rgb(22 29 40 / 0.58);
-  --glass-bg-strong: rgb(22 29 40 / 0.78);
-  --glass-ring: rgb(255 255 255 / 0.08);
-  --glass-highlight: rgb(255 255 255 / 0.14);
-  --stage: #0a0e14;
-}
-
-/* Rose Quartz: warm light studio with refined sky-teal & deep amber */
-[data-theme="rose"] {
-  color-scheme: light;
-  --bg: #f8f4f6;
-  --panel: #ffffff;
-  --panel-2: #f3edf0;
-  --raised: #ebe2e7;
-  --line: #e2d5dc;
-  --line-2: #cbb7c2;
-  --fg: #1d1422;
-  --fg-2: #46354d;
-  --muted: #705c77;
-  --cyan: #0284c7;
-  --cyan-strong: #0369a1;
-  --cyan-soft: rgb(2 132 199 / 0.1);
-  --cyan-track: rgb(2 132 199 / 0.15);
-  --on-cyan: #ffffff;
-  --gold: #b45309;
-  --gold-soft: rgb(180 83 9 / 0.12);
-  --on-gold: #ffffff;
-  --ok: #047857;
-  --ok-soft: rgb(4 120 87 / 0.11);
-  --warn: #b45309;
-  --warn-soft: rgb(180 83 9 / 0.11);
-  --warn-track: rgb(180 83 9 / 0.16);
-  --err: #be123c;
-  --err-soft: rgb(190 18 60 / 0.1);
-  --err-track: rgb(190 18 60 / 0.15);
-  --overlay: rgb(29 20 34 / 0.24);
-  --shadow: 0 24px 50px -28px rgb(58 24 44 / 0.28);
-  --widget-shadow: 0 12px 30px -16px rgb(58 24 44 / 0.12);
-  --grid-dot: rgb(112 92 119 / 0.15);
-  --glass-bg: rgb(255 255 255 / 0.62);
-  --glass-bg-strong: rgb(255 255 255 / 0.78);
-  --glass-ring: rgb(29 20 34 / 0.07);
-  --glass-highlight: rgb(255 255 255 / 0.92);
-  --hist-r: rgb(190 18 60 / 0.6);
-  --hist-g: rgb(4 120 87 / 0.6);
-  --hist-b: rgb(2 132 199 / 0.6);
-  --hist-l: rgb(29 20 34 / 0.4);
-  --stage: #ebe4e8;
 }
