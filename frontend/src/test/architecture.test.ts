@@ -181,13 +181,22 @@ describe("frontend architecture rules", () => {
         rel.endsWith(".tsx") && !rel.endsWith(".test.tsx") && rel !== "icons.tsx" && rel !== "index.ts",
     );
 
+    const multiExportComponents: Record<string, readonly string[]> = {
+      "layout/Floating.tsx": ["FloatingPanel", "FloatingToolbar", "FloatingSeparator"],
+    };
+    const nodeRegistryFiles = new Set(["canvas/nodes/FlowNode.tsx", "canvas/nodes/ModelNode.tsx"]);
+
     const missing: string[] = [];
     for (const rel of uiComponents) {
-      const componentName = path.basename(rel, ".tsx");
-      const hasImport = new RegExp(`\\b${componentName}\\b`).test(kitSource);
-      const hasRender = new RegExp(`<${componentName}[\\s/>]`).test(kitSource);
-      if (!hasImport || !hasRender) {
-        missing.push(`ui/${rel} (${componentName})`);
+      const names = multiExportComponents[rel] ?? [path.basename(rel, ".tsx")];
+      for (const componentName of names) {
+        const hasImport = new RegExp(`\\b${componentName}\\b`).test(kitSource);
+        const hasRender = nodeRegistryFiles.has(rel)
+          ? new RegExp(`:\\s*${componentName}\\b`).test(kitSource)
+          : new RegExp(`<${componentName}[\\s/>]`).test(kitSource);
+        if (!hasImport || !hasRender) {
+          missing.push(`ui/${rel} (${componentName})`);
+        }
       }
     }
 

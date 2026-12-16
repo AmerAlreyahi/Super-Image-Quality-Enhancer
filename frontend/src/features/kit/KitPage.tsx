@@ -13,14 +13,23 @@ import {
   EmptyState,
   EraseOverlay,
   type EraseStroke,
+  FloatingPanel,
+  FloatingSeparator,
+  FloatingToolbar,
+  FlowNode,
   GridCard,
   Icon,
   IconButton,
+  Inspector,
   KpiTile,
   ListRow,
   Meter,
+  MetricChart,
   Modal,
+  ModelNode,
+  NodeCanvas,
   PageHeader,
+  Palette,
   Panel,
   PathField,
   SearchField,
@@ -37,9 +46,11 @@ import {
   type StatusKey,
   Stepper,
   Switch,
+  SwitcherMenu,
   Tag,
   Thumbnail,
   ViewSwitcher,
+  ZoomControl,
 } from "@/ui";
 
 const STATUS_KEYS = Object.keys(STATUS_MAP) as StatusKey[];
@@ -63,6 +74,8 @@ const SAMPLE_ITEMS: readonly SampleKitItem[] = [
   { id: "sample-3", name: "grandma-1962.png", task: "Restore faces", status: "waiting", group: "waiting" },
 ];
 
+const KIT_NODE_TYPES = { flow: FlowNode, model: ModelNode };
+
 export function KitPage() {
   const theme = usePrefs((s) => s.theme);
   const setTheme = usePrefs((s) => s.setTheme);
@@ -83,6 +96,11 @@ export function KitPage() {
   const [stepValue, setStepValue] = useState(2);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [switcherId, setSwitcherId] = useState("arch-a");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorTab, setInspectorTab] = useState("block");
+  const [kitZoom, setKitZoom] = useState(1);
   const [strokes, setStrokes] = useState<EraseStroke[]>([
     {
       radius: 0.03,
@@ -531,6 +549,150 @@ export function KitPage() {
                 </AppShell>
               </Panel>
             </div>
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="m-0 font-mono text-xs tracking-widest uppercase text-fg-3">
+              Canvas, Floating &amp; Training Charts
+            </h2>
+            <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+              <Panel
+                title="SwitcherMenu · FloatingPanel · FloatingToolbar · ZoomControl"
+                subtitle="ui/SwitcherMenu.tsx · ui/layout/Floating.tsx · ui/canvas/ZoomControl.tsx"
+                scrollable={false}
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SwitcherMenu
+                      aria-label="Sample project switcher"
+                      value={switcherId}
+                      onChange={setSwitcherId}
+                      items={[
+                        { id: "arch-a", label: "SR-Compact x4", subtitle: "28k params", badge: "x4" },
+                        { id: "arch-b", label: "PortraitClean v2", subtitle: "84k params", badge: "AI" },
+                      ]}
+                    />
+                    <FloatingToolbar aria-label="Sample floating toolbar">
+                      <IconButton size="sm" variant="ghost" aria-label="Sample undo">
+                        <Icon name="chevron-left" size={14} />
+                      </IconButton>
+                      <FloatingSeparator />
+                      <IconButton size="sm" variant="ghost" aria-label="Sample tidy">
+                        <Icon name="fit" size={14} />
+                      </IconButton>
+                    </FloatingToolbar>
+                  </div>
+
+                  <FloatingPanel
+                    as="div"
+                    aria-label="Sample floating surface"
+                    className="p-3 flex items-center justify-between gap-3"
+                  >
+                    <span className="text-xs text-fg-2">Floating surface with ZoomControl</span>
+                    <div className="relative flex items-center">
+                      <ZoomControl
+                        zoom={kitZoom}
+                        onZoomIn={() => setKitZoom((z) => Math.min(2, Number((z + 0.1).toFixed(1))))}
+                        onZoomOut={() => setKitZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(1))))}
+                        onReset={() => setKitZoom(1)}
+                        paletteOpen={false}
+                        className="static!"
+                      />
+                    </div>
+                  </FloatingPanel>
+                </div>
+              </Panel>
+
+              <Panel title="MetricChart" subtitle="ui/data/MetricChart.tsx" scrollable={false}>
+                <MetricChart
+                  ariaLabel="Sample validation PSNR curve"
+                  series={[
+                    { x: 0, y: 27.6 },
+                    { x: 5, y: 29.4 },
+                    { x: 10, y: 31.1 },
+                    { x: 15, y: 32.0 },
+                  ]}
+                  baseline={28.5}
+                  xTicks={[0, 5, 10, 15, 20]}
+                  yTicks={[27, 29, 31, 33]}
+                  xMax={20}
+                  nowLabel="32.0 dB now"
+                />
+              </Panel>
+            </div>
+
+            <Panel
+              title="NodeCanvas · Palette · Inspector · FlowNode · ModelNode"
+              subtitle="ui/canvas/*"
+              padding="none"
+              scrollable={false}
+            >
+              <div className="relative h-80 flex bg-sunk overflow-hidden">
+                <NodeCanvas
+                  aria-label="Kit canvas preview"
+                  nodeTypes={KIT_NODE_TYPES}
+                  nodes={[
+                    {
+                      id: "kit-flow",
+                      type: "flow",
+                      position: { x: 80, y: 60 },
+                      data: {
+                        kind: "input",
+                        title: "Folder",
+                        subtitle: "/inbox",
+                        outputs: [{ id: "out" }],
+                      },
+                    },
+                    {
+                      id: "kit-model",
+                      type: "model",
+                      position: { x: 320, y: 60 },
+                      data: {
+                        category: "block",
+                        title: "ResBlock × 4",
+                        params: "64ch · 3×3",
+                        outputShape: "64 × H × W",
+                      },
+                    },
+                  ]}
+                  edges={[{ id: "kit-edge", source: "kit-flow", sourceHandle: "out", target: "kit-model" }]}
+                  paletteOpen={paletteOpen}
+                  palette={
+                    <Palette
+                      open={paletteOpen}
+                      onToggle={() => setPaletteOpen((o) => !o)}
+                      groups={[
+                        {
+                          id: "blocks",
+                          label: "Blocks",
+                          icon: "layers",
+                          items: [{ id: "res", label: "ResBlock", note: "64ch" }],
+                        },
+                      ]}
+                    />
+                  }
+                  inspectorOpen={inspectorOpen}
+                  onToggleInspector={() => setInspectorOpen((o) => !o)}
+                  inspector={
+                    <Inspector
+                      open={inspectorOpen}
+                      onClose={() => setInspectorOpen(false)}
+                      eyebrow="Flow block"
+                      title="Folder"
+                      tabs={[
+                        { id: "block", label: "Block" },
+                        { id: "runs", label: "Runs" },
+                      ]}
+                      activeTab={inspectorTab}
+                      onTabChange={setInspectorTab}
+                    >
+                      <p className="m-0 text-xs text-fg-2">Selected block parameters appear here.</p>
+                    </Inspector>
+                  }
+                  checkStatus={{ ok: true, label: "Ready" }}
+                />
+              </div>
+            </Panel>
           </section>
         </div>
 
