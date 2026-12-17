@@ -80,6 +80,12 @@ class GpuWorkerClient:
     def is_running(self) -> bool:
         return self._proc is not None and self._proc.returncode is None
 
+    def set_idle_exit_minutes(self, minutes: float) -> None:
+        """Update idle timeout in minutes and reschedule timer if worker is idle."""
+        self._idle_exit_seconds = max(0.0, float(minutes) * 60.0)
+        if self.is_running and not self._lock.locked():
+            self._schedule_idle_timer()
+
     @property
     def pid(self) -> int | None:
         return self._proc.pid if self.is_running and self._proc is not None else None

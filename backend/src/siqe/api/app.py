@@ -21,8 +21,12 @@ from siqe.api.routes import (
     system,
     updates,
 )
+from siqe.api.routes import (
+    settings as settings_route,
+)
 from siqe.api.v1.router import router as v1_router
 from siqe.auth.middleware import ApiKeyAuth
+from siqe.core.app_settings import apply_persisted_settings
 from siqe.core.config import Settings, get_settings
 from siqe.core.errors import register_error_handlers
 from siqe.core.logging import configure_logging, get_logger
@@ -101,11 +105,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
     if is_sqlite_url(settings.resolved_database_url):
         await init_sqlite_schema(get_engine())
+    gpu: GpuWorkerClient = app.state.gpu
+    async with get_sessionmaker()() as session:
+        await apply_persisted_settings(session, settings, gpu=gpu)
     await _run_housekeeping(settings)
 
     hub: EventHub = app.state.events
     scheduler: JobScheduler = app.state.scheduler
-    gpu: GpuWorkerClient = app.state.gpu
     await hub.start()
     await scheduler.start()
     warm = asyncio.create_task(_warm_search())
@@ -184,7 +190,20 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
 
     api = APIRouter(prefix="/api")
-    for module in (health, access, system, jobs, assets, flows, forge, models, ai, updates, events):
+    for module in (
+        health,
+        access,
+        system,
+        settings_route,
+        jobs,
+        assets,
+        flows,
+        forge,
+        models,
+        ai,
+        updates,
+        events,
+    ):
         api.include_router(module.router)
     api.include_router(v1_router)
     app.include_router(api)

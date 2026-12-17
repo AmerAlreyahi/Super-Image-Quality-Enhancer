@@ -465,6 +465,30 @@ class ApiKeyCreatedOut(ApiKeyOut):
     secret: str = Field(description="The key itself. It is shown only this once.")
 
 
+class SettingItemOut(BaseModel):
+    key: str
+    label: str
+    description: str
+    section: Literal["engine", "limits", "flows"]
+    kind: Literal["integer", "number", "boolean"]
+    value: int | float | bool
+    default: int | float | bool
+    min: float | None = None
+    max: float | None = None
+    unit: str | None = None
+    needs_restart: bool = False
+    pending_restart: bool = False
+
+
+class SettingsOut(BaseModel):
+    items: list[SettingItemOut]
+    pending_restart: bool = False
+
+
+class SettingsPatchIn(BaseModel):
+    values: dict[str, int | float | bool] = Field(default_factory=dict)
+
+
 # -------------------------------------------------------------------------------- forge
 
 

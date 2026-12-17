@@ -80,6 +80,12 @@ class Settings(BaseSettings):
     )
     output_host_path: str = Field(default="./output", description="The same folder on your computer.")
     flow_concurrency: int = Field(default=4, description="Images a flow run works on at the same time.")
+    watch_poll_seconds: int = Field(
+        default=10,
+        ge=2,
+        le=300,
+        description="Seconds between watched-folder scans for active Flows.",
+    )
 
     # Workspaces (legacy Studio/Library removed in S2; kept for /api/system compatibility)
     legacy_workspaces: Literal["on", "off"] = Field(
