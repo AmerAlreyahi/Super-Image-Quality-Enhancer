@@ -12,9 +12,41 @@ const SAMPLES = fileURLToPath(new URL("../../samples", import.meta.url));
 async function useTheme(page: Page, theme: "dark" | "light") {
   await page.addInitScript((t) => {
     localStorage.setItem(
-      "siqe-ui-v1",
-      JSON.stringify({ state: { theme: t, sidebarCollapsed: false }, version: 0 }),
+      "siqe-prefs",
+      JSON.stringify({
+        state: {
+          theme: t,
+          density: "roomy",
+          sidebarCollapsed: false,
+          confirmDelete: true,
+          sidePanel: {},
+          view: {},
+        },
+        version: 0,
+      }),
     );
+    document.documentElement.dataset.theme = t;
+  }, theme);
+  await page.evaluate((t) => {
+    try {
+      localStorage.setItem(
+        "siqe-prefs",
+        JSON.stringify({
+          state: {
+            theme: t,
+            density: "roomy",
+            sidebarCollapsed: false,
+            confirmDelete: true,
+            sidePanel: {},
+            view: {},
+          },
+          version: 0,
+        }),
+      );
+      document.documentElement.dataset.theme = t;
+    } catch {
+      // about:blank before first navigation ignores localStorage access
+    }
   }, theme);
 }
 
@@ -98,7 +130,7 @@ test("command palette @gallery", async ({ page }) => {
   await page.goto("/");
   await settle(page);
   await page.keyboard.press("Control+k");
-  await expect(page.getByPlaceholder("Go to a screen…")).toBeVisible();
+  await expect(page.getByPlaceholder("Go to a screen or run an action…")).toBeVisible();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/command-palette.png` });
 });

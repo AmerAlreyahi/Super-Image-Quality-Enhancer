@@ -152,3 +152,16 @@ Built and verified on 2026-12-17 via `docker.exe` (`29.10.2`) using `--target si
   - `pnpm gallery`: **11/11 passed** (`gallery/*.png` refreshed from live container)
   - Playwright E2E (`shell`, `f1`, `f2`, `f3`): **20/20 passed**
 - **`siqe-cuda` GPU image:** not built/verified on WSL2 (missing host CUDA libs).
+
+## 12. Phase A–D Polish, UX & Desktop Rebuild Verification
+
+Rebuilt `siqe-studio:d1-test` (`--target siqe`) on 2026-12-17 after visual parity fixes, UX shortcuts/toasts/confirmations, and Tauri 2 desktop runtime wiring:
+
+- **Unpacked image size:** `677,273,269 B → 675,215,250 B` (`0.30%` smaller, `1.00×` — `-2.06 MB` vs prior D1 build; `675.2 MB` / `643.9 MiB`).
+- **Vite production build (`dist/`):** built in `501 ms` (`401` modules transformed; main chunk `384.62 kB` raw / `122.05 kB` gzip; `ui` chunk `267.56 kB` raw / `82.24 kB` gzip).
+- **Live `siqe-live` verification (`http://localhost:8080`, CPU mode):**
+  - `GET /api/v1/health`: `{"status":"ok","api":"v1"}`
+  - `make test-integration`: **48 passed, 9 skipped, 291 deselected** (`73.92 s`)
+  - `pnpm gallery`: **11/11 passed** (`14.9 s`, including light-theme capture fix on `flows-light.png` & `forge-data.png`)
+  - `pnpm e2e`: **20/20 passed** (`13.5 s`)
+  - `make desktop-test` (`siqe-desktop-core`): **5/5 passed** (`0.01 s`)

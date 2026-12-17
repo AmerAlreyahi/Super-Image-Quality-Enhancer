@@ -390,7 +390,7 @@ test.describe("Phase F1 screens", () => {
       mimeType: "image/png",
       buffer: TINY_PNG,
     });
-    await expect(page.getByText("uploaded-photo.png")).toBeVisible();
+    await expect(page.getByRole("main").getByText("uploaded-photo.png")).toBeVisible();
 
     // Select harbour-dusk from filmstrip and trigger Run.
     await page.getByRole("button", { name: "harbour-dusk.jpg" }).click();
