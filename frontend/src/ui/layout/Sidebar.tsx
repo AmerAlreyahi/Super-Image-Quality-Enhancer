@@ -383,7 +383,7 @@ export function Sidebar({
                 "flex items-center h-[var(--control-h)] px-2.5 rounded-[var(--radius-nav)] no-underline text-[13px] transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
                 collapsed ? "justify-center" : "justify-between",
                 isActive
-                  ? "bg-raised text-fg font-medium shadow-[inset_0_0_0_1px_var(--line-2),inset_2px_0_0_var(--gold)]"
+                  ? "bg-raised text-fg font-medium shadow-[inset_3px_0_0_var(--gold),inset_0_0_0_1px_var(--line-2)]"
                   : "text-fg-2 hover:bg-hover hover:text-fg",
               );
 
@@ -448,7 +448,7 @@ export function Sidebar({
             "w-full border-0 flex items-center h-[var(--control-h)] px-2.5 rounded-[var(--radius-nav)] text-[13px] cursor-pointer",
             collapsed ? "justify-center" : "justify-between",
             settingsActive
-              ? "bg-raised text-fg font-medium shadow-[inset_0_0_0_1px_var(--line-2),inset_2px_0_0_var(--gold)]"
+              ? "bg-raised text-fg font-medium shadow-[inset_3px_0_0_var(--gold),inset_0_0_0_1px_var(--line-2)]"
               : "bg-transparent text-fg-2 hover:bg-hover hover:text-fg",
           )}
         >

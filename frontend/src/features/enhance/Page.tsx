@@ -264,7 +264,7 @@ export function EnhancePage() {
                   title={task.note}
                   onClick={() => selectTask(task.id)}
                   className={clsx(
-                    "flex-none inline-flex items-center gap-2 h-8 px-3 rounded-[var(--radius-pill)] text-xs font-medium cursor-pointer whitespace-nowrap",
+                    "flex-none inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[var(--radius-pill)] text-xs font-medium cursor-pointer whitespace-nowrap",
                     "transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
                     active
                       ? "bg-gold-soft border border-gold text-fg"

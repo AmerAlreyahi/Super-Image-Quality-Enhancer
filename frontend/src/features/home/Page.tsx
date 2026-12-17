@@ -59,7 +59,7 @@ export function HomePage() {
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       <PageHeader
         title="Home"
-        subtitle={formatTodayHeading()}
+        trailing={<span className="text-xs text-fg-3 whitespace-nowrap">{formatTodayHeading()}</span>}
         onOpenMobileNav={() => setMobileNavOpen(true)}
         sidePanelOpen={sideOpen}
         onToggleSidePanel={() => toggleSidePanel("home")}
@@ -167,20 +167,23 @@ export function HomePage() {
           <div className="flex-1 min-h-0 grid grid-cols-2 max-lg:grid-cols-1 gap-3.5 overflow-hidden">
             <Panel
               title="Start something"
-              subtitle="Gold marks AI"
+              actions={<span className="eyebrow">Gold marks AI</span>}
+              padding="sm"
               bodyClassName="grid grid-cols-2 max-md:grid-cols-1 gap-2.5 content-start"
             >
               {HOME_QUICK_ACTIONS.map((action) => (
                 <Link
                   key={action.id}
                   to={action.to}
-                  className="flex items-center gap-3 p-3 rounded-[var(--radius-tile)] border border-line bg-raised text-fg no-underline hover:border-line-2"
+                  className="flex items-center gap-2.5 p-2.5 rounded-[var(--radius-tile)] border border-line bg-raised text-fg no-underline hover:border-line-2"
                 >
                   <span className="flex-none grid place-items-center size-8 rounded-[var(--radius-nav)] bg-gold-soft text-gold">
                     <Icon name={action.icon} size={16} />
                   </span>
                   <span className="min-w-0 flex flex-col">
-                    <span className="font-medium text-sm truncate">{action.label}</span>
+                    <span className="font-medium text-xs text-fg whitespace-nowrap truncate">
+                      {action.label}
+                    </span>
                     <span className="text-xs text-fg-3 truncate">{action.note}</span>
                   </span>
                 </Link>
@@ -232,7 +235,7 @@ export function HomePage() {
           open={sideOpen}
           onClose={() => setSidePanel("home", false)}
           title="Queue"
-          subtitle="Interactive first"
+          actions={<span className="text-xs text-fg-3 whitespace-nowrap">Interactive first</span>}
           footer={
             <div className="flex items-center justify-between text-xs text-fg-2">
               <span>Training resumes when the queue is empty</span>

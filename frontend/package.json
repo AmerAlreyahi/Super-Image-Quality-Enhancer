@@ -23,9 +23,9 @@
     "gallery": "playwright test --grep @gallery"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^5.3.0",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/unbounded": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@tanstack/react-query": "^5.104.0",
     "@tanstack/react-router": "~1.170.40",
     "@xyflow/react": "^12.12.0",

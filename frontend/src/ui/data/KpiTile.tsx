@@ -26,7 +26,7 @@ export function KpiTile({ label, value, unit, note, points, tone = "gold", class
           <span className="font-serif text-[28px] leading-[30px] text-fg tabular-nums truncate">{value}</span>
           {unit ? <span className="text-[11.5px] text-fg-3 whitespace-nowrap">{unit}</span> : null}
         </span>
-        {points && points.length > 0 ? <Sparkline points={points} tone={tone} /> : null}
+        {points ? <Sparkline points={points.length > 0 ? points : [0.08, 0.08]} tone={tone} /> : null}
       </div>
       {note ? <span className="text-[11.5px] text-fg-3 truncate">{note}</span> : null}
     </div>

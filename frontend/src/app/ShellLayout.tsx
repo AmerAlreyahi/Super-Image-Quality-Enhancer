@@ -15,6 +15,7 @@ import {
 import { formatBytes } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
 import { useAuthStatus } from "@/lib/queries/auth";
+import { useApiKeys } from "@/lib/queries/settings";
 import { gpuSummary } from "@/lib/system";
 import { AppShell, Icon, Modal, SearchField, Sidebar, type SidebarSystemStatus, TitleBar } from "@/ui";
 import { NAV_GROUPS, NAV_ITEMS, navItemByPath } from "./nav";
@@ -23,6 +24,7 @@ export function ShellLayout() {
   const { data: auth } = useAuthStatus();
   const { data: system } = useSystem();
   const { data: jobs } = useJobs();
+  const { data: apiKeys } = useApiKeys();
   const navigate = useNavigate();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -137,6 +139,8 @@ export function ShellLayout() {
     const status = jobCounts.running > 0 ? "running" : "ready";
     const queueText = `${jobCounts.running} running · ${jobCounts.waiting} waiting`;
     const queueCompactText = jobCounts.active > 0 ? `${jobCounts.running}+${jobCounts.waiting}` : undefined;
+    const activeAppsCount = Array.isArray(apiKeys) ? apiKeys.filter((k) => !k.revoked_at).length : 0;
+    const appsText = `${activeAppsCount} ${activeAppsCount === 1 ? "app" : "apps"} connected`;
 
     return {
       label,
@@ -145,9 +149,10 @@ export function ShellLayout() {
       memoryPercent,
       queueText,
       queueCompactText,
+      appsText,
       onClick: () => void navigate({ to: "/results" }),
     };
-  }, [jobCounts, navigate, system]);
+  }, [apiKeys, jobCounts, navigate, system]);
 
   const filteredPaletteItems = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
