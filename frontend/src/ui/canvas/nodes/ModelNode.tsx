@@ -43,7 +43,8 @@ export function ModelNode({ data, selected }: NodeProps<ModelCanvasNode>) {
       {data.hasInput !== false ? (
         <Handle
           type="target"
-          position={Position.Top}
+          position={Position.Left}
+          style={data.skipTarget ? { top: "36%" } : undefined}
           className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-fg-3"
         />
       ) : null}
@@ -72,7 +73,8 @@ export function ModelNode({ data, selected }: NodeProps<ModelCanvasNode>) {
       {data.hasOutput !== false ? (
         <Handle
           type="source"
-          position={Position.Bottom}
+          position={Position.Right}
+          style={data.skipSource ? { top: "36%" } : undefined}
           className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-fg-3"
         />
       ) : null}
@@ -82,6 +84,7 @@ export function ModelNode({ data, selected }: NodeProps<ModelCanvasNode>) {
           id="skip-out"
           type="source"
           position={Position.Right}
+          style={{ top: "74%" }}
           className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-gold"
         />
       ) : null}
@@ -90,7 +93,8 @@ export function ModelNode({ data, selected }: NodeProps<ModelCanvasNode>) {
         <Handle
           id="skip-in"
           type="target"
-          position={Position.Right}
+          position={Position.Left}
+          style={{ top: "74%" }}
           className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-gold"
         />
       ) : null}

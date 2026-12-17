@@ -77,6 +77,10 @@ function nodeParamRows(
   for (const param of spec.params.slice(0, 2)) {
     const raw = params[param.name];
     if (raw === undefined || raw === null || raw === "") continue;
+    if (typeof raw === "object") {
+      rows.push({ label: param.label, value: summarize(node, spec) });
+      continue;
+    }
     const choice = param.choices?.find((c) => c.value === String(raw));
     const display = choice ? choice.label : typeof raw === "boolean" ? (raw ? "Yes" : "No") : String(raw);
     rows.push({ label: param.label, value: param.unit ? `${display} ${param.unit}` : display });

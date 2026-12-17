@@ -228,7 +228,7 @@ export function EnhancePage() {
             </Button>
             <Button
               size="md"
-              variant="primary"
+              variant="ai"
               disabled={!canRun}
               loading={startRun.isPending}
               onClick={handleRun}

@@ -242,23 +242,27 @@ export function extractRecentResults(
   nowMs: number = Date.now(),
   limit = 6,
 ): HomeRecentResult[] {
-  return jobs
-    .filter((j) => j.state === "succeeded" && (j.kind === "ai.run" || j.kind.startsWith("flow.")))
-    .slice(0, limit)
-    .map((job) => {
-      const result = job.result ?? {};
-      const assetId =
-        typeof result.output_asset_id === "string"
-          ? result.output_asset_id
-          : typeof result.asset_id === "string"
-            ? result.asset_id
-            : null;
-      return {
-        id: job.id,
-        title: job.title,
-        task: job.kind === "ai.run" ? "Enhance" : "Flow",
-        when: relativeTime(job.finished_at ?? job.created_at, nowMs),
-        assetId,
-      };
+  const results: HomeRecentResult[] = [];
+  for (const job of jobs) {
+    if (job.state !== "succeeded" || (job.kind !== "ai.run" && !job.kind.startsWith("flow."))) {
+      continue;
+    }
+    const result = job.result ?? {};
+    const assetId =
+      typeof result.output_asset_id === "string"
+        ? result.output_asset_id
+        : typeof result.asset_id === "string"
+          ? result.asset_id
+          : null;
+    if (!assetId) continue;
+    results.push({
+      id: job.id,
+      title: job.title,
+      task: job.kind === "ai.run" ? "Enhance" : "Flow",
+      when: relativeTime(job.finished_at ?? job.created_at, nowMs),
+      assetId,
     });
+    if (results.length >= limit) break;
+  }
+  return results;
 }

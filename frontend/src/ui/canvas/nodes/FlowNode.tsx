@@ -47,7 +47,7 @@ export function FlowNode({ data, selected }: NodeProps<FlowCanvasNode>) {
       {data.hasInput !== false ? (
         <Handle
           type="target"
-          position={Position.Top}
+          position={Position.Left}
           className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-fg-3"
         />
       ) : null}
@@ -96,7 +96,7 @@ export function FlowNode({ data, selected }: NodeProps<FlowCanvasNode>) {
       ) : null}
 
       {outputs.map((out, idx) => {
-        const leftPct = hasMultipleOutputs
+        const topPct = hasMultipleOutputs
           ? `${Math.round(((idx + 1) / (outputs.length + 1)) * 100)}%`
           : "50%";
         return (
@@ -104,14 +104,14 @@ export function FlowNode({ data, selected }: NodeProps<FlowCanvasNode>) {
             <Handle
               id={out.id}
               type="source"
-              position={Position.Bottom}
-              style={{ left: leftPct }}
+              position={Position.Right}
+              style={{ top: topPct }}
               className="!w-2.5 !h-2.5 !bg-sunk !border-2 !border-fg-3"
             />
             {out.label ? (
               <span
-                style={{ left: leftPct }}
-                className="absolute -bottom-[22px] -translate-x-1/2 px-1.5 rounded-[var(--radius-tag)] bg-panel border border-line-2 font-mono text-[10.5px] text-fg-2 pointer-events-none"
+                style={{ top: topPct }}
+                className="absolute -right-[26px] -translate-y-1/2 px-1 rounded-[var(--radius-tag)] bg-panel border border-line-2 font-mono text-[10px] leading-[14px] text-fg-2 pointer-events-none"
               >
                 {out.label}
               </span>

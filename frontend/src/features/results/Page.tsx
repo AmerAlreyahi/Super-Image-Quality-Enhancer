@@ -111,7 +111,12 @@ export function ResultsPage() {
     { key: "task", header: "Task", render: (row) => <span>{row.task}</span> },
     { key: "model", header: "Model", render: (row) => <span className="text-fg-2">{row.model}</span> },
     { key: "source", header: "Source", render: (row) => <span className="text-fg-2">{row.source}</span> },
-    { key: "took", header: "Took", align: "right", render: (row) => <span>{row.took}</span> },
+    {
+      key: "took",
+      header: "Took",
+      align: "right",
+      render: (row) => <span className="whitespace-nowrap tabular-nums">{row.took}</span>,
+    },
     { key: "status", header: "Status", render: (row) => <StatusChip status={row.status} /> },
   ];
 
@@ -306,7 +311,9 @@ export function ResultsPage() {
             />
           ) : (
             <div className="flex flex-col gap-3.5">
-              <Thumbnail src={selected.thumbUrl} alt={selected.filename} aspect="16/10" />
+              {selected.thumbUrl ? (
+                <Thumbnail src={selected.thumbUrl} alt={selected.filename} aspect="16/10" />
+              ) : null}
               <div className="flex flex-col gap-1.5">
                 <h2 className="m-0 font-serif text-xl font-normal text-fg break-words">
                   {selected.filename}

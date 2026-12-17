@@ -7,9 +7,25 @@ import type {
   ForgeProblem,
   ForgeShape,
 } from "@/lib/api/client";
+import { autoLayoutNodes } from "@/lib/autoLayout";
 import type { IconName, ModelCanvasNode, ModelNodeCategory, PaletteGroup, PaletteItem } from "@/ui";
 
 export const DESIGNER_COLUMN = 272;
+
+function hasBlockOverlap(blocks: ReadonlyArray<ForgeBlock>): boolean {
+  for (let i = 0; i < blocks.length; i++) {
+    const a = blocks[i]?.position;
+    if (!a) continue;
+    for (let j = i + 1; j < blocks.length; j++) {
+      const b = blocks[j]?.position;
+      if (!b) continue;
+      if (Math.abs(a.x - b.x) < 252 && Math.abs(a.y - b.y) < 92) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 export function toModelCategory(category: ForgeBlockType["category"] | undefined): ModelNodeCategory {
   switch (category) {
@@ -199,14 +215,26 @@ export function toModelCanvas(
     }
   }
 
+  const autoPos = hasBlockOverlap(blocks)
+    ? autoLayoutNodes(
+        blocks.map((b) => ({ id: b.id })),
+        links.map((l) => ({ source: l.source, target: l.target })),
+        { columnGap: DESIGNER_COLUMN, rowGap: 144 },
+      )
+    : null;
+
   const nodes: ModelCanvasNode[] = blocks.map((block) => {
     const spec = specs.get(block.type);
     const blockProblems = problems.get(block.id) ?? [];
     const shape = analysis?.shapes[block.id];
+    const resolvedPos = autoPos?.get(block.id) ?? {
+      x: block.position?.x ?? 0,
+      y: block.position?.y ?? 0,
+    };
     return {
       id: block.id,
       type: "model",
-      position: { x: block.position?.x ?? 0, y: block.position?.y ?? 0 },
+      position: resolvedPos,
       selected: block.id === selectedId,
       deletable: block.type !== "input",
       data: {
