@@ -79,7 +79,53 @@ export class ApiError extends Error {
   }
 }
 
-export const api = createClient<paths>({ baseUrl: "" });
+let apiBaseUrl = "";
+let apiKeyToken: string | null = null;
+
+/** Point API requests at a desktop built-in or remote server, with an optional Bearer key. */
+export function setApiConnection(baseUrl: string, apiKey?: string | null): void {
+  apiBaseUrl = baseUrl.replace(/\/+$/, "");
+  apiKeyToken = apiKey?.trim() ? apiKey.trim() : null;
+}
+
+export function getApiBaseUrl(): string {
+  return apiBaseUrl;
+}
+
+export function getApiHeaders(): Record<string, string> {
+  return apiKeyToken ? { Authorization: `Bearer ${apiKeyToken}` } : {};
+}
+
+export function resolveApiUrl(path: string): string {
+  if (!apiBaseUrl || /^https?:\/\//i.test(path)) return path;
+  return `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+const apiFetch = (input: Request): Promise<Response> => {
+  if (!apiBaseUrl && !apiKeyToken) {
+    return globalThis.fetch(input);
+  }
+  const headers = new Headers(input.headers);
+  if (apiKeyToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${apiKeyToken}`);
+  }
+  if (!apiBaseUrl) {
+    return globalThis.fetch(input, { headers });
+  }
+  let targetUrl = input.url;
+  try {
+    const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+    const parsed = new URL(input.url, origin);
+    if (parsed.origin === origin && parsed.pathname.startsWith("/")) {
+      targetUrl = `${apiBaseUrl}${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    targetUrl = resolveApiUrl(input.url);
+  }
+  return globalThis.fetch(new Request(targetUrl, input), { headers });
+};
+
+export const api = createClient<paths>({ baseUrl: "", fetch: apiFetch });
 
 /** Unwrap an openapi-fetch result, turning problem+json bodies into ApiError. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {

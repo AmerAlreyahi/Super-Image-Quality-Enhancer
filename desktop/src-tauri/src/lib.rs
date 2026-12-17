@@ -2,8 +2,9 @@ mod keyring_store;
 mod tray;
 
 use siqe_desktop_core::{
-    build_server_launch, generate_ephemeral_key, load_config, pick_free_local_port,
-    save_config_atomic, DesktopConfig, ServerMode,
+    build_server_env, build_server_launch, generate_ephemeral_key, load_config,
+    normalize_remote_url, pick_free_local_port, save_config_atomic, DesktopConfig,
+    ServerConnection, ServerMode,
 };
 use std::path::PathBuf;
 use std::process::{Child, Command};
@@ -11,11 +12,14 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, RunEvent, State, Window, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
 
 struct DesktopState {
     config_path: PathBuf,
     config: Mutex<DesktopConfig>,
     server_child: Arc<Mutex<Option<Child>>>,
+    server_port: Mutex<Option<u16>>,
+    server_api_key: Mutex<Option<String>>,
 }
 
 fn config_file_path(app: &AppHandle) -> PathBuf {
@@ -23,6 +27,13 @@ fn config_file_path(app: &AppHandle) -> PathBuf {
         .app_config_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("desktop.json")
+}
+
+fn server_data_dir(app: &AppHandle) -> PathBuf {
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("data")
 }
 
 fn maybe_start_builtin_server(app: &AppHandle, cfg: &DesktopConfig, state: &DesktopState) {
@@ -49,9 +60,57 @@ fn maybe_start_builtin_server(app: &AppHandle, cfg: &DesktopConfig, state: &Desk
         .map(|d| d.join("backend"))
         .filter(|d| d.exists());
     let plan = build_server_launch(None, backend_dir.as_deref(), port, api_key);
+    let data_dir = server_data_dir(app);
+    let envs = build_server_env(&data_dir, None);
 
-    if let Ok(child) = Command::new(&plan.program).args(&plan.args).spawn() {
+    let mut cmd = Command::new(&plan.program);
+    cmd.args(&plan.args);
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    if let Ok(child) = cmd.spawn() {
         *guard = Some(child);
+        if let Ok(mut p) = state.server_port.lock() {
+            *p = Some(port);
+        }
+        if let Ok(mut k) = state.server_api_key.lock() {
+            *k = None;
+        }
+    }
+}
+
+fn current_connection(state: &DesktopState) -> ServerConnection {
+    let cfg = state
+        .config
+        .lock()
+        .map(|c| c.clone())
+        .unwrap_or_default();
+    if cfg.server_mode == ServerMode::Remote {
+        let url = normalize_remote_url(&cfg.remote_url).unwrap_or(cfg.remote_url);
+        let api_key = keyring_store::get_api_key().ok().flatten();
+        return ServerConnection {
+            mode: "remote".to_string(),
+            url,
+            api_key,
+            running: true,
+        };
+    }
+    let running = state
+        .server_child
+        .lock()
+        .map(|g| g.is_some())
+        .unwrap_or(false);
+    let port = state.server_port.lock().ok().and_then(|g| *g).unwrap_or(8080);
+    let api_key = state
+        .server_api_key
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+    ServerConnection {
+        mode: "builtin".to_string(),
+        url: format!("http://127.0.0.1:{port}"),
+        api_key,
+        running,
     }
 }
 
@@ -154,6 +213,46 @@ fn pick_folder(app: AppHandle, title: Option<String>) -> Result<Option<String>, 
         .map(|p| p.to_string()))
 }
 
+#[tauri::command]
+fn get_server_connection(state: State<'_, DesktopState>) -> Result<ServerConnection, String> {
+    Ok(current_connection(&state))
+}
+
+#[tauri::command]
+fn restart_server(app: AppHandle, state: State<'_, DesktopState>) -> Result<ServerConnection, String> {
+    stop_builtin_server(&state.server_child);
+    if let Ok(mut p) = state.server_port.lock() {
+        *p = None;
+    }
+    let cfg = load_config(&state.config_path).unwrap_or_default();
+    if let Ok(mut guard) = state.config.lock() {
+        *guard = cfg.clone();
+    }
+    maybe_start_builtin_server(&app, &cfg, &state);
+    Ok(current_connection(&state))
+}
+
+#[tauri::command]
+fn update_tray_status(app: AppHandle, running_jobs: usize) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id("siqe-tray") {
+        let tip = if running_jobs == 0 {
+            "SIQE Studio — Ready".to_string()
+        } else if running_jobs == 1 {
+            "SIQE Studio — 1 job running".to_string()
+        } else {
+            format!("SIQE Studio — {running_jobs} jobs running")
+        };
+        let _ = tray.set_tooltip(Some(&tip));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn notify_job_finished(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    let _ = app.notification().builder().title(title).body(body).show();
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let server_child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
@@ -177,6 +276,8 @@ pub fn run() {
                 config_path: path,
                 config: Mutex::new(cfg.clone()),
                 server_child: Arc::clone(&server_child),
+                server_port: Mutex::new(None),
+                server_api_key: Mutex::new(None),
             };
             maybe_start_builtin_server(handle, &cfg, &state);
             app.manage(state);
@@ -209,6 +310,10 @@ pub fn run() {
             get_server_api_key,
             clear_server_api_key,
             pick_folder,
+            get_server_connection,
+            restart_server,
+            update_tray_status,
+            notify_job_finished,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SIQE Studio desktop app");

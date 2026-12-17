@@ -1,13 +1,18 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SignIn } from "@/features/access/SignIn";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { isSettingsCategoryId } from "@/features/settings/schema";
+import { setApiConnection } from "@/lib/api/client";
 import { useJobs, useStartSelfTest, useSystem } from "@/lib/api/queries";
 import { BRAND } from "@/lib/brand";
 import {
+  getServerConnection,
   isDesktop,
+  notifyJobFinished,
+  updateTrayStatus,
   windowClose,
   windowIsMaximized,
   windowMinimize,
@@ -38,6 +43,7 @@ export function ShellLayout() {
   const { data: jobs } = useJobs();
   const { data: apiKeys } = useApiKeys();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
@@ -60,12 +66,18 @@ export function ShellLayout() {
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteIndex, setPaletteIndex] = useState(0);
   const paletteInputRef = useRef<HTMLInputElement>(null);
+  const trackedActiveJobsRef = useRef<Set<string>>(new Set());
   const desktopMode = isDesktop();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
     if (!desktopMode) return;
     let alive = true;
+    void getServerConnection().then((conn) => {
+      if (!alive || !conn) return;
+      setApiConnection(conn.url, conn.api_key);
+      void queryClient.invalidateQueries();
+    });
     const sync = () => {
       void windowIsMaximized().then((next) => {
         if (alive) setMaximized(next);
@@ -77,7 +89,7 @@ export function ShellLayout() {
       alive = false;
       window.removeEventListener("resize", sync);
     };
-  }, [desktopMode]);
+  }, [desktopMode, queryClient]);
 
   // Sync ?settings=<category> URL query param with the Settings modal.
   useEffect(() => {
@@ -129,6 +141,28 @@ export function ShellLayout() {
     ).length;
     return { running, waiting, active: running + waiting, training };
   }, [jobs]);
+
+  useEffect(() => {
+    if (!desktopMode) return;
+    void updateTrayStatus(jobCounts.running);
+    const current = jobs ?? [];
+    for (const job of current) {
+      if (job.state === "running" || job.state === "queued") {
+        trackedActiveJobsRef.current.add(job.id);
+      } else if (
+        trackedActiveJobsRef.current.has(job.id) &&
+        (job.state === "succeeded" || job.state === "failed")
+      ) {
+        trackedActiveJobsRef.current.delete(job.id);
+        if (typeof document !== "undefined" && document.hidden) {
+          void notifyJobFinished(
+            job.state === "succeeded" ? "Job finished" : "Job failed",
+            job.title || job.kind,
+          );
+        }
+      }
+    }
+  }, [desktopMode, jobCounts.running, jobs]);
 
   const sidebarGroups = useMemo(
     () =>

@@ -8,7 +8,15 @@
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import type { Asset, Job, ModelImport, Problem, Upload } from "@/lib/api/client";
+import {
+  type Asset,
+  getApiHeaders,
+  type Job,
+  type ModelImport,
+  type Problem,
+  resolveApiUrl,
+  type Upload,
+} from "@/lib/api/client";
 import { keys, upsertById, upsertJob } from "@/lib/api/keys";
 import type { paths } from "@/lib/api/schema";
 
@@ -65,8 +73,11 @@ type Sent<T> = { ok: true; body: T } | { ok: false; error: { message: string; fi
 function send<T>(url: string, file: File, onProgress: (loaded: number) => void): Promise<Sent<T>> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
+    xhr.open("POST", resolveApiUrl(url));
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    for (const [k, v] of Object.entries(getApiHeaders())) {
+      xhr.setRequestHeader(k, v);
+    }
     xhr.upload.onprogress = (event) => onProgress(event.loaded);
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {

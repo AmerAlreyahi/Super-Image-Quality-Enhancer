@@ -1,17 +1,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import type {
-  Asset,
-  FlowRun,
-  FlowRunDetail,
-  ForgeDataset,
-  ForgeMetric,
-  ForgeRun,
-  ForgeRunDetail,
-  Job,
-  Model,
-  SystemStatus,
-  Worker,
+import {
+  type Asset,
+  type FlowRun,
+  type FlowRunDetail,
+  type ForgeDataset,
+  type ForgeMetric,
+  type ForgeRun,
+  type ForgeRunDetail,
+  type Job,
+  type Model,
+  resolveApiUrl,
+  type SystemStatus,
+  type Worker,
 } from "./api/client";
 import { keys, removeById, upsertById, upsertJob } from "./api/keys";
 
@@ -172,7 +173,7 @@ export function connectEvents(client: QueryClient): () => void {
   const open = () => {
     if (stopped) return;
     set("connecting");
-    source = new EventSource("/api/events/stream");
+    source = new EventSource(resolveApiUrl("/api/events/stream"));
     source.onopen = () => {
       retry = 1000;
       set("open");

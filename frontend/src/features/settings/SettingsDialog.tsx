@@ -1,13 +1,18 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ApiKeyCreated } from "@/lib/api/client";
+import { type ApiKeyCreated, setApiConnection } from "@/lib/api/client";
 import { BRAND } from "@/lib/brand";
 import {
+  clearServerApiKey,
   type DesktopConfig,
   getDesktopConfig,
+  getServerApiKey,
   isDesktop,
   pickFolder,
+  restartServer,
   saveDesktopConfig,
+  storeServerApiKey,
 } from "@/lib/desktop";
 import { formatBytes, relativeTime } from "@/lib/format";
 import { type PrefsDensity, type PrefsTheme, usePrefs } from "@/lib/prefs";
@@ -142,12 +147,18 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [pendingRevokeKey, setPendingRevokeKey] = useState<{ id: string; name: string } | null>(null);
   const [desktopCfg, setDesktopCfg] = useState<DesktopConfig | null>(null);
+  const [remoteKeyDraft, setRemoteKeyDraft] = useState("");
+  const [remoteKeyStored, setRemoteKeyStored] = useState(false);
+  const [restartingDesktop, setRestartingDesktop] = useState(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!open || !isDesktop()) return;
     let alive = true;
-    void getDesktopConfig().then((cfg) => {
-      if (alive && cfg) setDesktopCfg(cfg);
+    void Promise.all([getDesktopConfig(), getServerApiKey()]).then(([cfg, key]) => {
+      if (!alive) return;
+      if (cfg) setDesktopCfg(cfg);
+      setRemoteKeyStored(Boolean(key));
     });
     return () => {
       alive = false;
@@ -827,6 +838,83 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
                 </Button>
               </div>
             </div>
+          ) : null}
+
+          {activeCategory.id === "desktop" && isDesktop() ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = remoteKeyDraft.trim();
+                if (!trimmed) return;
+                void storeServerApiKey(trimmed).then(() => {
+                  setRemoteKeyStored(true);
+                  setRemoteKeyDraft("");
+                  pushToast({ title: "Remote key saved in keyring", tone: "good" });
+                });
+              }}
+              className="flex flex-col gap-2.5 p-3.5 rounded-[var(--radius-tile)] border border-line bg-panel text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="eyebrow">Desktop server connection</span>
+                <span className="text-fg-3">
+                  {remoteKeyStored ? "Remote API key stored in OS keyring" : "No remote API key stored"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch">
+                <input
+                  type="password"
+                  aria-label="Remote server API key"
+                  value={remoteKeyDraft}
+                  onChange={(e) => setRemoteKeyDraft(e.target.value)}
+                  placeholder={
+                    remoteKeyStored ? "Replace stored API key…" : "Paste siqe_… key for remote server"
+                  }
+                  className="flex-1 h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-nav)] border border-line-2 bg-sunk text-fg text-xs"
+                />
+                <Button type="submit" size="sm" variant="secondary" disabled={!remoteKeyDraft.trim()}>
+                  Save key
+                </Button>
+                {remoteKeyStored ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      void clearServerApiKey().then(() => {
+                        setRemoteKeyStored(false);
+                        pushToast({ title: "Remote key cleared", tone: "neutral" });
+                      });
+                    }}
+                  >
+                    Clear
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  loading={restartingDesktop}
+                  onClick={() => {
+                    setRestartingDesktop(true);
+                    void restartServer()
+                      .then((conn) => {
+                        if (conn) {
+                          setApiConnection(conn.url, conn.api_key);
+                          void queryClient.invalidateQueries();
+                          pushToast({
+                            title: conn.running ? "Server connected" : "Server configuration updated",
+                            detail: conn.url,
+                            tone: conn.running ? "good" : "warn",
+                          });
+                        }
+                      })
+                      .finally(() => setRestartingDesktop(false));
+                  }}
+                >
+                  Apply &amp; reconnect
+                </Button>
+              </div>
+            </form>
           ) : null}
         </div>
       </section>

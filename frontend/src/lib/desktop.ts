@@ -78,3 +78,30 @@ export async function clearServerApiKey(): Promise<void> {
   if (!isDesktop()) return;
   await invokeTauri<void>("clear_server_api_key");
 }
+
+export interface ServerConnection {
+  mode: DesktopServerMode;
+  url: string;
+  api_key: string | null;
+  running: boolean;
+}
+
+export async function getServerConnection(): Promise<ServerConnection | null> {
+  if (!isDesktop()) return null;
+  return invokeTauri<ServerConnection>("get_server_connection");
+}
+
+export async function restartServer(): Promise<ServerConnection | null> {
+  if (!isDesktop()) return null;
+  return invokeTauri<ServerConnection>("restart_server");
+}
+
+export async function updateTrayStatus(runningJobs: number): Promise<void> {
+  if (!isDesktop()) return;
+  await invokeTauri<void>("update_tray_status", { runningJobs });
+}
+
+export async function notifyJobFinished(title: string, body: string): Promise<void> {
+  if (!isDesktop()) return;
+  await invokeTauri<void>("notify_job_finished", { title, body });
+}

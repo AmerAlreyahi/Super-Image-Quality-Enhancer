@@ -1,5 +1,14 @@
+use serde::{Deserialize, Serialize};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerConnection {
+    pub mode: String,
+    pub url: String,
+    pub api_key: Option<String>,
+    pub running: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerLaunchPlan {
@@ -99,6 +108,24 @@ pub fn build_server_launch(
     }
 }
 
+/// Environment variables passed to the spawned built-in SIQE server process.
+pub fn build_server_env(data_dir: &Path, api_key: Option<&str>) -> Vec<(String, String)> {
+    let mut env = vec![
+        ("SIQE_DATA_DIR".to_string(), data_dir.to_string_lossy().into_owned()),
+        ("SIQE_BIND".to_string(), "127.0.0.1".to_string()),
+    ];
+    match api_key {
+        Some(key) if !key.trim().is_empty() => {
+            env.push(("SIQE_API_AUTH".to_string(), "keys".to_string()));
+            env.push(("SIQE_BOOTSTRAP_KEY".to_string(), key.trim().to_string()));
+        }
+        _ => {
+            env.push(("SIQE_API_AUTH".to_string(), "off".to_string()));
+        }
+    }
+    env
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,5 +152,17 @@ mod tests {
         assert_eq!(plan.program, "/app/uv");
         assert_eq!(plan.base_url(), "http://127.0.0.1:41234");
         assert!(plan.args.contains(&"41234".to_string()));
+    }
+
+    #[test]
+    fn builds_builtin_server_env_with_valid_auth_modes() {
+        let off_env = build_server_env(Path::new("/tmp/siqe-data"), None);
+        assert!(off_env.contains(&("SIQE_DATA_DIR".to_string(), "/tmp/siqe-data".to_string())));
+        assert!(off_env.contains(&("SIQE_BIND".to_string(), "127.0.0.1".to_string())));
+        assert!(off_env.contains(&("SIQE_API_AUTH".to_string(), "off".to_string())));
+
+        let key_env = build_server_env(Path::new("/tmp/siqe-data"), Some("siqe_abc"));
+        assert!(key_env.contains(&("SIQE_API_AUTH".to_string(), "keys".to_string())));
+        assert!(key_env.contains(&("SIQE_BOOTSTRAP_KEY".to_string(), "siqe_abc".to_string())));
     }
 }
