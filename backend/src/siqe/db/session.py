@@ -81,10 +81,16 @@ def _on_after_rollback(session: Session) -> None:
 
 async def init_sqlite_schema(engine: AsyncEngine) -> None:
     """Create all ORM tables on a SQLite database if they do not exist yet."""
+    import sqlalchemy as sa
+
     import siqe.db.models  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        rows = (await conn.execute(sa.text("PRAGMA table_info(api_keys)"))).fetchall()
+        cols = {row[1] for row in rows}
+        if cols and "webhook_url" not in cols:
+            await conn.execute(sa.text("ALTER TABLE api_keys ADD COLUMN webhook_url VARCHAR(500)"))
 
 
 def get_engine() -> AsyncEngine:

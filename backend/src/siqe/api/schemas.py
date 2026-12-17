@@ -452,6 +452,8 @@ class ApiKeyOut(BaseModel):
     id: uuid.UUID
     name: str
     prefix: str = Field(description="The first characters of the key, to tell keys apart.")
+    scopes: list[str] = Field(default_factory=lambda: ["run", "embed", "admin"])
+    webhook_url: str | None = None
     created_at: datetime
     last_used_at: datetime | None
     revoked_at: datetime | None
@@ -459,6 +461,14 @@ class ApiKeyOut(BaseModel):
 
 class ApiKeyIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    scopes: list[str] | None = None
+    webhook_url: str | None = Field(default=None, max_length=500)
+
+
+class ApiKeyPatchIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    scopes: list[str] | None = None
+    webhook_url: str | None = Field(default=None, max_length=500)
 
 
 class ApiKeyCreatedOut(ApiKeyOut):

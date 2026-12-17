@@ -214,6 +214,7 @@ class JobScheduler:
         self._db_write_interval = db_write_interval
         self._handlers: dict[str, RegisteredHandler] = {}
         self._active: dict[uuid.UUID, tuple[asyncio.Task[None], JobContext]] = {}
+        self._bg_tasks: set[asyncio.Task[Any]] = set()
         self._wake_event = asyncio.Event()
         self._stop_event = asyncio.Event()
         self._loop_task: asyncio.Task[None] | None = None
@@ -369,6 +370,19 @@ class JobScheduler:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             self._active.clear()
+        if self._bg_tasks:
+            bg = list(self._bg_tasks)
+            for task in bg:
+                task.cancel()
+            await asyncio.gather(*bg, return_exceptions=True)
+            self._bg_tasks.clear()
+
+    def _spawn_webhook(self, job_id: uuid.UUID) -> None:
+        from siqe.jobs.webhooks import deliver_job_webhook
+
+        task = asyncio.create_task(deliver_job_webhook(self._sm(), job_id))
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
 
     async def _run_loop(self) -> None:
         while not self._stop_event.is_set():
@@ -547,6 +561,7 @@ class JobScheduler:
                 )
                 session.add(JobEvent(job_id=job_id, event="succeeded", detail={"attempt": attempt}))
                 await session.commit()
+            self._spawn_webhook(job_id)
         except JobYielded as exc:
             async with self._sm()() as session:
                 job = await get_job(session, job_id, for_update=True)
@@ -573,14 +588,17 @@ class JobScheduler:
                 )
                 session.add(JobEvent(job_id=job_id, event="cancelled", detail={"attempt": attempt}))
                 await session.commit()
+            self._spawn_webhook(job_id)
         except Exception as exc:
             retryable = _is_retryable(exc)
             error_payload = _format_error(exc)
+            terminal_webhook = False
             async with self._sm()() as session:
                 job = await get_job(session, job_id, for_update=True)
                 if job.cancel_requested:
                     await apply_update(session, job_id, state=JobState.cancelled, message="Cancelled.")
                     session.add(JobEvent(job_id=job_id, event="cancelled", detail={"attempt": attempt}))
+                    terminal_webhook = True
                 elif retryable and attempt < max_attempts:
                     delay = self._retry_base_seconds * (2 ** max(0, attempt - 1))
                     job.state = JobState.queued
@@ -612,7 +630,10 @@ class JobScheduler:
                             detail={"attempt": attempt, "error": error_payload},
                         )
                     )
+                    terminal_webhook = True
                 await session.commit()
+            if terminal_webhook:
+                self._spawn_webhook(job_id)
         finally:
             reset_current_job_context(token)
             self._active.pop(job_id, None)

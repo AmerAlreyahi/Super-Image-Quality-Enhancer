@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import Depends, Request
 from sqlalchemy import select
@@ -71,8 +72,38 @@ def looks_like_key(value: str) -> bool:
     return value.startswith(KEY_PREFIX) and 20 <= len(value) <= 100
 
 
+def validate_webhook_url(url: str | None) -> str | None:
+    """Validate an optional finish webhook URL (http:// or https://, <= 500 chars)."""
+    if url is None:
+        return None
+    cleaned = url.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > 500:
+        raise AppError(
+            "auth.invalid_webhook_url",
+            "Webhook URL is too long (maximum 500 characters).",
+            status=422,
+            title="Invalid webhook URL",
+            fix="Use a shorter http:// or https:// endpoint URL.",
+        )
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise AppError(
+            "auth.invalid_webhook_url",
+            "Webhook URL must be a valid http:// or https:// URL.",
+            status=422,
+            title="Invalid webhook URL",
+            fix="Enter an http:// or https:// URL with a host name, or leave it blank.",
+        )
+    return cleaned
+
+
 async def create_key(
-    session: AsyncSession, name: str, scopes: str | list[str] | None = None
+    session: AsyncSession,
+    name: str,
+    scopes: str | list[str] | None = None,
+    webhook_url: str | None = None,
 ) -> tuple[ApiKey, str]:
     secret = new_secret()
     key = ApiKey(
@@ -80,6 +111,7 @@ async def create_key(
         prefix=secret[:SHOWN_PREFIX],
         hash=digest(secret),
         scopes=parse_scopes(scopes),
+        webhook_url=validate_webhook_url(webhook_url),
     )
     session.add(key)
     await session.flush()

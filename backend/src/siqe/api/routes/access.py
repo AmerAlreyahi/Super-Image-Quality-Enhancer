@@ -8,8 +8,8 @@ from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from siqe.api.deps import SessionDep, SettingsDep
-from siqe.api.schemas import ApiKeyCreatedOut, ApiKeyIn, ApiKeyOut, AuthStatusOut, SignInIn
-from siqe.auth.keys import check, create_key, forget, require_scope
+from siqe.api.schemas import ApiKeyCreatedOut, ApiKeyIn, ApiKeyOut, ApiKeyPatchIn, AuthStatusOut, SignInIn
+from siqe.auth.keys import check, create_key, forget, parse_scopes, require_scope, validate_webhook_url
 from siqe.auth.middleware import COOKIE, credential
 from siqe.core.errors import AppError, NotFoundError
 from siqe.db.base import utcnow
@@ -164,9 +164,59 @@ async def list_keys(session: SessionDep) -> list[ApiKeyOut]:
     summary="Create an API key (the key is shown only in this response)",
 )
 async def new_key(body: ApiKeyIn, session: SessionDep) -> ApiKeyCreatedOut:
-    key, secret = await create_key(session, body.name)
+    try:
+        key, secret = await create_key(session, body.name, scopes=body.scopes, webhook_url=body.webhook_url)
+    except ValueError as exc:
+        raise AppError(
+            "auth.invalid_scope",
+            str(exc),
+            status=422,
+            title="Invalid scope",
+            fix="Use one or more of: run, embed, admin.",
+        ) from exc
     await session.commit()
     return ApiKeyCreatedOut.model_validate({**_key_out(key).model_dump(), "secret": secret})
+
+
+@router.patch(
+    "/keys/{key_id}",
+    response_model=ApiKeyOut,
+    dependencies=[require_scope("admin")],
+    summary="Update an API key's name, scopes or finish webhook",
+)
+async def update_key(key_id: uuid.UUID, body: ApiKeyPatchIn, session: SessionDep) -> ApiKeyOut:
+    key = await session.get(ApiKey, key_id)
+    if key is None:
+        raise NotFoundError("auth.key_not_found", "That API key doesn't exist.", title="Key not found")
+    if key.revoked_at is not None:
+        raise AppError(
+            "auth.key_revoked",
+            "Revoked API keys cannot be modified.",
+            status=409,
+            title="Key revoked",
+            fix="Create a new API key instead.",
+        )
+    fields = body.model_fields_set
+    if "name" in fields and body.name is not None:
+        cleaned_name = body.name.strip()[:80]
+        if cleaned_name:
+            key.name = cleaned_name
+    if "scopes" in fields and body.scopes is not None:
+        try:
+            key.scopes = parse_scopes(body.scopes)
+        except ValueError as exc:
+            raise AppError(
+                "auth.invalid_scope",
+                str(exc),
+                status=422,
+                title="Invalid scope",
+                fix="Use one or more of: run, embed, admin.",
+            ) from exc
+    if "webhook_url" in fields:
+        key.webhook_url = validate_webhook_url(body.webhook_url)
+    await session.commit()
+    forget(key.hash)
+    return _key_out(key)
 
 
 @router.delete(
