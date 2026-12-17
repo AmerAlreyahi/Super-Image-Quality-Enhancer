@@ -1586,7 +1586,10 @@ export interface components {
         };
         /** Body_upload_dataset_zip_api_forge_datasets_upload_zip_post */
         Body_upload_dataset_zip_api_forge_datasets_upload_zip_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_v1_analyze_api_v1_analyze_post */
