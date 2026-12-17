@@ -227,6 +227,8 @@ def model_to_dict(spec: ModelSpec, row: AiModel | None) -> dict[str, Any]:
         "tags": list(spec.tags),
         "status": status_of(spec, row),
         "job_id": str(row.job_id) if row and row.job_id else None,
+        "bytes_done": row.bytes_done if row else 0,
+        "bytes_total": row.bytes_total if row and row.bytes_total else spec.size_bytes,
         "error": row.error if row else None,
         "installed_at": row.installed_at.isoformat() if row and row.installed_at else None,
         "runs": row.runs if row else 0,

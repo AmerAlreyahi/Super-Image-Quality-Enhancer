@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -31,9 +32,41 @@ from siqe.jobs.progress import ProgressReporter
 RETRYABLE = frozenset({"model.download_failed"})
 
 
+class _ModelProgressReporter(ProgressReporter):
+    """Forwards download progress both to the Job and to throttled ``model.updated`` SSE events."""
+
+    def __init__(self, job_id: str, spec: Any) -> None:
+        super().__init__(job_id)
+        self._spec = spec
+        self._last_model_emit = 0.0
+
+    async def report(
+        self,
+        fraction: float,
+        message: str | None = None,
+        *,
+        force: bool = False,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        await super().report(fraction, message, force=force, details=details)
+        if not details or "bytes_done" not in details:
+            return
+        now = time.monotonic()
+        if not force and now - self._last_model_emit < 0.5:
+            return
+        self._last_model_emit = now
+        async with session_scope() as session:
+            row = await get_row(session, self._spec.id, for_update=True)
+            if row is not None:
+                row.bytes_done = int(details["bytes_done"])
+                if "bytes_total" in details:
+                    row.bytes_total = int(details["bytes_total"])
+                await publish_model(session, self._spec, row)
+
+
 async def install_model(job_id: str, model_id: str) -> dict[str, Any]:
     spec = get_spec(model_id)
-    reporter = ProgressReporter(job_id)
+    reporter = _ModelProgressReporter(job_id, spec)
 
     def work(state: ThreadProgress) -> str:
         timeout = httpx.Timeout(30.0, read=120.0)
@@ -42,7 +75,9 @@ async def install_model(job_id: str, model_id: str) -> dict[str, Any]:
                 spec,
                 client,
                 on_progress=lambda done, total: state.update(
-                    done / total, f"{done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
+                    done / total,
+                    f"{done / 1e6:,.0f} of {total / 1e6:,.0f} MB",
+                    details={"bytes_done": done, "bytes_total": total},
                 ),
                 should_stop=state.cancelled.is_set,
             )

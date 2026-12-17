@@ -1,6 +1,7 @@
 """Reading and updating job rows. Shared by the API and by worker activities."""
 
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import select
@@ -8,10 +9,40 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from siqe.core.errors import NotFoundError
 from siqe.db.base import utcnow
-from siqe.db.models import Job, JobEvent, JobState
+from siqe.db.models import ApiKey, Job, JobEvent, JobState
 from siqe.events.bus import publish
 
 JOB_EVENT = "job.updated"
+
+_ORIGIN_BY_PREFIX: tuple[tuple[str, str], ...] = (
+    ("flow.", "Flow"),
+    ("ai.", "Enhance"),
+    ("forge.", "Training"),
+    ("model.", "Models"),
+    ("v1.", "API"),
+    ("system.", "System"),
+)
+
+
+def default_origin(kind: str) -> str:
+    """Human-readable origin label inferred from a job's kind when no API key is attached."""
+    for prefix, label in _ORIGIN_BY_PREFIX:
+        if kind.startswith(prefix):
+            return label
+    return "System"
+
+
+async def origins_for_jobs(session: AsyncSession, jobs: Sequence[Job]) -> dict[uuid.UUID, str]:
+    """Resolve job origins in bulk, preferring Connected App key name when ``key_id`` is set."""
+    key_ids = list({job.key_id for job in jobs if job.key_id is not None})
+    names: dict[uuid.UUID, str] = {}
+    if key_ids:
+        rows = (await session.execute(select(ApiKey.id, ApiKey.name).where(ApiKey.id.in_(key_ids)))).all()
+        names = {kid: name for kid, name in rows}
+    return {
+        job.id: (names.get(job.key_id) if job.key_id is not None else None) or default_origin(job.kind)
+        for job in jobs
+    }
 
 
 async def create_job(
@@ -54,7 +85,7 @@ async def create_job(
     return job
 
 
-def job_to_dict(job: Job) -> dict[str, Any]:
+def job_to_dict(job: Job, *, origin: str | None = None) -> dict[str, Any]:
     return {
         "id": str(job.id),
         "kind": job.kind,
@@ -65,6 +96,7 @@ def job_to_dict(job: Job) -> dict[str, Any]:
         "params": job.params,
         "result": job.result,
         "error": job.error,
+        "origin": origin if origin is not None else default_origin(job.kind),
         "created_at": job.created_at.isoformat() if job.created_at else None,
         "started_at": job.started_at.isoformat() if job.started_at else None,
         "finished_at": job.finished_at.isoformat() if job.finished_at else None,
@@ -81,8 +113,24 @@ async def get_job(session: AsyncSession, job_id: uuid.UUID, *, for_update: bool 
     return job
 
 
-async def list_jobs(session: AsyncSession, limit: int = 50) -> list[Job]:
-    stmt = select(Job).order_by(Job.created_at.desc()).limit(max(1, min(limit, 200)))
+async def list_jobs(session: AsyncSession, limit: int = 50, *, asset_id: str | None = None) -> list[Job]:
+    bounded = max(1, min(limit, 200))
+    if asset_id is None:
+        stmt = select(Job).order_by(Job.created_at.desc()).limit(bounded)
+        return list((await session.execute(stmt)).scalars())
+    # Scan recent ai.run jobs cleanly across both SQLite and PostgreSQL without dialect JSON ops.
+    stmt = select(Job).where(Job.kind == "ai.run").order_by(Job.created_at.desc()).limit(500)
+    matches = [
+        j
+        for j in (await session.execute(stmt)).scalars()
+        if str((j.params or {}).get("asset_id") or "") == asset_id
+    ]
+    return matches[:bounded]
+
+
+async def list_job_events(session: AsyncSession, job_id: uuid.UUID) -> list[JobEvent]:
+    await get_job(session, job_id)
+    stmt = select(JobEvent).where(JobEvent.job_id == job_id).order_by(JobEvent.id.asc())
     return list((await session.execute(stmt)).scalars())
 
 

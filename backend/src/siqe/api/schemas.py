@@ -25,9 +25,17 @@ class JobOut(BaseModel):
     params: dict[str, Any]
     result: dict[str, Any] | None
     error: dict[str, Any] | None
+    origin: str | None = None
     created_at: datetime | None
     started_at: datetime | None
     finished_at: datetime | None
+
+
+class JobEventOut(BaseModel):
+    id: int
+    event: str
+    detail: dict[str, Any]
+    created_at: datetime
 
 
 class WorkerOut(BaseModel):
@@ -176,6 +184,8 @@ class ModelOut(BaseModel):
     tags: list[str]
     status: ModelStatusName
     job_id: str | None
+    bytes_done: int = 0
+    bytes_total: int = 0
     error: dict[str, Any] | None
     installed_at: str | None
     runs: int
