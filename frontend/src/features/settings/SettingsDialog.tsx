@@ -665,9 +665,11 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
               </div>
 
               <div className="inline-flex items-center gap-3 mt-3.5 py-1.5 pr-2 pl-1.5 rounded-[var(--radius-pill)] bg-panel border border-line-2">
-                <span className="grid place-items-center size-11 rounded-[var(--radius-pill)] bg-sunk border border-[var(--gold-line)]">
-                  <BrandMark size={28} strokeWidth={1.5} />
-                </span>
+                <img
+                  src="/developer-avatar.png"
+                  alt={BRAND.developer.name}
+                  className="size-11 rounded-[var(--radius-pill)] object-cover border border-[var(--gold-line)]"
+                />
                 <span className="flex flex-col text-left pr-1.5">
                   <span className="font-semibold text-sm text-fg">{BRAND.developer.name}</span>
                   <span className="text-xs text-fg-3">{BRAND.developer.role}</span>

@@ -45,5 +45,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Owner artifacts (design canvases, previews): local only, not committed (owner 2026-12-16, kit DOC-04)
+# Owner artifacts and local agent notes (DEC-02, DOC-03, DOC-04): never committed
 .claude/artifacts/
+AGENTS.local.md
+docs/internal/
