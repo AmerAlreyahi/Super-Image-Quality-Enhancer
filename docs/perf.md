@@ -143,8 +143,12 @@ Implemented and unit-tested (`tests/unit/test_s4_perf.py`) for ONNX Runtime CUDA
 
 ## 11. D1 CPU Docker Image Verification (Ground Station UI)
 
-Built and verified on 2026-12-16 via `docker.exe` (`29.10.2`) using `--target siqe` (`siqe-studio:d1-test`):
+Built and verified on 2026-12-17 via `docker.exe` (`29.10.2`) using `--target siqe` (`siqe-studio:d1-test`):
 
-- **Unpacked image size:** `673,963,747 B` (**674 MB** / 642.7 MiB; compressed content size **166 MB**), down slightly from S3 (`677 MB → 674 MB`, `0.44%` smaller, `1.004×`), **74 MB above** the `≤ 600 MB` target budget.
-- **Live container check (`SIQE_FAKE_MODELS=1` on port `18080`):** `GET /api/system` returned HTTP 200, `GET /` served the built Ground Station SPA (`<title>SIQE Studio</title>`), and Playwright `e2e/shell.spec.ts` passed **7/7** against the running container.
-- **`siqe-cuda` GPU image:** not built/verified in this pass.
+- **Unpacked image size:** `677,273,269 B` (**677 MB** / 645.9 MiB; compressed content size **167 MB**), effectively flat vs S3 (`677 MB → 677 MB`), **77 MB above** the `≤ 600 MB` target budget.
+- **Live container check (normal CPU mode on port `8080`):**
+  - `GET /api/health/ready`: `{"status":"ok","checks":{"database":true,"scheduler":true,"events":true}}`
+  - `make test-integration`: **48 passed, 9 skipped** (torch/CUDA/optional tests skipped on CPU image), 0 failed across `test_ai.py`, `test_assets.py`, `test_flows.py`, `test_forge.py`, `test_input_formats.py`, `test_robustness.py`, `test_stack.py`, `test_v1_live.py`
+  - `pnpm gallery`: **11/11 passed** (`gallery/*.png` refreshed from live container)
+  - Playwright E2E (`shell`, `f1`, `f2`, `f3`): **20/20 passed**
+- **`siqe-cuda` GPU image:** not built/verified on WSL2 (missing host CUDA libs).

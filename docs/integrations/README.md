@@ -60,3 +60,12 @@ With `SIQE_FAKE_MODELS=1`:
 - `GET /api/v1/capabilities` marks every catalog model `installed: true` and `analyze: ["tags", "faces"]`.
 - Image jobs (`POST /api/v1/jobs`) validate and scale inputs via libvips (`device: "fake"`).
 - `POST /api/v1/embeddings/*` and `POST /api/v1/analyze` return deterministic SHA-256-seeded vectors, tags, and face boxes.
+
+## Finish webhooks
+
+Every API key under **Settings → Connected apps** (or `POST /api/keys` / `PATCH /api/keys/{key_id}`) can configure an optional `webhook_url` (`http://` or `https://`). When a job created with that key reaches a terminal state (`succeeded`, `failed`, or `cancelled`), SIQE sends an asynchronous `POST` to `webhook_url`:
+
+- Headers:
+  - `X-SIQE-Event: job.finished`
+  - `X-SIQE-Signature: sha256=<hex>` — HMAC-SHA256 of the raw JSON request body, keyed with the UTF-8 hex SHA-256 digest of the app's API key (`sha256(api_key)`).
+- Body: `{"event": "job.finished", "job": <JobOut>}` (compact sorted JSON).

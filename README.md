@@ -17,10 +17,8 @@ Self-hosted. One command to run. Your GPU, your files, your models.
 
 </div>
 
-> [!IMPORTANT]
-> **SIQE is being refocused into an AI engine any app can use** through its versioned API, starting with [Nyra](https://github.com/AmerAlreyahi/nyra) (decided 6 December 2026). SIQE keeps what needs a GPU and Python: the **AI Lab** models, **Forge**, and the **Flows** engine with its API and CLI, behind a versioned API (`/api/v1/`) that Lucidra and scripts call. The photo **Library** and the **Studio** editor move to Lucidra and will be removed here, after a release that hides them. There is no export tool: albums, tags and edits stored in SIQE are lost when they are removed, so download any AI results you want to keep. The stack also gets much lighter (one process with SQLite instead of seven services). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · decision: [ADR 0014](docs/adr/0014-ai-focus-and-lucidra-integration.md).
->
-> What follows describes the app as it is today: all five workspaces work, and Phase 7 (model packages) is parked until the trim is done.
+> [!NOTE]
+> **SIQE Studio (`0.4.x`)** runs as a single self-hosted server (`siqe serve`, SQLite WAL, in-process scheduler + lazy GPU subprocess, SSE events) with a Ground Station desktop/web UI and a stable `/api/v1/` integration API any app can use (starting with [Nyra](https://github.com/AmerAlreyahi/nyra)). Plan: [docs/plan/ai-focus.md](docs/plan/ai-focus.md) · integration guide: [docs/integrations/README.md](docs/integrations/README.md).
 
 ---
 
@@ -30,52 +28,37 @@ Self-hosted. One command to run. Your GPU, your files, your models.
 
 ## What it is
 
-SIQE Studio brings three earlier projects together into one platform: the **Super Image Quality Enhancer** research model, and the **Image-modifier** sorting and duplicate tools. It's organised into five workspaces:
+SIQE Studio brings the **Super Image Quality Enhancer** research model together with modern upscaling, restoration, automation, and neural architecture design:
 
-| Workspace | What it does | Phase |
-|---|---|---|
-| **Studio** | Non-destructive editor with a live GPU preview: light and colour adjustments, crop and rotate, compare views, histogram, export to any common format with a target size. **Ready now.** | 1 |
-| **AI Lab** | Upscale ×2/×3/×4 at any size with tiled inference, restore faces, remove backgrounds, denoise, deblur, colorize black and white photos, erase objects, add your own ONNX models, and compare at full resolution. Includes **SIQE Classic**, the original model. **Ready now.** | 2 |
-| **Library** | Search by describing a photo, find similar images, automatic tags, duplicate groups that keep the best copy (with quarantine and undo), smart albums from rules, camera details and location removal without re-encoding, and an import folder. **Ready now.** | 3 |
-| **Flows** | Visual pipelines for batches and watched folders: edits, AI models and exports, branching with If, dry runs, recipes, and the same flows from the REST API and the `siqe` command. **Ready now.** | 4 |
-| **Forge** | Design a super-resolution or denoising network by drawing it, with live shape checks and one-click fixes; read the PyTorch it makes; build datasets from your Library; train with live charts, pause and resume; publish to AI Lab or export a checked ONNX file. **Ready now.** | 5 |
+| Workspace | What it does |
+|---|---|
+| **Home** | Live server health, active queue status, recent outputs, GPU/CPU self-test benchmark, and quick-start links. |
+| **Enhance** | Upscale ×2/×3/×4 with tiled inference, restore faces, remove backgrounds, denoise, deblur, colorize black-and-white photos, erase painted regions, run custom ONNX models, inspect memory/tile plans upfront, and compare before/after at full resolution. Includes **SIQE Classic**, the original model. |
+| **Jobs & Results** | Filterable job queue (`Table`, `List`, `Grid`, `Board`), batch downloads, failure diagnostics with fix hints, connected-app origins, and per-job lifecycle logs. |
+| **Flows** | Visual node-canvas pipelines for folders and watched directories (`input`, `If` rules, edits, AI blocks including **Erase region** and **Your own ONNX**, exports, zip downloads, and dry runs). |
+| **Model designer / Training / Datasets** | Draw super-resolution or denoising networks with live shape checking (`graph.py` / `GraphNet`) and PyTorch code generation, build folder or `.zip` datasets with tunable degradation chains, train in interruptible GPU chunks with live loss/PSNR curves, publish to Enhance/Models, or export verified ONNX files. |
+| **Models** | Download commercial-safe weights from GitHub releases with SHA-256 verification and live SSE progress, or upload your own ONNX models with automated shape probing. |
 
 Built for real hardware limits: images are planned before processing, large ones are tiled and streamed, and running out of GPU memory steps down gracefully instead of crashing. See [docs/robustness.md](docs/robustness.md).
 
 ## Screenshots
 
-<img src="gallery/studio-dark.png" alt="Studio: an edited lake photo in split compare view, with the edit stack and history on the left and adjustment sliders with a histogram on the right" width="100%" />
+<img src="gallery/overview-dark.png" alt="Home overview in dark theme showing system KPIs, active queue, and recent results" width="100%" />
 
 | | |
 |---|---|
-| <img src="gallery/studio-crop.png" alt="Studio crop tool with a 3:2 frame, rule-of-thirds grid, rotate and flip buttons and aspect presets" /> | <img src="gallery/studio-export.png" alt="Studio export panel with format choice, quality, longest side, target size and a finished export ready to download" /> |
-| Crop, rotate and flip | Export with format checks and a target size |
-| <img src="gallery/studio-light.png" alt="Studio in the light theme showing side-by-side compare" /> | <img src="gallery/studio-inspect.png" alt="Full-resolution inspector zoomed into the original pixels" /> |
-| Side by side, light theme | Full-resolution inspector |
-| <img src="gallery/ailab-compare.png" alt="AI Lab comparing a photo with its ×4 Real-ESRGAN result at full resolution, split by a gold divider, with the run plan on the right" /> | <img src="gallery/ailab-models.png" alt="AI Lab model library with licenses, sizes and download buttons" /> |
-| AI Lab: ×4 result compared at full resolution | Model library: commercial-safe models, verified downloads |
-| <img src="gallery/overview-light.png" alt="Overview in the light theme" /> | <img src="gallery/update-center.png" alt="Update Center drawer listing a newer release with release notes and update commands" /> |
-| Overview, light theme | Update Center (example release notes) |
-| <img src="gallery/command-palette.png" alt="Command palette open over the Overview" /> | <img src="gallery/jobs.png" alt="Jobs page with job states, progress and durations" /> |
-| Command palette (Ctrl K) | Jobs with live progress |
-| <img src="gallery/ailab-cutout.png" alt="AI Lab showing a car photo and its background removal result side by side, the cutout on a transparency checkerboard" /> | <img src="gallery/settings.png" alt="Settings page with theme, updates and about" /> |
-| Background removal, side by side | Settings |
-| <img src="gallery/ailab-erase.png" alt="AI Lab with the Erase objects task chosen and two pier posts painted over in gold" /> | <img src="gallery/ailab-erase-result.png" alt="The pier photo before and after erasing, side by side: the two nearest posts are gone and the water behind them is filled in" /> |
-| Erase objects: paint over what to remove | The posts are gone; nothing else changed |
-| <img src="gallery/library-dark.png" alt="Library grid of photos with shape badges, a duplicate badge and automatic tags; albums and the import folder on the left; details, tags, sharpness and colour of the selected lake photo on the right" /> | <img src="gallery/library-search.png" alt="Library search for 'mountains reflected in a lake' showing the four matching photos ranked with gold match scores" /> |
-| Library: tags, details and albums | Search by description |
-| <img src="gallery/library-duplicates.png" alt="Library duplicates view in the light theme: a pier photo marked Keep and its smaller copy marked Quarantine, lower resolution" /> | <img src="gallery/library-album.png" alt="Smart album editor with rules for landscape orientation and a width of at least 1920 pixels" /> |
-| Duplicates: keep the best copy, light theme | Smart albums from rules |
-| <img src="gallery/flows-editor.png" alt="Flows editor showing the wallpaper pipeline: skip duplicates, an If block splitting landscape and portrait photos, upscaling small ones with AI, then resizing and exporting each branch; the If block's rules are open on the right" /> | <img src="gallery/flows-runs.png" alt="A finished flow run: every image with its steps, timings, exported files and a button to download them all as a zip" /> |
-| Flows: chain blocks, branch with If | Runs: what happened to every image |
-| <img src="gallery/flows-light.png" alt="Flows in the light theme with the flow list, block palette, a web gallery flow with image counts from its last run, and the flow watching a folder" /> | <img src="gallery/flows-run.png" alt="Run dialog: run on the Library selection, an album, rules or everything, with a dry run first" /> |
-| Watch a folder; each block shows its last run | Run on a selection, an album or everything, dry run first |
-| <img src="gallery/forge-design.png" alt="Forge designing a ×4 model: a small network with residual blocks and channel attention added to a bicubic copy of the input, channel counts on every link, the block palette on the left and the selected block's settings and shapes on the right" /> | <img src="gallery/forge-train.png" alt="A finished Forge training run: training loss on a log scale, PSNR on held-out crops rising past the bicubic line, a bicubic, model and original comparison of a mountain crop, and the model published to AI Lab" /> |
-| Forge: draw a model, shapes checked as you go | Train with live charts, then publish to AI Lab |
-| <img src="gallery/forge-data.png" alt="A Forge dataset in the light theme: image and crop counts, the damage chain of blur, bicubic downscaling, noise and JPEG with ranges, and a preview of damaged inputs beside clean crops" /> | <img src="gallery/forge-code.png" alt="The PyTorch code Forge generates for SIQE Classic, with copy and download buttons" /> |
-| Datasets: tune the damage, see it before training | The PyTorch it makes, ready to copy |
+| <img src="gallery/overview-light.png" alt="Home overview in light theme" /> | <img src="gallery/ailab-compare.png" alt="Enhance workspace with image preview, model task bar, and run plan" /> |
+| Home overview, light theme | Enhance: preview, task bar, and run plan |
+| <img src="gallery/jobs.png" alt="Jobs & Results table and details drawer" /> | <img src="gallery/ailab-models.png" alt="Models catalog with commercial-safe weights and ONNX upload" /> |
+| Jobs & Results with origin labels | Models: catalog & custom ONNX weights |
+| <img src="gallery/flows-editor.png" alt="Flows node canvas editor with block palette and inspector" /> | <img src="gallery/flows-light.png" alt="Flows node canvas in light theme" /> |
+| Flows: chain blocks & branch with If | Flows, light theme |
+| <img src="gallery/forge-design.png" alt="Model designer canvas with shape checks" /> | <img src="gallery/forge-train.png" alt="Forge training workspace with metrics chart and event log" /> |
+| Model designer: live shape checks | Training: live metrics & event log |
+| <img src="gallery/forge-data.png" alt="Forge dataset builder in light theme" /> | <img src="gallery/settings.png" alt="Settings dialog modal with runtime engine options and connected apps" /> |
+| Datasets: folder & zip preparation | Settings modal: runtime options & connected apps |
 
-<p align="center"><img src="gallery/overview-phone.png" alt="Overview on a phone with bottom navigation" width="240" /> &nbsp; <img src="gallery/studio-phone.png" alt="Studio on a phone with the preview above the tools" width="240" /> &nbsp; <img src="gallery/library-phone.png" alt="Library on a phone with view chips, search and a two-column grid" width="240" /> &nbsp; <img src="gallery/flows-phone.png" alt="A flow run's results on a phone" width="240" /> &nbsp; <img src="gallery/forge-phone.png" alt="A Forge training run's charts and sample on a phone" width="240" /></p>
+<p align="center"><img src="gallery/overview-phone.png" alt="Home overview at phone width with bottom drawer toggle" width="240" /> &nbsp; <img src="gallery/command-palette.png" alt="Command palette (Ctrl K) over Home" width="480" /></p>
 
 All screenshots are regenerated with `make gallery`.
 
@@ -263,12 +246,12 @@ SIQE Studio's first roadmap (P0 to P6) is done: foundation, Studio, AI Lab, Libr
 | Phase | Delivers | Status |
 |---|---|---|
 | P0 to P6 | Foundation, Studio, AI Lab, Library, Flows, Forge, hardening (8K+ robustness, erase, colorize, deblur, your own ONNX and ONNX export) | ✅ Done |
-| **S0** Stabilise and measure | Baseline numbers (start-up, idle memory and CPU, job latency, error rate), the worst crashes fixed, idle background work cut | Next |
-| **S1** Freeze and API v1 | `/api/v1/`: capabilities, inputs, jobs with idempotency and priorities, progress over SSE, cancel, results, embeddings, tags and faces; scoped API keys; interactive jobs never wait behind training | Planned |
-| **S2** Trim | Studio editor and Library hidden behind a flag, then removed (no export tool; the release notes warn first); Forge datasets and Flows inputs from folders | Planned |
-| **S3** Lighter infrastructure | One process with SQLite and an on-demand GPU worker instead of Temporal, PostgreSQL and Caddy | Planned |
-| **S4** Performance | ONNX models on the GPU, TensorRT where it helps, a warm pool of models, faster tiling | Planned |
-| **S5** App integration | Any app integrates through API v1 ([guide](docs/integrations/README.md)); first client: "Enhance…" and semantic search in Nyra, tested end to end | Planned (needs Nyra's extension phase) |
+| **S0** Stabilise and measure | Baseline numbers (start-up, idle memory and CPU, job latency, error rate), reliability fixes, idle background work cut | ✅ Done |
+| **S1** Freeze and API v1 | `/api/v1/`: capabilities, inputs, jobs with idempotency and priorities, progress over SSE, cancel, results, embeddings, tags and faces; scoped API keys; interactive jobs never wait behind training | ✅ Done |
+| **S2** Trim | Studio editor and Library removed (`0009`); Forge datasets and Flows inputs from folders and `.zip` | ✅ Done |
+| **S3** Lighter infrastructure | Single `siqe serve` process with SQLite WAL, SSE, and an on-demand lazy GPU worker subprocess | ✅ Done |
+| **S4** Performance | ONNX models on CUDA/TensorRT, warm model LRU pool, pipelined tile prefetching | ✅ Done |
+| **S5** App integration & Ground Station UI | Generic `/api/v1/` ([guide](docs/integrations/README.md)) + `SIQE_FAKE_MODELS=1`, Ground Station UI rebuild, Tauri 2 desktop scaffold, runtime settings/webhooks APIs | ✅ Done (RTX 3090 GPU benchmarks pending) |
 | P7 Model packages | Text to image and image to image ([plan](docs/plan/phase7-model-packages.md)) | Parked until after S3 |
 
 ## Heritage and credits

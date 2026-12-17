@@ -34,6 +34,7 @@ The rules every feature follows so SIQE Studio degrades instead of crashing. Des
 | Text search results | Only images within 0.08 of the best match and above 0.08 overall (bias-corrected score) | A nonsense query returning the whole library **(P3)** |
 | Smart album rules | At most 20 rules; every field and operator is validated; user text is escaped before `LIKE` | SQL injection and runaway queries **(P3)** |
 | `SIQE_FLOW_CONCURRENCY` | 4 images at a time per run (1 to 32) | One run taking every CPU worker slot; AI blocks still queue one at a time on the GPU **(P4)** |
+| `SIQE_WATCH_POLL_SECONDS` | 10 seconds (2 to 300) | Polling active watch-folder Flows cleanly once files settle for `SIQE_IMPORT_SETTLE_SECONDS` |
 | Images per run | 20,000 | Runs too large to follow or undo; run on an album or a filter instead **(P4)** |
 | Flow run history | One child workflow per image; the run starts afresh (continue-as-new) every 200 images | Temporal history growing without bound on big batches **(P4)** |
 | Flow working files | Lossless PNG (depth and alpha kept) in `tmp/flows/<run>/`, written via a temporary name, removed when the run ends | Quality loss between steps and leftover disk use **(P4)** |
@@ -164,6 +165,10 @@ Every API error is `application/problem+json` with `code`, `title`, `detail` and
 | `auth.rate_limited` | 429 | Too many failed browser sign-in attempts from this IP; wait a few minutes | S5 |
 | `auth.key_not_found` | 404 | Revoking a key that doesn't exist | P4 |
 | `auth.last_key` | 409 | Revoking the only key while signed in with it | P4 |
+| `auth.invalid_scope` | 422 | Invalid or empty API key scope list; valid scopes are `run`, `embed`, `admin` | S5 |
+| `auth.invalid_webhook_url` | 422 | Finish webhook URL must be `http://` or `https://` under 500 characters | S5 |
+| `auth.key_revoked` | 409 | Attempting to modify a revoked API key | S5 |
+| `settings.invalid` | 422 | Invalid setting key, type, or out-of-range value on `PATCH /api/settings` | S5 |
 | `input.not_found` | 404 | No `/api/v1` input with that content hash | S1 |
 | `input.expired` | 410 | The `/api/v1` input passed its retention deadline | S1 |
 | `input.hash_mismatch` | 422 | Uploaded bytes do not match the SHA-256 in the URL | S1 |
