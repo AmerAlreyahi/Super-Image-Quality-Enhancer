@@ -2,8 +2,11 @@ import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 export type Job = components["schemas"]["JobOut"];
+export type JobEvent = components["schemas"]["JobEventOut"];
 export type JobState = Job["state"];
 export type SystemStatus = components["schemas"]["SystemOut"];
+export type AppSettingsView = components["schemas"]["SettingsOut"];
+export type AppSettingItem = components["schemas"]["SettingItemOut"];
 export type Worker = components["schemas"]["WorkerOut"];
 export type UpdateStatus = components["schemas"]["UpdateStatusOut"];
 export type Release = components["schemas"]["ReleaseOut"];

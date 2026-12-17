@@ -47,6 +47,8 @@ function makeModel(overrides: Partial<Model>): Model {
     tags: [],
     status: "installed",
     job_id: null,
+    bytes_done: 0,
+    bytes_total: 0,
     error: null,
     installed_at: "2026-12-16T10:00:00Z",
     runs: 0,

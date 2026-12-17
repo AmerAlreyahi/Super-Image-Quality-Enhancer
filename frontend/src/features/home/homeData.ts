@@ -74,7 +74,7 @@ export const HOME_QUICK_ACTIONS: readonly QuickAction[] = [
   {
     id: "denoise",
     label: "Denoise and deblur",
-    note: "Sharper low-light shots",
+    note: "Fix noise and blur",
     task: "denoise",
     to: "/enhance?task=denoise",
     icon: "training",
@@ -82,7 +82,7 @@ export const HOME_QUICK_ACTIONS: readonly QuickAction[] = [
   {
     id: "color",
     label: "Colorize",
-    note: "Black and white to colour",
+    note: "B&W to colour",
     task: "color",
     to: "/enhance?task=color",
     icon: "general",

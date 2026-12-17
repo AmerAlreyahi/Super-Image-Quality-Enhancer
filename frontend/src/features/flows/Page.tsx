@@ -438,7 +438,9 @@ export function FlowsPage() {
       const options =
         param.kind === "model"
           ? (models ?? [])
-              .filter((m) => !param.task || m.task === param.task)
+              .filter(
+                (m) => !param.task || (param.task === "onnx" ? m.arch === "onnx" : m.task === param.task),
+              )
               .map((m) => ({ value: m.id, label: m.name }))
           : (param.choices ?? []).map((c) => ({ value: c.value, label: c.label }));
       return (

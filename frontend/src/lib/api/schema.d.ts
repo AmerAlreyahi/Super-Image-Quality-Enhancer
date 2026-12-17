@@ -108,7 +108,8 @@ export interface paths {
         delete: operations["revoke_key_api_keys__key_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update an API key's name, scopes or finish webhook */
+        patch: operations["update_key_api_keys__key_id__patch"];
         trace?: never;
     };
     "/api/system": {
@@ -126,6 +127,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configurable runtime and engine settings */
+        get: operations["get_app_settings_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update configurable runtime and engine settings */
+        patch: operations["patch_app_settings_api_settings_patch"];
         trace?: never;
     };
     "/api/jobs": {
@@ -154,6 +173,23 @@ export interface paths {
         };
         /** One job */
         get: operations["one_job_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lifecycle event log for one job */
+        get: operations["job_events_api_jobs__job_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1393,6 +1429,10 @@ export interface components {
              * @description The first characters of the key, to tell keys apart.
              */
             prefix: string;
+            /** Scopes */
+            scopes?: string[];
+            /** Webhook Url */
+            webhook_url?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1412,6 +1452,10 @@ export interface components {
         ApiKeyIn: {
             /** Name */
             name: string;
+            /** Scopes */
+            scopes?: string[] | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
         };
         /** ApiKeyOut */
         ApiKeyOut: {
@@ -1427,6 +1471,10 @@ export interface components {
              * @description The first characters of the key, to tell keys apart.
              */
             prefix: string;
+            /** Scopes */
+            scopes?: string[];
+            /** Webhook Url */
+            webhook_url?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1436,6 +1484,15 @@ export interface components {
             last_used_at: string | null;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /** ApiKeyPatchIn */
+        ApiKeyPatchIn: {
+            /** Name */
+            name?: string | null;
+            /** Scopes */
+            scopes?: string[] | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
         };
         /** AssetOut */
         AssetOut: {
@@ -2503,6 +2560,22 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        /** JobEventOut */
+        JobEventOut: {
+            /** Id */
+            id: number;
+            /** Event */
+            event: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** JobOut */
         JobOut: {
             /** Id */
@@ -2532,6 +2605,8 @@ export interface components {
             error: {
                 [key: string]: unknown;
             } | null;
+            /** Origin */
+            origin?: string | null;
             /** Created At */
             created_at: string | null;
             /** Started At */
@@ -2613,6 +2688,16 @@ export interface components {
             status: "available" | "downloading" | "installed" | "failed";
             /** Job Id */
             job_id: string | null;
+            /**
+             * Bytes Done
+             * @default 0
+             */
+            bytes_done: number;
+            /**
+             * Bytes Total
+             * @default 0
+             */
+            bytes_total: number;
             /** Error */
             error: {
                 [key: string]: unknown;
@@ -2748,6 +2833,62 @@ export interface components {
             temporal: boolean;
             /** Events */
             events: boolean;
+        };
+        /** SettingItemOut */
+        SettingItemOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "engine" | "limits" | "flows";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "integer" | "number" | "boolean";
+            /** Value */
+            value: number | boolean;
+            /** Default */
+            default: number | boolean;
+            /** Min */
+            min?: number | null;
+            /** Max */
+            max?: number | null;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Needs Restart
+             * @default false
+             */
+            needs_restart: boolean;
+            /**
+             * Pending Restart
+             * @default false
+             */
+            pending_restart: boolean;
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Items */
+            items: components["schemas"]["SettingItemOut"][];
+            /**
+             * Pending Restart
+             * @default false
+             */
+            pending_restart: boolean;
+        };
+        /** SettingsPatchIn */
+        SettingsPatchIn: {
+            /** Values */
+            values?: {
+                [key: string]: number | boolean;
+            };
         };
         /** SignInIn */
         SignInIn: {
@@ -3554,6 +3695,41 @@ export interface operations {
             };
         };
     };
+    update_key_api_keys__key_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     system_status_api_system_get: {
         parameters: {
             query?: never;
@@ -3574,10 +3750,65 @@ export interface operations {
             };
         };
     };
+    get_app_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    patch_app_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recent_jobs_api_jobs_get: {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Optional image id filter for Enhance runs. */
+                asset_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3623,6 +3854,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_events_api_jobs__job_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEventOut"][];
                 };
             };
             /** @description Validation Error */

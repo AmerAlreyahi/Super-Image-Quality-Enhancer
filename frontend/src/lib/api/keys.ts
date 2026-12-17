@@ -2,8 +2,11 @@ import type { Job } from "./client";
 
 export const keys = {
   system: ["system"] as const,
+  appSettings: ["app-settings"] as const,
   jobs: ["jobs"] as const,
   job: (id: string) => ["jobs", id] as const,
+  jobEvents: (id: string) => ["jobs", id, "events"] as const,
+  assetJobs: (assetId: string) => ["jobs", "asset", assetId] as const,
   updates: ["updates"] as const,
   catalog: ["catalog"] as const,
   assets: ["assets"] as const,

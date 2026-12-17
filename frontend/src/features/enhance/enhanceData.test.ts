@@ -33,6 +33,8 @@ function makeModel(overrides: Partial<Model>): Model {
     tags: [],
     status: "available",
     job_id: null,
+    bytes_done: 0,
+    bytes_total: 0,
     error: null,
     installed_at: null,
     runs: 0,

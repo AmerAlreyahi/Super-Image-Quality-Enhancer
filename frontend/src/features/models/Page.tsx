@@ -129,7 +129,12 @@ export function ModelsPage() {
   const activeJob: Job | undefined = selectedModel?.job_id
     ? jobs.find((j) => j.id === selectedModel.job_id)
     : undefined;
-  const downloadPct = activeJob ? Math.round((activeJob.progress ?? 0) * 100) : 0;
+  const downloadPct =
+    selectedModel?.status === "downloading" && selectedModel.bytes_total > 0
+      ? Math.round((selectedModel.bytes_done / selectedModel.bytes_total) * 100)
+      : activeJob
+        ? Math.round((activeJob.progress ?? 0) * 100)
+        : 0;
 
   const columns: ReadonlyArray<DataTableColumn<Model>> = useMemo(
     () => [

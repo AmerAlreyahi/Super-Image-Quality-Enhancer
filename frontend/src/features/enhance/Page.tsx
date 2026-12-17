@@ -2,7 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { type ChangeEvent, type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Asset, errorMessage } from "@/lib/api/client";
-import { useCancelJob, useJobs, useSystem } from "@/lib/api/queries";
+import { useAssetJobs, useCancelJob, useJobs, useSystem } from "@/lib/api/queries";
 import { useAssets } from "@/lib/api/shared";
 import { formatBytes, formatDimensions, relativeTime } from "@/lib/format";
 import { isSidePanelOpen, usePrefs } from "@/lib/prefs";
@@ -64,6 +64,7 @@ export function EnhancePage() {
   const asset: Asset | undefined = rootAssets.find((a) => a.id === search.asset) ?? rootAssets[0];
 
   const { data: children } = useChildren(asset?.id);
+  const { data: assetJobs } = useAssetJobs(asset?.id);
   const readyResults = useMemo(() => (children ?? []).filter((c) => c.status === "ready"), [children]);
   const result = readyResults.find((r) => r.id === search.result) ?? readyResults[0] ?? null;
 
@@ -479,7 +480,7 @@ export function EnhancePage() {
 
             <div className="flex flex-col gap-1.5">
               <span className="eyebrow">Earlier runs on this image</span>
-              {readyResults.length === 0 ? (
+              {readyResults.length === 0 && (assetJobs ?? []).length === 0 ? (
                 <span className="text-xs text-fg-3">No previous runs for this image yet.</span>
               ) : (
                 <div className="flex flex-col gap-1">
@@ -504,6 +505,17 @@ export function EnhancePage() {
                       <span className="flex-none text-fg-3">{relativeTime(child.created_at)}</span>
                     </button>
                   ))}
+                  {readyResults.length === 0
+                    ? (assetJobs ?? []).slice(0, 5).map((job) => (
+                        <div
+                          key={job.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-nav)] text-xs text-fg-2"
+                        >
+                          <span className="truncate">{job.title}</span>
+                          <span className="flex-none text-fg-3">{job.state}</span>
+                        </div>
+                      ))
+                    : null}
                 </div>
               )}
             </div>

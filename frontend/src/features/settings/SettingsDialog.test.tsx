@@ -5,17 +5,40 @@ import { BRAND } from "@/lib/brand";
 import { usePrefs } from "@/lib/prefs";
 
 const mockCreateKey = vi.fn();
+const mockUpdateKey = vi.fn();
 const mockRevokeKey = vi.fn();
+const mockUpdateAppSettings = vi.fn();
 const mockRefreshUpdates = vi.fn();
 const mockStartSelfTest = vi.fn();
 
 vi.mock("@/lib/queries/settings", () => ({
+  useAppSettings: () => ({
+    data: {
+      items: [
+        {
+          key: "ort_tensorrt",
+          label: "ONNX TensorRT execution",
+          description: "",
+          section: "engine",
+          kind: "boolean",
+          value: false,
+          default: false,
+          needs_restart: true,
+          pending_restart: false,
+        },
+      ],
+      pending_restart: false,
+    },
+  }),
+  useUpdateAppSettings: () => ({ isPending: false, mutate: mockUpdateAppSettings }),
   useApiKeys: () => ({
     data: [
       {
         id: "k-nyra",
         name: "Nyra library",
         prefix: "siqe_abc",
+        scopes: ["run", "embed", "admin"],
+        webhook_url: null,
         created_at: "2026-12-15T10:00:00Z",
         last_used_at: null,
         revoked_at: null,
@@ -24,20 +47,28 @@ vi.mock("@/lib/queries/settings", () => ({
   }),
   useCreateApiKey: () => ({
     isPending: false,
-    mutate: (name: string, opts?: { onSuccess?: (k: unknown) => void }) => {
+    mutate: (
+      input: string | { name: string; webhook_url?: string | null },
+      opts?: { onSuccess?: (k: unknown) => void },
+    ) => {
+      const name = typeof input === "string" ? input : input.name;
+      const webhook_url = typeof input === "string" ? null : (input.webhook_url ?? null);
       const created = {
         id: "k-new",
         name,
         prefix: "siqe_xyz",
+        scopes: ["run", "embed", "admin"],
+        webhook_url,
         created_at: "2026-12-16T10:00:00Z",
         last_used_at: null,
         revoked_at: null,
         secret: "siqe_xyz_secret_once",
       };
-      mockCreateKey(name);
+      mockCreateKey(input);
       opts?.onSuccess?.(created);
     },
   }),
+  useUpdateApiKey: () => ({ isPending: false, mutate: mockUpdateKey }),
   useRevokeApiKey: () => ({ isPending: false, mutate: mockRevokeKey }),
   useSystem: () => ({
     data: {
@@ -134,6 +165,7 @@ describe("SettingsDialog", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "TensorRT for ONNX models" }));
     expect(screen.getByRole("button", { name: "Restart to apply" })).toBeInTheDocument();
+    expect(mockUpdateAppSettings).toHaveBeenCalledWith({ ort_tensorrt: true });
   });
 
   it("wires Connected apps create/revoke and About self-test", async () => {

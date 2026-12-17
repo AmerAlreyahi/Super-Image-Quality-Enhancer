@@ -13,11 +13,14 @@ import { formatBytes, relativeTime } from "@/lib/format";
 import { type PrefsDensity, type PrefsTheme, usePrefs } from "@/lib/prefs";
 import {
   useApiKeys,
+  useAppSettings,
   useCreateApiKey,
   useRefreshUpdates,
   useRevokeApiKey,
   useStartSelfTest,
   useSystem,
+  useUpdateApiKey,
+  useUpdateAppSettings,
   useUpdates,
 } from "@/lib/queries/settings";
 import { apiResources, gpuSummary } from "@/lib/system";
@@ -28,6 +31,7 @@ import {
   IconButton,
   Modal,
   SearchField,
+  Select,
   type SettingRowConfig,
   SettingsGroup,
   Tag,
@@ -62,6 +66,28 @@ const DENSITY_TO_LABEL: Record<PrefsDensity, string> = {
 const LABEL_TO_DENSITY: Record<string, PrefsDensity> = {
   Roomy: "roomy",
   Compact: "compact",
+};
+
+const RETENTION_TO_DAYS: Record<string, number> = {
+  "1 day": 1,
+  "7 days": 7,
+  "30 days": 30,
+  Forever: 365,
+};
+
+function daysToRetentionLabel(days: number): string {
+  if (days <= 1) return "1 day";
+  if (days <= 7) return "7 days";
+  if (days <= 30) return "30 days";
+  return "Forever";
+}
+
+const ROW_TO_BACKEND_KEY: Record<string, string> = {
+  idle: "gpu_idle_exit_minutes",
+  pool: "warm_model_pool_size",
+  trt: "ort_tensorrt",
+  compile: "torch_compile",
+  keep: "output_retention_days",
 };
 
 function defaultRowValue(row: SettingRow): SettingValue {
@@ -105,6 +131,9 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const [dirtyRestartIds, setDirtyRestartIds] = useState<Record<string, boolean>>({});
   const [connectOpen, setConnectOpen] = useState(false);
   const [newAppName, setNewAppName] = useState("");
+  const [newWebhookUrl, setNewWebhookUrl] = useState("");
+  const [editingWebhookId, setEditingWebhookId] = useState<string | null>(null);
+  const [editingWebhookUrl, setEditingWebhookUrl] = useState("");
   const [revealedKey, setRevealedKey] = useState<ApiKeyCreated | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [desktopCfg, setDesktopCfg] = useState<DesktopConfig | null>(null);
@@ -120,8 +149,11 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     };
   }, [open]);
 
+  const { data: appSettings } = useAppSettings();
+  const updateAppSettings = useUpdateAppSettings();
   const { data: rawApiKeys } = useApiKeys();
   const createApiKey = useCreateApiKey();
+  const updateApiKey = useUpdateApiKey();
   const revokeApiKey = useRevokeApiKey();
   const { data: system } = useSystem();
   const { data: updates } = useUpdates();
@@ -154,7 +186,16 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     filteredCategories[0] ??
     getSettingsCategory("general");
 
-  const restartPending = Object.values(dirtyRestartIds).some(Boolean);
+  const backendByKey = useMemo(() => {
+    const map = new Map<string, number | boolean>();
+    for (const item of appSettings?.items ?? []) {
+      map.set(item.key, item.value);
+    }
+    return map;
+  }, [appSettings]);
+
+  const restartPending =
+    Boolean(appSettings?.pending_restart) || Object.values(dirtyRestartIds).some(Boolean);
 
   const readValue = (row: SettingRow): SettingValue => {
     if (row.id === "theme") return THEME_TO_LABEL[theme];
@@ -170,6 +211,14 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     if (row.id in draftValues) {
       const draft = draftValues[row.id];
       if (draft !== undefined) return draft;
+    }
+    const backendKey = ROW_TO_BACKEND_KEY[row.id];
+    if (backendKey && backendByKey.has(backendKey)) {
+      const val = backendByKey.get(backendKey);
+      if (val !== undefined) {
+        if (row.id === "keep" && typeof val === "number") return daysToRetentionLabel(val);
+        return val;
+      }
     }
     return defaultRowValue(row);
   };
@@ -203,17 +252,26 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     if (row.restart) {
       setDirtyRestartIds((prev) => ({ ...prev, [row.id]: true }));
     }
+    const backendKey = ROW_TO_BACKEND_KEY[row.id];
+    if (backendKey) {
+      const mapped = row.id === "keep" && typeof next === "string" ? (RETENTION_TO_DAYS[next] ?? 7) : next;
+      if (typeof mapped === "number" || typeof mapped === "boolean") {
+        updateAppSettings.mutate({ [backendKey]: mapped });
+      }
+    }
   };
 
   const handleCreateKey = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newAppName.trim();
     if (!trimmed) return;
-    createApiKey.mutate(trimmed, {
+    const trimmedWebhook = newWebhookUrl.trim();
+    createApiKey.mutate(trimmedWebhook ? { name: trimmed, webhook_url: trimmedWebhook } : trimmed, {
       onSuccess: (created) => {
         setRevealedKey(created);
         setCopiedSecret(false);
         setNewAppName("");
+        setNewWebhookUrl("");
         setConnectOpen(false);
       },
     });
@@ -388,25 +446,28 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
 
   const buildGroupRows = (groupTitle: string, rows: readonly SettingRow[]): SettingRowConfig[] => {
     if (groupTitle === "Apps with access") {
+      const activeKeys = apiKeys.filter((k) => !k.revoked_at);
       const liveKeyRows: SettingRowConfig[] =
-        apiKeys.length > 0
-          ? apiKeys
-              .filter((k) => !k.revoked_at)
-              .map((k) => ({
+        activeKeys.length > 0
+          ? activeKeys.map((k) => {
+              const scopeText = (k.scopes ?? []).length > 0 ? k.scopes?.join(", ") : "all";
+              const hookText = k.webhook_url ? `webhook ${k.webhook_url}` : "no webhook";
+              return {
                 id: `key-${k.id}`,
                 type: "action" as const,
                 label: k.name,
-                help: `${k.prefix}… · created ${relativeTime(k.created_at)}${k.last_used_at ? ` · used ${relativeTime(k.last_used_at)}` : " · never used"}`,
+                help: `${k.prefix}… · scopes: ${scopeText} · ${k.last_used_at ? `used ${relativeTime(k.last_used_at)}` : "never used"} · ${hookText}`,
                 buttonLabel: "Revoke",
                 disabled: revokeApiKey.isPending,
                 onAction: () => revokeApiKey.mutate(k.id),
-              }))
+              };
+            })
           : [
               {
                 id: "keys-empty",
                 type: "info" as const,
                 label: "No connected apps yet",
-                help: "Create a key to let Nyra or another tool talk to /api/v1.",
+                help: "Create a key to integrate external apps with /api/v1.",
                 value: "0 keys",
               },
             ];
@@ -640,7 +701,7 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
                   type="text"
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
-                  placeholder="Nyra photo library"
+                  placeholder="Connected app name"
                   required
                   className="flex-1 h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-nav)] border border-line-2 bg-sunk text-fg text-xs box-border"
                 />
@@ -651,8 +712,72 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
                   Cancel
                 </Button>
               </div>
+              <label htmlFor="connect-app-webhook" className="text-xs text-fg-2">
+                Finish webhook URL (optional)
+              </label>
+              <input
+                id="connect-app-webhook"
+                type="url"
+                value={newWebhookUrl}
+                onChange={(e) => setNewWebhookUrl(e.target.value)}
+                placeholder="https://… (signed with X-SIQE-Signature)"
+                className="h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-nav)] border border-line-2 bg-sunk text-fg text-xs box-border"
+              />
             </form>
           ) : null}
+
+          {activeCategory.id === "apps" && apiKeys.some((k) => !k.revoked_at)
+            ? (() => {
+                const activeKeys = apiKeys.filter((k) => !k.revoked_at);
+                const selectedKey = activeKeys.find((k) => k.id === editingWebhookId) ?? activeKeys[0];
+                if (!selectedKey) return null;
+                return (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      updateApiKey.mutate({
+                        id: selectedKey.id,
+                        webhook_url: editingWebhookUrl.trim() || null,
+                      });
+                    }}
+                    className="flex flex-col gap-2 p-3.5 rounded-[var(--radius-tile)] border border-line bg-panel text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="eyebrow">Finish webhook</span>
+                      <span className="text-fg-3">Signed POST (`X-SIQE-Signature`) on job end</span>
+                    </div>
+                    <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch">
+                      <Select
+                        aria-label="Webhook app"
+                        value={selectedKey.id}
+                        onChange={(e) => {
+                          const chosen = activeKeys.find((k) => k.id === e.target.value);
+                          setEditingWebhookId(e.target.value);
+                          setEditingWebhookUrl(chosen?.webhook_url ?? "");
+                        }}
+                        options={activeKeys.map((k) => ({ value: k.id, label: `${k.name} (${k.prefix}…)` }))}
+                      />
+                      <input
+                        type="url"
+                        aria-label="Finish webhook URL"
+                        value={
+                          editingWebhookId === null ? (selectedKey.webhook_url ?? "") : editingWebhookUrl
+                        }
+                        onChange={(e) => {
+                          if (editingWebhookId === null) setEditingWebhookId(selectedKey.id);
+                          setEditingWebhookUrl(e.target.value);
+                        }}
+                        placeholder="https://… or leave blank to clear"
+                        className="flex-1 h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-nav)] border border-line-2 bg-sunk text-fg text-xs"
+                      />
+                      <Button type="submit" size="sm" variant="secondary" loading={updateApiKey.isPending}>
+                        Save webhook
+                      </Button>
+                    </div>
+                  </form>
+                );
+              })()
+            : null}
 
           {activeCategory.id === "apps" && revealedKey ? (
             <div className="flex flex-col gap-2 p-3.5 rounded-[var(--radius-tile)] border border-gold bg-gold-soft">

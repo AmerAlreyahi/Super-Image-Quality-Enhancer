@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { useMemo, useState } from "react";
-import { useCancelJob, useJobs } from "@/lib/api/queries";
+import { useCancelJob, useJobEvents, useJobs } from "@/lib/api/queries";
 import { useAssets } from "@/lib/api/shared";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, relativeTime } from "@/lib/format";
 import { getCollectionView, isSidePanelOpen, usePrefs } from "@/lib/prefs";
 import {
   Button,
@@ -53,6 +53,7 @@ export function ResultsPage() {
   const visibleRows = useMemo(() => filterResultRows(allRows, filter, query), [allRows, filter, query]);
 
   const selected = visibleRows.find((r) => r.id === selectedId) ?? visibleRows[0] ?? null;
+  const { data: selectedEvents } = useJobEvents(selected?.id);
   const selectedAsset = useMemo(
     () => (selected?.outputAssetId ? (assets ?? []).find((a) => a.id === selected.outputAssetId) : undefined),
     [assets, selected?.outputAssetId],
@@ -333,6 +334,20 @@ export function ResultsPage() {
                 <div className="p-3 rounded-[var(--radius-nav)] border border-[var(--bad-line)] bg-[var(--bad-soft)] flex flex-col gap-1 text-xs">
                   <strong className="text-bad font-semibold">{selected.failureReason}</strong>
                   {selected.failureFix ? <span className="text-fg-2">{selected.failureFix}</span> : null}
+                </div>
+              ) : null}
+
+              {(selectedEvents ?? []).length > 0 ? (
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-line">
+                  <span className="eyebrow">Lifecycle</span>
+                  <ol className="list-none m-0 p-0 flex flex-col gap-1 text-xs">
+                    {(selectedEvents ?? []).map((evt) => (
+                      <li key={evt.id} className="flex items-center justify-between gap-2 text-fg-2">
+                        <span className="font-mono text-fg">{evt.event}</span>
+                        <span className="text-fg-3">{relativeTime(evt.created_at)}</span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               ) : null}
             </div>

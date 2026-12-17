@@ -1,6 +1,7 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import type { ForgeMetric, ForgeRun } from "@/lib/api/client";
+import type { ForgeMetric, ForgeRun, JobEvent } from "@/lib/api/client";
+import { useJobEvents } from "@/lib/api/queries";
 import { relativeTime } from "@/lib/format";
 import { isSidePanelOpen, usePrefs } from "@/lib/prefs";
 import {
@@ -79,7 +80,11 @@ interface LogEntry {
   tone: "normal" | "gold" | "warn" | "bad";
 }
 
-function buildLogEntries(run: ForgeRun, metrics: ReadonlyArray<ForgeMetric>): LogEntry[] {
+function buildLogEntries(
+  run: ForgeRun,
+  metrics: ReadonlyArray<ForgeMetric>,
+  jobEvents: ReadonlyArray<JobEvent>,
+): LogEntry[] {
   const entries: LogEntry[] = [];
   if (run.error) {
     const msg = typeof run.error.detail === "string" ? run.error.detail : "Training run failed";
@@ -104,6 +109,17 @@ function buildLogEntries(run: ForgeRun, metrics: ReadonlyArray<ForgeMetric>): Lo
       tone: "normal",
     });
   });
+
+  for (const evt of [...jobEvents].reverse().slice(0, 8)) {
+    const tone = evt.event === "failed" ? "bad" : evt.event === "retry" ? "warn" : "normal";
+    entries.push({
+      id: `job-evt-${evt.id}`,
+      time: relativeTime(evt.created_at),
+      title: `Job ${evt.event}`,
+      detail: run.project_name,
+      tone,
+    });
+  }
 
   const valMetrics = [...metrics].filter((m) => m.kind === "val" && m.psnr !== null).reverse();
   for (const m of valMetrics.slice(0, 12)) {
@@ -151,6 +167,7 @@ export function TrainingPage() {
   const listActiveRun = runs.find((r) => r.id === selectedRunId) ?? runs[0];
   const { data: runDetail } = useForgeRun(listActiveRun?.id);
   const activeRun = runDetail?.run ?? listActiveRun;
+  const { data: jobEvents } = useJobEvents(activeRun?.job_id);
   const metrics = useMemo(
     () => (Array.isArray(runDetail?.metrics) ? runDetail.metrics : []),
     [runDetail?.metrics],
@@ -188,8 +205,8 @@ export function TrainingPage() {
   const remaining = activeRun ? estimateRemaining(activeRun) : null;
   const dataset = activeRun?.dataset_id ? datasets.find((d) => d.id === activeRun.dataset_id) : undefined;
   const logEntries = useMemo(
-    () => (activeRun ? buildLogEntries(activeRun, metrics) : []),
-    [activeRun, metrics],
+    () => (activeRun ? buildLogEntries(activeRun, metrics, jobEvents ?? []) : []),
+    [activeRun, jobEvents, metrics],
   );
 
   const psnrDelta =

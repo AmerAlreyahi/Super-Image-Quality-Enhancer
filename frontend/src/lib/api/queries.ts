@@ -37,6 +37,28 @@ export function useJobs(limit = 50) {
   });
 }
 
+export function useAssetJobs(assetId: string | undefined, limit = 20) {
+  return useQuery({
+    queryKey: assetId ? keys.assetJobs(assetId) : ["jobs", "asset", "none"],
+    enabled: Boolean(assetId),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/jobs", { params: { query: { asset_id: assetId, limit } } })),
+  });
+}
+
+export function useJobEvents(jobId: string | null | undefined) {
+  return useQuery({
+    queryKey: jobId ? keys.jobEvents(jobId) : ["jobs", "none", "events"],
+    enabled: Boolean(jobId),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/jobs/{job_id}/events", {
+          params: { path: { job_id: jobId ?? "" } },
+        }),
+      ),
+  });
+}
+
 export function useUpdates() {
   return useQuery({
     queryKey: keys.updates,

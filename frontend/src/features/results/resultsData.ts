@@ -78,6 +78,7 @@ function deriveSourceLabel(job: Job): string {
   const explicit =
     readString(params, "source_label") ?? readString(params, "app_name") ?? readString(params, "source");
   if (explicit) return explicit;
+  if (job.origin) return job.origin;
   if (job.kind.startsWith("flow.")) {
     const flowName = readString(params, "flow_name");
     return flowName ? `Flow · ${flowName}` : "Flow";
