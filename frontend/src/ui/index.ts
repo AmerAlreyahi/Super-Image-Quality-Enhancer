@@ -70,6 +70,7 @@ export {
   type IconProps,
 } from "./icons";
 export { AppShell, type AppShellProps } from "./layout/AppShell";
+export { ConfirmDialog, type ConfirmDialogProps } from "./layout/ConfirmDialog";
 export {
   FloatingPanel,
   type FloatingPanelProps,
@@ -114,6 +115,7 @@ export { SettingRow, type SettingRowConfig, type SettingRowProps } from "./setti
 export { SettingsGroup, type SettingsGroupProps } from "./settings/SettingsGroup";
 export { STATUS_MAP, type StatusKey, type StatusMeta, type StatusTone } from "./status";
 export { Tag, type TagProps, type TagTone } from "./Tag";
+export { Toast, type ToastItem, type ToastProps, type ToastTone } from "./Toast";
 export {
   type CollectionViewMode,
   ViewSwitcher,

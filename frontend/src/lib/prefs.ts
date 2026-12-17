@@ -9,6 +9,7 @@ export interface PrefsState {
   theme: PrefsTheme;
   density: PrefsDensity;
   sidebarCollapsed: boolean;
+  confirmDelete: boolean;
   sidePanel: Record<string, boolean>;
   view: Record<string, PrefsView>;
 
@@ -20,6 +21,7 @@ export interface PrefsState {
 
   setTheme: (theme: PrefsTheme) => void;
   setDensity: (density: PrefsDensity) => void;
+  setConfirmDelete: (confirm: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setSidePanel: (page: string, open: boolean) => void;
@@ -61,6 +63,7 @@ export const usePrefs = create<PrefsState>()(
       theme: "dark",
       density: "roomy",
       sidebarCollapsed: false,
+      confirmDelete: true,
       sidePanel: {},
       view: {},
 
@@ -79,6 +82,7 @@ export const usePrefs = create<PrefsState>()(
         }
         set({ density });
       },
+      setConfirmDelete: (confirmDelete) => set({ confirmDelete }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSidePanel: (page, open) =>
@@ -111,6 +115,7 @@ export const usePrefs = create<PrefsState>()(
         theme: s.theme,
         density: s.density,
         sidebarCollapsed: s.sidebarCollapsed,
+        confirmDelete: s.confirmDelete,
         sidePanel: s.sidePanel,
         view: s.view,
       }),

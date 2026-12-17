@@ -533,6 +533,7 @@ test.describe("Phase F3 Training, Datasets, Models & live Settings", () => {
 
     await page.getByText("Real-ESRGAN x4plus").first().click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Remove model", exact: true }).click();
     await expect.poll(() => calls.includes("DELETE /api/models/esrgan-x4")).toBe(true);
 
     // Add ONNX model modal
@@ -569,6 +570,7 @@ test.describe("Phase F3 Training, Datasets, Models & live Settings", () => {
     await expect(dialog.getByText("siqe_live_secret_once")).toBeVisible();
 
     await dialog.getByRole("button", { name: "Revoke" }).last().click();
+    await page.getByRole("button", { name: "Revoke key", exact: true }).click();
     await expect.poll(() => calls.includes("DELETE /api/keys/k-nyra")).toBe(true);
 
     await dialog.getByRole("button", { name: "About" }).click();

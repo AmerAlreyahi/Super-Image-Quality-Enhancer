@@ -10,6 +10,7 @@ import type {
   ForgeTemplate,
 } from "@/lib/api/client";
 import { autoLayoutNodes } from "@/lib/autoLayout";
+import { useCanvasShortcuts } from "@/lib/keyboard";
 import { usePrefs } from "@/lib/prefs";
 import {
   useCreateForgeProject,
@@ -285,6 +286,12 @@ export function DesignerPage() {
     history.record(nextGraph);
     setSelectedBlockId(nextGraph.blocks?.[0]?.id ?? null);
   };
+
+  useCanvasShortcuts({
+    onUndo: history.undo,
+    onRedo: history.redo,
+    onDelete: removeSelectedBlock,
+  });
 
   const handleApplyTemplate = (template: ForgeTemplate) => {
     setTemplatesOpen(false);

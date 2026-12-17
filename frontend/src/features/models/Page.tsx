@@ -9,11 +9,13 @@ import { formatBytes, usageSeverity } from "@/lib/format";
 import { getCollectionView, isSidePanelOpen, usePrefs } from "@/lib/prefs";
 import { useInstallModel, useModels, useRemoveModel } from "@/lib/queries/ai";
 import { apiResources } from "@/lib/system";
+import { pushToast } from "@/lib/toast";
 import {
   Button,
   Collection,
   type CollectionBoardColumn,
   type CollectionViewMode,
+  ConfirmDialog,
   type DataTableColumn,
   EmptyState,
   GridCard,
@@ -83,6 +85,7 @@ export function ModelsPage() {
   const setMobileNavOpen = usePrefs((s) => s.setMobileNavOpen);
   const storedView = usePrefs((s) => getCollectionView(s.view, "models", "table"));
   const setView = usePrefs((s) => s.setView);
+  const confirmDelete = usePrefs((s) => s.confirmDelete);
   const viewMode: CollectionViewMode = storedView === "list" ? "table" : storedView;
 
   const { data: rawModels } = useModels();
@@ -96,6 +99,7 @@ export function ModelsPage() {
 
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [selectedId, setSelectedId] = useState<string>("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [onnxModalOpen, setOnnxModalOpen] = useState(false);
   const [onnxFile, setOnnxFile] = useState<File | null>(null);
   const [onnxName, setOnnxName] = useState("");
@@ -365,7 +369,16 @@ export function ModelsPage() {
                     size="sm"
                     variant="secondary"
                     loading={removeModel.isPending}
-                    onClick={() => removeModel.mutate(selectedModel.id)}
+                    onClick={() => {
+                      if (confirmDelete) {
+                        setConfirmRemoveId(selectedModel.id);
+                      } else {
+                        removeModel.mutate(selectedModel.id, {
+                          onSuccess: () =>
+                            pushToast({ title: "Model removed", detail: selectedModel.name, tone: "good" }),
+                        });
+                      }
+                    }}
                   >
                     Remove
                   </Button>
@@ -375,7 +388,12 @@ export function ModelsPage() {
                     variant="primary"
                     disabled={selectedModel.status === "downloading"}
                     loading={installModel.isPending}
-                    onClick={() => installModel.mutate(selectedModel.id)}
+                    onClick={() =>
+                      installModel.mutate(selectedModel.id, {
+                        onSuccess: () =>
+                          pushToast({ title: "Download started", detail: selectedModel.name, tone: "good" }),
+                      })
+                    }
                   >
                     {selectedModel.status === "downloading" ? "Downloading…" : "Install"}
                   </Button>
@@ -511,6 +529,23 @@ export function ModelsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={confirmRemoveId !== null}
+        title="Remove downloaded model?"
+        description="This deletes the local weights from disk. You can install the model again anytime."
+        confirmLabel="Remove model"
+        loading={removeModel.isPending}
+        onClose={() => setConfirmRemoveId(null)}
+        onConfirm={() => {
+          if (!confirmRemoveId) return;
+          const id = confirmRemoveId;
+          setConfirmRemoveId(null);
+          removeModel.mutate(id, {
+            onSuccess: () => pushToast({ title: "Model removed", tone: "neutral" }),
+          });
+        }}
+      />
     </div>
   );
 }

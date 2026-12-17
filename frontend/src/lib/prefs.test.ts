@@ -50,6 +50,7 @@ describe("prefs store", () => {
       theme: "light",
       density: "compact",
       sidebarCollapsed: true,
+      confirmDelete: true,
       sidePanel: { enhance: false },
       view: { results: "board" },
     });

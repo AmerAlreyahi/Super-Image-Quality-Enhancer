@@ -18,6 +18,7 @@ export interface CollectionProps<T> {
   getKey: (item: T) => string;
   selectedKey?: string | null;
   onSelect?: (item: T) => void;
+  onDoubleClick?: (item: T) => void;
   columns?: ReadonlyArray<DataTableColumn<T>>;
   renderListRow?: (item: T, selected: boolean) => ReactNode;
   renderGridCard?: (item: T, selected: boolean) => ReactNode;
@@ -40,6 +41,7 @@ export function Collection<T>({
   getKey,
   selectedKey,
   onSelect,
+  onDoubleClick,
   columns,
   renderListRow,
   renderGridCard,
@@ -66,6 +68,7 @@ export function Collection<T>({
         getKey={getKey}
         selectedKey={selectedKey}
         onSelect={onSelect}
+        onDoubleClick={onDoubleClick}
         selectable={selectable}
         checkedKeys={checkedKeys}
         onToggleCheck={onToggleCheck}

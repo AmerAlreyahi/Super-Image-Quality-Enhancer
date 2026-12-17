@@ -10,6 +10,7 @@ import type { FlowNode as ApiFlowNode, Flow, FlowDocument, FlowNodeType, FlowPar
 import { useAssets } from "@/lib/api/shared";
 import { autoLayoutNodes } from "@/lib/autoLayout";
 import { relativeTime } from "@/lib/format";
+import { useCanvasShortcuts } from "@/lib/keyboard";
 import { usePrefs } from "@/lib/prefs";
 import { useModels } from "@/lib/queries/ai";
 import {
@@ -20,6 +21,7 @@ import {
   useRunFlow,
   useUpdateFlow,
 } from "@/lib/queries/flows";
+import { pushToast } from "@/lib/toast";
 import { useHistory } from "@/lib/useHistory";
 import {
   Button,
@@ -403,7 +405,10 @@ export function FlowsPage() {
 
   const handleSave = () => {
     if (!activeFlow) return;
-    updateFlow.mutate({ id: activeFlow.id, document: currentDoc });
+    updateFlow.mutate(
+      { id: activeFlow.id, document: currentDoc },
+      { onSuccess: () => pushToast({ title: "Flow saved", detail: activeFlow.name, tone: "good" }) },
+    );
   };
 
   const handleRun = (dryRun: boolean) => {
@@ -412,10 +417,26 @@ export function FlowsPage() {
     const source = activeFlow.watch_folder
       ? { kind: "folder" as const, folder: activeFlow.watch_folder }
       : { kind: "assets" as const, asset_ids: rootIds };
-    runFlow.mutate({ id: activeFlow.id, dry_run: dryRun, source });
+    runFlow.mutate(
+      { id: activeFlow.id, dry_run: dryRun, source },
+      {
+        onSuccess: () =>
+          pushToast({
+            title: dryRun ? "Dry run queued" : "Flow queued",
+            detail: activeFlow.name,
+            tone: "good",
+          }),
+      },
+    );
     setInspectorOpen(true);
     setInspectorTab("runs");
   };
+
+  useCanvasShortcuts({
+    onUndo: history.undo,
+    onRedo: history.redo,
+    onDelete: removeSelectedNode,
+  });
 
   const selectedNode = (currentDoc.nodes ?? []).find((n) => n.id === selectedNodeId);
   const selectedSpec = selectedNode ? specsMap.get(selectedNode.type) : undefined;

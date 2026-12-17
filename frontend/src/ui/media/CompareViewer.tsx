@@ -158,45 +158,43 @@ export function CompareViewer({
             }}
           >
             {mode === "split" ? (
-              <>
-                {afterUrl ? (
-                  <>
-                    <img
-                      src={afterUrl}
-                      alt={afterLabel}
-                      className="absolute inset-0 w-full h-full object-contain select-none"
-                    />
-                    <img
-                      src={beforeUrl}
-                      alt={beforeLabel}
-                      style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
-                      className="absolute inset-0 w-full h-full object-contain select-none"
-                    />
-                    <div
-                      aria-hidden="true"
-                      style={{ left: `${split}%` }}
-                      className="absolute top-0 bottom-0 w-[2px] -ml-[1px] bg-gold pointer-events-none"
-                    />
-                    <span className="eyebrow absolute top-3 left-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-fg pointer-events-none">
-                      {beforeLabel}
-                    </span>
-                    <span className="eyebrow absolute top-3 right-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-gold pointer-events-none">
-                      {afterLabel}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <img
-                      src={beforeUrl}
-                      alt={beforeLabel}
-                      className="absolute inset-0 w-full h-full object-contain select-none"
-                    />
-                    <span className="eyebrow absolute top-3 left-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-fg pointer-events-none">
-                      {beforeLabel}
-                    </span>
-                  </>
-                )}
-              </>
+              afterUrl ? (
+                <>
+                  <img
+                    src={afterUrl}
+                    alt={afterLabel}
+                    className="absolute inset-0 w-full h-full object-contain select-none"
+                  />
+                  <img
+                    src={beforeUrl}
+                    alt={beforeLabel}
+                    style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+                    className="absolute inset-0 w-full h-full object-contain select-none"
+                  />
+                  <div
+                    aria-hidden="true"
+                    style={{ left: `${split}%` }}
+                    className="absolute top-0 bottom-0 w-[2px] -ml-[1px] bg-gold pointer-events-none"
+                  />
+                  <span className="eyebrow absolute top-3 left-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-fg pointer-events-none">
+                    {beforeLabel}
+                  </span>
+                  <span className="eyebrow absolute top-3 right-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-gold pointer-events-none">
+                    {afterLabel}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <img
+                    src={beforeUrl}
+                    alt={beforeLabel}
+                    className="absolute inset-0 w-full h-full object-contain select-none"
+                  />
+                  <span className="eyebrow absolute top-3 left-3 px-2 py-1 rounded-[var(--radius-tag)] bg-glass text-fg pointer-events-none">
+                    {beforeLabel}
+                  </span>
+                </>
+              )
             ) : null}
 
             {mode === "side" ? (

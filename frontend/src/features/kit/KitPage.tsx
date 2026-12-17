@@ -9,6 +9,7 @@ import {
   Collection,
   type CollectionViewMode,
   CompareViewer,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   EraseOverlay,
@@ -51,6 +52,7 @@ import {
   TextField,
   Thumbnail,
   TitleBar,
+  Toast,
   ViewSwitcher,
   ZoomControl,
 } from "@/ui";
@@ -99,6 +101,7 @@ export function KitPage() {
   const [stepValue, setStepValue] = useState(2);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [switcherId, setSwitcherId] = useState("arch-a");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -831,6 +834,16 @@ export function KitPage() {
           </div>
         </div>
       </Modal>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Sample destructive confirmation"
+        description="Confirms destructive actions before running."
+        confirmLabel="Confirm"
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => setConfirmOpen(false)}
+      />
+
+      <Toast toasts={[]} onDismiss={() => {}} />
     </div>
   );
 }

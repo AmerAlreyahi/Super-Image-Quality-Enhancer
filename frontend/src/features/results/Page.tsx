@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { useMemo, useState } from "react";
 import { useCancelJob, useJobEvents, useJobs } from "@/lib/api/queries";
@@ -31,6 +31,7 @@ import {
 } from "./resultsData";
 
 export function ResultsPage() {
+  const navigate = useNavigate();
   const sideOpen = usePrefs((s) => isSidePanelOpen(s.sidePanel, "results"));
   const toggleSidePanel = usePrefs((s) => s.toggleSidePanel);
   const setSidePanel = usePrefs((s) => s.setSidePanel);
@@ -207,6 +208,11 @@ export function ResultsPage() {
             getKey={(row) => row.id}
             selectedKey={selected?.id}
             onSelect={(row) => setSelectedId(row.id)}
+            onDoubleClick={(row) => {
+              if (row.outputAssetId) {
+                void navigate({ to: "/enhance", search: { asset: row.outputAssetId } });
+              }
+            }}
             selectable
             checkedKeys={checkedKeys}
             onToggleCheck={toggleCheck}

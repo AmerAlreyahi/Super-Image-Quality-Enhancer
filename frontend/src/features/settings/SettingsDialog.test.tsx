@@ -175,7 +175,12 @@ describe("SettingsDialog", () => {
     expect(screen.getByText("Nyra library")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
-    expect(mockRevokeKey).toHaveBeenCalledWith("k-nyra");
+    expect(mockRevokeKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
+    expect(mockRevokeKey).toHaveBeenCalledWith(
+      "k-nyra",
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     fireEvent.change(screen.getByLabelText("App name"), { target: { value: "CLI runner" } });

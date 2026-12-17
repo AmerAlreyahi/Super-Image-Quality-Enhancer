@@ -16,6 +16,7 @@ export interface DataTableProps<T> {
   getKey: (item: T) => string;
   selectedKey?: string | null;
   onSelect?: (item: T) => void;
+  onDoubleClick?: (item: T) => void;
   selectable?: boolean;
   checkedKeys?: ReadonlySet<string>;
   onToggleCheck?: (key: string) => void;
@@ -32,6 +33,7 @@ export function DataTable<T>({
   getKey,
   selectedKey,
   onSelect,
+  onDoubleClick,
   selectable = false,
   checkedKeys,
   onToggleCheck,
@@ -89,6 +91,7 @@ export function DataTable<T>({
               key={key}
               aria-selected={selected}
               onClick={onSelect ? () => onSelect(item) : undefined}
+              onDoubleClick={onDoubleClick ? () => onDoubleClick(item) : undefined}
               className={clsx(
                 "transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
                 onSelect && "cursor-pointer",

@@ -24,9 +24,11 @@ import {
   useUpdates,
 } from "@/lib/queries/settings";
 import { apiResources, gpuSummary } from "@/lib/system";
+import { pushToast } from "@/lib/toast";
 import {
   BrandMark,
   Button,
+  ConfirmDialog,
   Icon,
   IconButton,
   Modal,
@@ -120,6 +122,8 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const setTheme = usePrefs((s) => s.setTheme);
   const density = usePrefs((s) => s.density);
   const setDensity = usePrefs((s) => s.setDensity);
+  const confirmDelete = usePrefs((s) => s.confirmDelete);
+  const setConfirmDelete = usePrefs((s) => s.setConfirmDelete);
 
   const open = openProp ?? storeOpen;
   const onClose = onCloseProp ?? closeSettings;
@@ -136,6 +140,7 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const [editingWebhookUrl, setEditingWebhookUrl] = useState("");
   const [revealedKey, setRevealedKey] = useState<ApiKeyCreated | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [pendingRevokeKey, setPendingRevokeKey] = useState<{ id: string; name: string } | null>(null);
   const [desktopCfg, setDesktopCfg] = useState<DesktopConfig | null>(null);
 
   useEffect(() => {
@@ -200,6 +205,7 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
   const readValue = (row: SettingRow): SettingValue => {
     if (row.id === "theme") return THEME_TO_LABEL[theme];
     if (row.id === "density") return DENSITY_TO_LABEL[density];
+    if (row.id === "confirm") return confirmDelete;
     if (desktopCfg) {
       if (row.id === "login") return desktopCfg.start_at_login;
       if (row.id === "tray") return desktopCfg.keep_in_tray;
@@ -230,6 +236,10 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
     }
     if (row.id === "density" && typeof next === "string") {
       setDensity(LABEL_TO_DENSITY[next] ?? "roomy");
+      return;
+    }
+    if (row.id === "confirm") {
+      setConfirmDelete(Boolean(next));
       return;
     }
     if (
@@ -428,7 +438,11 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
             restart: row.restart,
             buttonLabel: startSelfTest.isPending ? "Running…" : row.button,
             disabled: startSelfTest.isPending,
-            onAction: () => startSelfTest.mutate(),
+            onAction: () =>
+              startSelfTest.mutate(undefined, {
+                onSuccess: () =>
+                  pushToast({ title: "Self-test queued", detail: "Watch progress on Home", tone: "good" }),
+              }),
           };
         }
         return {
@@ -459,7 +473,15 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
                 help: `${k.prefix}… · scopes: ${scopeText} · ${k.last_used_at ? `used ${relativeTime(k.last_used_at)}` : "never used"} · ${hookText}`,
                 buttonLabel: "Revoke",
                 disabled: revokeApiKey.isPending,
-                onAction: () => revokeApiKey.mutate(k.id),
+                onAction: () => {
+                  if (confirmDelete) {
+                    setPendingRevokeKey({ id: k.id, name: k.name });
+                    return;
+                  }
+                  revokeApiKey.mutate(k.id, {
+                    onSuccess: () => pushToast({ title: "Key revoked", detail: k.name, tone: "neutral" }),
+                  });
+                },
               };
             })
           : [
@@ -795,6 +817,7 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
                   onClick={() => {
                     void navigator.clipboard?.writeText(revealedKey.secret);
                     setCopiedSecret(true);
+                    pushToast({ title: "API key copied", detail: revealedKey.name, tone: "good" });
                   }}
                 >
                   {copiedSecret ? "Copied" : "Copy key"}
@@ -807,6 +830,23 @@ export function SettingsDialog({ open: openProp, onClose: onCloseProp }: Setting
           ) : null}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={pendingRevokeKey !== null}
+        title={pendingRevokeKey ? `Revoke "${pendingRevokeKey.name}"?` : "Revoke API key?"}
+        description="Any connected app using this key will immediately stop authenticating."
+        confirmLabel="Revoke key"
+        loading={revokeApiKey.isPending}
+        onClose={() => setPendingRevokeKey(null)}
+        onConfirm={() => {
+          if (!pendingRevokeKey) return;
+          const target = pendingRevokeKey;
+          setPendingRevokeKey(null);
+          revokeApiKey.mutate(target.id, {
+            onSuccess: () => pushToast({ title: "Key revoked", detail: target.name, tone: "neutral" }),
+          });
+        }}
+      />
     </Modal>
   );
 }

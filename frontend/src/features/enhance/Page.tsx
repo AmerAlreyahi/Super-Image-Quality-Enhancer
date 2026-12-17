@@ -5,8 +5,10 @@ import { type Asset, errorMessage } from "@/lib/api/client";
 import { useAssetJobs, useCancelJob, useJobs, useSystem } from "@/lib/api/queries";
 import { useAssets } from "@/lib/api/shared";
 import { formatBytes, formatDimensions, relativeTime } from "@/lib/format";
+import { isEditableTarget } from "@/lib/keyboard";
 import { isSidePanelOpen, usePrefs } from "@/lib/prefs";
 import { useChildren, useInstallModel, useModels, usePlan, useStartRun } from "@/lib/queries/ai";
+import { pushToast } from "@/lib/toast";
 import { useUploader } from "@/lib/useUploader";
 import {
   Button,
@@ -77,6 +79,7 @@ export function EnhancePage() {
   const [compareMode, setCompareMode] = useState<CompareMode>("split");
   const [strokesByAsset, setStrokesByAsset] = useState<Record<string, EraseStroke[]>>({});
   const [dragging, setDragging] = useState(false);
+  const [peekingOriginal, setPeekingOriginal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const seenResultIdsRef = useRef<Set<string> | null>(null);
@@ -106,6 +109,7 @@ export function EnhancePage() {
 
   const handleUploaded = useCallback(
     (uploaded: Asset) => {
+      pushToast({ title: "Image ready", detail: uploaded.original_name, tone: "good" });
       void navigate({
         search: (prev: EnhanceSearch) => ({ ...prev, asset: uploaded.id, result: undefined }),
         replace: true,
@@ -114,6 +118,39 @@ export function EnhancePage() {
     [navigate],
   );
   const uploader = useUploader(handleUploaded);
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const files: File[] = [];
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length > 0) {
+        e.preventDefault();
+        uploader.upload(files);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "\\" && !isEditableTarget(e.target)) setPeekingOriginal(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "\\") setPeekingOriginal(false);
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [uploader]);
 
   const planRequest = useMemo(() => {
     if (!asset || !selectedModel || selectedModel.status !== "installed") return null;
@@ -164,13 +201,24 @@ export function EnhancePage() {
 
   const handleRun = () => {
     if (!asset || !selectedModel || selectedModel.status !== "installed") return;
-    startRun.mutate({
-      asset_id: asset.id,
-      model_id: selectedModel.id,
-      device: "auto",
-      restore_faces: false,
-      mask: taskId === "erase" ? { strokes } : undefined,
-    });
+    startRun.mutate(
+      {
+        asset_id: asset.id,
+        model_id: selectedModel.id,
+        device: "auto",
+        restore_faces: false,
+        mask: taskId === "erase" ? { strokes } : undefined,
+      },
+      {
+        onSuccess: () => {
+          pushToast({
+            title: `${taskSpec.label} queued`,
+            detail: selectedModel.name,
+            tone: "good",
+          });
+        },
+      },
+    );
   };
 
   const handleDownloadResult = () => {
@@ -295,7 +343,7 @@ export function EnhancePage() {
           >
             <CompareViewer
               beforeUrl={asset ? resolveAssetUrl(asset, "preview") : null}
-              afterUrl={result ? resolveAssetUrl(result, "preview") : null}
+              afterUrl={!peekingOriginal && result ? resolveAssetUrl(result, "preview") : null}
               beforeLabel="Original"
               afterLabel={taskId === "upscale" ? `Result ×${selectedModel?.scale ?? scale}` : "Result"}
               mode={compareMode}
