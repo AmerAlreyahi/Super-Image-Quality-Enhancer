@@ -45,7 +45,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Owner artifacts and local agent notes (DEC-02, DOC-03, DOC-04): never committed
+# Owner artifacts and local agent notes (DEC-02, DOC-03, DOC-04, REL-06): never committed
 .claude/artifacts/
 AGENTS.local.md
 docs/internal/
+builds/
