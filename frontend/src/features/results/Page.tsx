@@ -53,7 +53,8 @@ export function ResultsPage() {
   const visibleRows = useMemo(() => filterResultRows(allRows, filter, query), [allRows, filter, query]);
 
   const selected = visibleRows.find((r) => r.id === selectedId) ?? visibleRows[0] ?? null;
-  const { data: selectedEvents } = useJobEvents(selected?.id);
+  const { data: rawSelectedEvents } = useJobEvents(selected?.id);
+  const selectedEvents = Array.isArray(rawSelectedEvents) ? rawSelectedEvents : [];
   const selectedAsset = useMemo(
     () => (selected?.outputAssetId ? (assets ?? []).find((a) => a.id === selected.outputAssetId) : undefined),
     [assets, selected?.outputAssetId],

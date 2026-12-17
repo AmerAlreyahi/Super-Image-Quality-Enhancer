@@ -218,8 +218,16 @@ async function installF3Mocks(page: Page) {
     if (path === "/api/events/stream") {
       return route.fulfill({ status: 204, body: "" });
     }
-    if (path === "/api/assets" || path === "/api/flows" || path === "/api/forge/projects") {
+    if (
+      path === "/api/assets" ||
+      path === "/api/flows" ||
+      path === "/api/forge/projects" ||
+      path.endsWith("/events")
+    ) {
       return route.fulfill({ json: [] });
+    }
+    if (path === "/api/settings") {
+      return route.fulfill({ json: { items: [], pending_restart: false } });
     }
     if (path === "/api/jobs") {
       return route.fulfill({
@@ -552,7 +560,7 @@ test.describe("Phase F3 Training, Datasets, Models & live Settings", () => {
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole("button", { name: "Connected apps" }).click();
-    await expect(dialog.getByText("Nyra library")).toBeVisible();
+    await expect(dialog.getByText("Nyra library", { exact: true })).toBeVisible();
 
     await dialog.getByRole("button", { name: "Connect", exact: true }).click();
     await dialog.getByLabel("App name").fill("Desktop script");

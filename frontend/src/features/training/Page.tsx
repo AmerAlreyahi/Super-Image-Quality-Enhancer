@@ -167,7 +167,8 @@ export function TrainingPage() {
   const listActiveRun = runs.find((r) => r.id === selectedRunId) ?? runs[0];
   const { data: runDetail } = useForgeRun(listActiveRun?.id);
   const activeRun = runDetail?.run ?? listActiveRun;
-  const { data: jobEvents } = useJobEvents(activeRun?.job_id);
+  const { data: rawJobEvents } = useJobEvents(activeRun?.job_id);
+  const jobEvents = Array.isArray(rawJobEvents) ? rawJobEvents : [];
   const metrics = useMemo(
     () => (Array.isArray(runDetail?.metrics) ? runDetail.metrics : []),
     [runDetail?.metrics],
@@ -205,7 +206,7 @@ export function TrainingPage() {
   const remaining = activeRun ? estimateRemaining(activeRun) : null;
   const dataset = activeRun?.dataset_id ? datasets.find((d) => d.id === activeRun.dataset_id) : undefined;
   const logEntries = useMemo(
-    () => (activeRun ? buildLogEntries(activeRun, metrics, jobEvents ?? []) : []),
+    () => (activeRun ? buildLogEntries(activeRun, metrics, jobEvents) : []),
     [activeRun, jobEvents, metrics],
   );
 

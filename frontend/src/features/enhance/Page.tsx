@@ -64,7 +64,8 @@ export function EnhancePage() {
   const asset: Asset | undefined = rootAssets.find((a) => a.id === search.asset) ?? rootAssets[0];
 
   const { data: children } = useChildren(asset?.id);
-  const { data: assetJobs } = useAssetJobs(asset?.id);
+  const { data: rawAssetJobs } = useAssetJobs(asset?.id);
+  const assetJobs = Array.isArray(rawAssetJobs) ? rawAssetJobs : [];
   const readyResults = useMemo(() => (children ?? []).filter((c) => c.status === "ready"), [children]);
   const result = readyResults.find((r) => r.id === search.result) ?? readyResults[0] ?? null;
 
