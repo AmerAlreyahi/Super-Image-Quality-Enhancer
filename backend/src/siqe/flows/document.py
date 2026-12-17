@@ -69,6 +69,8 @@ def check(doc: FlowDocument) -> tuple[FlowDocument, list[Problem]]:
             continue
         try:
             params = validate_params(spec, node.params)
+            if node.type == "onnx" and not params.get("model"):
+                problems.append(Problem(node=node.id, message=f"{node.label or spec.label}: Choose model"))
         except ParamError as exc:
             problems.append(Problem(node=node.id, message=f"{node.label or spec.label}: {exc}"))
             params = node.params

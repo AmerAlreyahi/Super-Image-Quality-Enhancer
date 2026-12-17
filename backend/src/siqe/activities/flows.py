@@ -354,7 +354,40 @@ TASK_FOR_NODE = {
     "colorize": "colorize",
     "remove_background": "background",
     "restore_faces": "face",
+    "erase": "erase",
+    "onnx": "onnx",
 }
+
+
+def _rect_mask_dict(params: dict[str, Any], width: int, height: int) -> dict[str, Any]:
+    """Build a valid brush-stroke Mask dictionary covering the configured percentage box."""
+    x0 = max(0.0, min(0.99, float(params.get("x", 0)) / 100.0))
+    y0 = max(0.0, min(0.99, float(params.get("y", 0)) / 100.0))
+    rw = max(0.01, min(1.0 - x0, float(params.get("width", 20)) / 100.0))
+    rh = max(0.01, min(1.0 - y0, float(params.get("height", 20)) / 100.0))
+
+    aspect = max(1, width) / max(1, height)
+    r = max(0.005, min(0.05, rw / 2.5, (rh / max(0.1, aspect)) / 2.5, 0.5))
+    ry = r * aspect
+    inset_x = min(rw * 0.45, r)
+    inset_y = min(rh * 0.45, ry)
+    start_x = x0 + inset_x
+    end_x = max(start_x, x0 + rw - inset_x)
+    start_y = y0 + inset_y
+    end_y = max(start_y, y0 + rh - inset_y)
+
+    step_y = max(ry * 1.1, (end_y - start_y) / 390.0, 0.002)
+    strokes: list[dict[str, Any]] = []
+    y = start_y
+    while y <= end_y + 1e-6 and len(strokes) < 400:
+        strokes.append(
+            {"points": [(round(start_x, 5), round(y, 5)), (round(end_x, 5), round(y, 5))], "radius": r}
+        )
+        y += step_y
+    if not strokes:
+        mid_y = round((start_y + end_y) / 2.0, 5)
+        strokes.append({"points": [(round(start_x, 5), mid_y), (round(end_x, 5), mid_y)], "radius": r})
+    return {"strokes": strokes}
 
 
 async def _model(call: StepCall) -> tuple[ModelSpec, dict[str, Any]]:
@@ -362,7 +395,14 @@ async def _model(call: StepCall) -> tuple[ModelSpec, dict[str, Any]]:
         spec = get_spec(call.params["model"])
     except AppError as exc:
         raise _fail(exc.code, exc.detail, exc.fix) from exc
-    if spec.task != TASK_FOR_NODE[call.node_type]:
+    if call.node_type == "onnx":
+        if spec.arch != "onnx":
+            raise _fail(
+                "flow.wrong_model",
+                f"{spec.name} is not an ONNX tiled model.",
+                "Pick a user ONNX model or Forge ONNX export.",
+            )
+    elif spec.task != TASK_FOR_NODE[call.node_type]:
         raise _fail("flow.wrong_model", f"{spec.name} can't be used for {call.label}.", "Pick another model.")
     async with session_scope() as session:
         try:
@@ -384,8 +424,9 @@ async def _ai(call: StepCall) -> dict[str, Any]:
     folder = _item_dir(call.run_id, call.item_id)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"{call.key}.png"
+    mask = _rect_mask_dict(call.params, call.width, call.height) if call.node_type == "erase" else None
     if spec.arch in CPU_ARCHS:
-        result = await run_cpu_file(spec, src, out, reporter=HeartbeatOnly(), limit=limit)
+        result = await run_cpu_file(spec, src, out, reporter=HeartbeatOnly(), limit=limit, mask=mask)
     else:
         result = await run_model_file(
             spec,

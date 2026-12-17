@@ -285,6 +285,40 @@ NODES: tuple[NodeSpec, ...] = (
         queue="gpu",
         transforms=True,
     ),
+    NodeSpec(
+        "erase",
+        "Erase region",
+        "ai",
+        "Removes a rectangular region using LaMa inpainting.",
+        (
+            ParamSpec("model", "Model", "model", "lama-inpaint", task="erase"),
+            ParamSpec("x", "Left", "integer", 0, 0, 100, 1, "%"),
+            ParamSpec("y", "Top", "integer", 0, 0, 100, 1, "%"),
+            ParamSpec("width", "Width", "integer", 20, 1, 100, 1, "%"),
+            ParamSpec("height", "Height", "integer", 20, 1, 100, 1, "%"),
+        ),
+        queue="cpu",
+        transforms=True,
+    ),
+    NodeSpec(
+        "onnx",
+        "Your own ONNX",
+        "ai",
+        "Runs any ONNX image model you added in Models or exported from Forge.",
+        (
+            ParamSpec(
+                "model",
+                "Model",
+                "model",
+                None,
+                optional=True,
+                task="onnx",
+                help="Select a user-added or Forge-exported ONNX model.",
+            ),
+        ),
+        queue="cpu",
+        transforms=True,
+    ),
     # ----------------------------------------------------------------------- outputs
     NodeSpec(
         "export",

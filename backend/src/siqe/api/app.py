@@ -32,6 +32,7 @@ from siqe.core.errors import register_error_handlers
 from siqe.core.logging import configure_logging, get_logger
 from siqe.db.session import dispose_engine, get_engine, get_sessionmaker, init_sqlite_schema, is_sqlite_url
 from siqe.events.bus import EventHub
+from siqe.flows.watcher import watch_loop
 from siqe.jobs.handlers import register_all_handlers
 from siqe.jobs.scheduler import JobScheduler
 from siqe.jobs.service import cleanup_expired_v1, cleanup_orphaned_dataset_zips
@@ -116,16 +117,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await scheduler.start()
     warm = asyncio.create_task(_warm_search())
     housekeeping = asyncio.create_task(_housekeeping_loop(settings))
+    watcher = asyncio.create_task(watch_loop(settings, scheduler))
     log.info("api.started", version=settings.version, environment=settings.environment)
     try:
         yield
     finally:
         warm.cancel()
         housekeeping.cancel()
+        watcher.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await warm
         with contextlib.suppress(asyncio.CancelledError):
             await housekeeping
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
         await scheduler.stop()
         await gpu.close()
         await hub.stop()
