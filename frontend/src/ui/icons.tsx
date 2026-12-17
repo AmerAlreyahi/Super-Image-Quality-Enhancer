@@ -169,25 +169,18 @@ export interface BrandMarkProps {
   style?: CSSProperties;
 }
 
-/** Ground Station hexagonal crystal mark in gold. */
-export function BrandMark({ size = 24, strokeWidth = 1.6, className, style }: BrandMarkProps) {
+/** SIQE Studio crystal logo mark (rendered from the owner's brand asset in public/logo.png). */
+export function BrandMark({ size = 24, className, style }: BrandMarkProps) {
   return (
-    <svg
+    <img
+      src="/logo.png"
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 28 28"
       aria-hidden="true"
       className={className}
-      style={{ flex: "none", ...style }}
-    >
-      <path
-        d="M14 2 L25 9 L25 19 L14 26 L3 19 L3 9 Z"
-        fill="none"
-        strokeWidth={strokeWidth}
-        style={{ stroke: "var(--gold)" }}
-      />
-      <path d="M14 8 L19 11 L19 17 L14 20 L9 17 L9 11 Z" opacity="0.85" style={{ fill: "var(--gold)" }} />
-    </svg>
+      style={{ flex: "none", objectFit: "contain", ...style }}
+    />
   );
 }
 

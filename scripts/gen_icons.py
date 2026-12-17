@@ -1,48 +1,35 @@
-"""Generate Ground Station SIQE Studio app icons for web and Tauri desktop targets."""
+"""Generate Ground Station SIQE Studio app icons from docs/brand/siqe-logo.png."""
 
 from __future__ import annotations
 
-import math
+import io
 import struct
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
+LOGO_SRC = ROOT / "docs" / "brand" / "siqe-logo.png"
 WEB_PUBLIC = ROOT / "frontend" / "public"
 TAURI_ICONS = ROOT / "desktop" / "src-tauri" / "icons"
 
-BG = (10, 13, 18, 255)        # #0A0D12
-PANEL = (23, 28, 37, 255)     # #171C25
+BG = (10, 13, 18, 255)      # #0A0D12
+PANEL = (23, 28, 37, 255)   # #171C25
 BORDER = (52, 62, 79, 255)
-GOLD = (230, 197, 143, 255)   # #E6C58F
-GOLD_SOFT = (230, 197, 143, 42)
-GOLD_MID = (230, 197, 143, 215)
-
-FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <title>SIQE Studio</title>
-  <rect x="1" y="1" width="30" height="30" rx="7.5" fill="#0A0D12" stroke="#343E4F" stroke-width="1.2"/>
-  <path d="M16 5L25.5 10.5V21.5L16 27L6.5 21.5V10.5Z" fill="#E6C58F" fill-opacity="0.1" stroke="#E6C58F" stroke-width="1.7" stroke-linejoin="round"/>
-  <path d="M16 10.2L21 13.1V18.9L16 21.8L11 18.9V13.1Z" fill="#E6C58F" fill-opacity="0.9"/>
-</svg>
-"""
 
 
-def _hex_points(cx: float, cy: float, radius: float) -> list[tuple[float, float]]:
-    return [
-        (
-            cx + radius * math.cos(math.radians(-90 + 60 * i)),
-            cy + radius * math.sin(math.radians(-90 + 60 * i)),
-        )
-        for i in range(6)
-    ]
+def _load_logo() -> Image.Image:
+    logo = Image.open(LOGO_SRC).convert("RGBA")
+    bbox = logo.getbbox()
+    return logo.crop(bbox) if bbox else logo
 
 
-def render_icon(size: int, *, squircle: bool = True) -> Image.Image:
-    """Render an anti-aliased Ground Station crystal icon at `size` x `size`."""
+def render_icon(size: int, *, squircle: bool = True, logo: Image.Image | None = None) -> Image.Image:
+    """Render SIQE Studio's real logo onto a Ground Station squircle or transparent square."""
+    src = logo or _load_logo()
     scale = 4
     s = size * scale
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img, "RGBA")
+    canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas, "RGBA")
 
     if squircle:
         pad = round(s * 0.04)
@@ -56,20 +43,19 @@ def render_icon(size: int, *, squircle: bool = True) -> Image.Image:
             outline=BORDER,
             width=max(2, round(s * 0.018)),
         )
+        inner_box = round(s * 0.78)
+    else:
+        inner_box = round(s * 0.90)
 
-    cx = cy = s / 2
-    outer_r = s * (0.34 if squircle else 0.42)
-    inner_r = s * (0.175 if squircle else 0.22)
+    ratio = min(inner_box / max(1, src.width), inner_box / max(1, src.height))
+    target_w = max(1, round(src.width * ratio))
+    target_h = max(1, round(src.height * ratio))
+    resized = src.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    x = (s - target_w) // 2
+    y = (s - target_h) // 2
+    canvas.alpha_composite(resized, (x, y))
 
-    outer_pts = _hex_points(cx, cy, outer_r)
-    draw.polygon(outer_pts, fill=GOLD_SOFT)
-    stroke_w = max(2, round(s * (0.048 if squircle else 0.065)))
-    draw.line([*outer_pts, outer_pts[0]], fill=GOLD, width=stroke_w, joint="curve")
-
-    inner_pts = _hex_points(cx, cy, inner_r)
-    draw.polygon(inner_pts, fill=GOLD_MID)
-
-    return img.resize((size, size), Image.Resampling.LANCZOS)
+    return canvas.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def write_icns(path: Path, png_chunks: list[tuple[bytes, bytes]]) -> None:
@@ -86,26 +72,25 @@ def write_icns(path: Path, png_chunks: list[tuple[bytes, bytes]]) -> None:
 def main() -> None:
     WEB_PUBLIC.mkdir(parents=True, exist_ok=True)
     TAURI_ICONS.mkdir(parents=True, exist_ok=True)
+    logo = _load_logo()
 
-    (WEB_PUBLIC / "favicon.svg").write_text(FAVICON_SVG, encoding="utf-8")
-    render_icon(192).save(WEB_PUBLIC / "icon-192.png", format="PNG")
-    render_icon(512).save(WEB_PUBLIC / "icon-512.png", format="PNG")
-    render_icon(180).save(WEB_PUBLIC / "apple-touch-icon.png", format="PNG")
+    render_icon(256, squircle=False, logo=logo).save(WEB_PUBLIC / "logo.png", format="PNG")
+    render_icon(192, squircle=True, logo=logo).save(WEB_PUBLIC / "icon-192.png", format="PNG")
+    render_icon(512, squircle=True, logo=logo).save(WEB_PUBLIC / "icon-512.png", format="PNG")
+    render_icon(180, squircle=True, logo=logo).save(WEB_PUBLIC / "apple-touch-icon.png", format="PNG")
 
-    render_icon(32).save(TAURI_ICONS / "32x32.png", format="PNG")
-    render_icon(128).save(TAURI_ICONS / "128x128.png", format="PNG")
-    render_icon(256).save(TAURI_ICONS / "128x128@2x.png", format="PNG")
-    render_icon(512).save(TAURI_ICONS / "icon.png", format="PNG")
-    render_icon(32, squircle=False).save(TAURI_ICONS / "tray.png", format="PNG")
+    render_icon(32, squircle=True, logo=logo).save(TAURI_ICONS / "32x32.png", format="PNG")
+    render_icon(128, squircle=True, logo=logo).save(TAURI_ICONS / "128x128.png", format="PNG")
+    render_icon(256, squircle=True, logo=logo).save(TAURI_ICONS / "128x128@2x.png", format="PNG")
+    render_icon(512, squircle=True, logo=logo).save(TAURI_ICONS / "icon.png", format="PNG")
+    render_icon(32, squircle=False, logo=logo).save(TAURI_ICONS / "tray.png", format="PNG")
 
-    ico_base = render_icon(256)
+    ico_base = render_icon(256, squircle=True, logo=logo)
     ico_base.save(
         TAURI_ICONS / "icon.ico",
         format="ICO",
         sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
-
-    import io
 
     icns_specs: list[tuple[bytes, int]] = [
         (b"ic07", 128),
@@ -116,10 +101,10 @@ def main() -> None:
     chunks: list[tuple[bytes, bytes]] = []
     for chunk_type, px in icns_specs:
         buf = io.BytesIO()
-        render_icon(px).save(buf, format="PNG")
+        render_icon(px, squircle=True, logo=logo).save(buf, format="PNG")
         chunks.append((chunk_type, buf.getvalue()))
     write_icns(TAURI_ICONS / "icon.icns", chunks)
-    print(f"Generated web icons in {WEB_PUBLIC} and Tauri icons in {TAURI_ICONS}")
+    print(f"Generated real-logo web icons in {WEB_PUBLIC} and Tauri icons in {TAURI_ICONS}")
 
 
 if __name__ == "__main__":
