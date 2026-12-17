@@ -1,12 +1,5 @@
 export type NavIconId =
-  | "home"
-  | "enhance"
-  | "results"
-  | "flows"
-  | "designer"
-  | "training"
-  | "datasets"
-  | "models";
+  "home" | "enhance" | "results" | "flows" | "designer" | "training" | "datasets" | "models";
 
 export type NavBadgeKey = "results" | "training" | "models";
 

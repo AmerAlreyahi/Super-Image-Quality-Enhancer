@@ -1,12 +1,5 @@
 export type SettingsCategoryId =
-  | "general"
-  | "gpu"
-  | "storage"
-  | "access"
-  | "apps"
-  | "desktop"
-  | "privacy"
-  | "about";
+  "general" | "gpu" | "storage" | "access" | "apps" | "desktop" | "privacy" | "about";
 
 export type SettingValue = boolean | number | string;
 

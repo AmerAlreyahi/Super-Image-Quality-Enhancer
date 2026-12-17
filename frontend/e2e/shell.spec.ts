@@ -204,7 +204,7 @@ test.describe("app shell & layout invariants", () => {
                 .trim()
             : (el.closest("label")?.textContent?.trim() ?? "");
           const title = el.getAttribute("title")?.trim();
-          const text = el.innerText?.trim() || el.textContent?.trim();
+          const text = el.textContent?.trim();
           const alt = el.querySelector("img[alt]")?.getAttribute("alt")?.trim();
           const name = ariaLabel || labelledBy || labelList || text || title || alt || "";
           if (!name) {

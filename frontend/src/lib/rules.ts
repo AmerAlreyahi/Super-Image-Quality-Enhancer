@@ -18,16 +18,7 @@ export type RuleField =
   | "faces";
 
 export type RuleOp =
-  | "is"
-  | "is_not"
-  | "gte"
-  | "lte"
-  | "approx"
-  | "has"
-  | "after"
-  | "before"
-  | "contains"
-  | "starts_with";
+  "is" | "is_not" | "gte" | "lte" | "approx" | "has" | "after" | "before" | "contains" | "starts_with";
 
 export interface Rule {
   field: RuleField;
